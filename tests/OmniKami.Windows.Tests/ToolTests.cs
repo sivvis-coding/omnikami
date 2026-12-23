@@ -69,6 +69,31 @@ public class ToolTests
     }
 
     [Fact]
+    public async Task One_that_takes_its_time_is_followed_line_by_line()
+    {
+        // Wakes up before it knows what it will be asked.
+        var (program, arguments) = Shell("echo ya & more & echo mal 1>&2 & exit /b 4", "echo ya; cat; echo mal >&2; exit 4");
+        var (typed, awake, lines) = (new TaskCompletionSource<string>(), new TaskCompletionSource(), new List<string>());
+        var following = Tool.Follow(program, arguments, Path.Combine(_root, "new", "folder"), typed.Task, l => { lines.Add(l.Trim()); awake.TrySetResult(); }, default);
+        await awake.Task.WaitAsync(Plenty);
+        typed.SetResult("¿Qué tal?\nSeñor «Ñ»\n");
+        var (code, error) = await following.WaitAsync(Plenty);
+        Assert.Equal((4, "mal"), (code, error.Trim()));
+        Assert.Equal(["ya", "¿Qué tal?", "Señor «Ñ»"], lines.Where(l => l.Length > 0));
+    }
+
+    [Fact]
+    public async Task One_that_is_followed_ends_when_it_wants_or_when_it_is_told_to()
+    {
+        var never = new TaskCompletionSource<string>().Task;
+        var (program, arguments) = Shell("echo mal 1>&2 & exit /b 4", "echo mal >&2; exit 4");
+        Assert.Equal(4, (await Tool.Follow(program, arguments, _root, never, _ => { }, default).WaitAsync(Plenty)).Code);
+        (program, arguments) = Shell("ping -n 60 127.0.0.1", "echo a; sleep 60");
+        using var stop = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Tool.Follow(program, arguments, _root, never, _ => stop.Cancel(), stop.Token).WaitAsync(Plenty));
+    }
+
+    [Fact]
     public async Task Is_told_what_it_needs_to_know()
     {
         var (program, arguments) = Shell("echo %OMNIKAMI_TEST%", "echo $OMNIKAMI_TEST");

@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using OmniKami.Assistant;
 using OmniKami.Games;
 using OmniKami.Performance;
 using OmniKami.Reports;
@@ -93,7 +96,7 @@ public sealed class DemoHandheld : IHandheld
     public sealed class DemoVoice : IMicrophone, IEar
     {
         private const double First = .4, Breath = .5; // seconds
-        public string Says { get; set; } = "La pantalla se ha quedado en negro al abrir el mapa.";
+        public string Says { get; set; } = "El juego va a tirones cada vez que abro el mapa.";
         /// <summary>How many times faster than somebody real.</summary>
         public int Speed { get; set; } = 1;
         public bool IsOpen { get; private set; }
@@ -152,6 +155,86 @@ public sealed class DemoHandheld : IHandheld
     public async Task GetSpeech(Action<double> progress, CancellationToken stop) { await Speech(progress, stop); CanHear = true; }
     public IEar OpenEar() { Voice.Loaded = true; return Voice; }
     public IMicrophone Microphone => Voice;
+
+    /// <summary>A voice that nobody hears, as fast as <see cref="DemoVoice"/>.</summary>
+    public sealed class DemoMouth(DemoVoice pace) : IMouth, ISpeaker
+    {
+        /// <summary>Everything it has been given to say.</summary>
+        public ConcurrentQueue<string> Said { get; } = [];
+        public string? Name { get; set; }
+        /// <summary>It is taking memory.</summary>
+        public bool Loaded { get; set; }
+        /// <summary>What happens when it has to make a sound.</summary>
+        public Action Sounding { get; set; } = () => { };
+
+        public Sound Read(string sentence)
+        {
+            Said.Enqueue(sentence);
+            return new(new short[sentence.Length * (Listener.Rate / 15)], Listener.Rate); // at the pace of a person
+        }
+
+        public async Task Play(IAsyncEnumerable<Sound> sounds, Action<double> level, CancellationToken stop)
+        {
+            await foreach (var sound in sounds.WithCancellation(stop))
+                for (double t = 0; t < (double)sound.Samples.Length / sound.Rate; t += .05)
+                {
+                    Sounding();
+                    level(.5 + .4 * Math.Sin(t * 9));
+                    await Task.Delay(50 / pace.Speed, stop);
+                }
+        }
+
+        public void Dispose() => Loaded = false;
+    }
+
+    private DemoMouth? _mouth;
+    public DemoMouth Mouth => _mouth ??= new(Voice);
+    public List<string> AllVoices { get; } = ["Helena", "Laura", "Pablo"];
+    public IReadOnlyList<string> Voices() => AllVoices;
+    public IMouth OpenMouth(string? voice)
+    {
+        if (AllVoices.Count == 0) throw new VoiceException("Windows no tiene ninguna voz en español.");
+        (Mouth.Name, Mouth.Loaded) = (voice, true);
+        return Mouth;
+    }
+    public ISpeaker Speaker => Mouth;
+
+    /// <summary>What Claude Code writes once it has something to read. Null when it is not installed.</summary>
+    public Func<string, IEnumerable<string>>? ClaudeWrites { get; set; } = _ => Answering("Va a tirones porque la gráfica no llega a los sesenta que le pides. Ponle el límite a cuarenta en la pestaña FPS y verás que se queda estable.");
+    public string ClaudeStatus { get; set; } = """{"loggedIn":true,"authMethod":"claude.ai"}""";
+    private int _claudes;
+    /// <summary>How many are running.</summary>
+    public int Claudes => Volatile.Read(ref _claudes);
+
+    /// <summary>The lines of an answer, that comes word by word.</summary>
+    public static IEnumerable<string> Answering(string text) =>
+    [
+        .. text.Split(' ').Select((word, i) => JsonSerializer.Serialize(new { type = "stream_event", @event = new { delta = new { type = "text_delta", text = i == 0 ? word : " " + word } } })),
+        JsonSerializer.Serialize(new { type = "result", is_error = false, result = text }),
+    ];
+    public static IEnumerable<string> Failing(string error, string said) =>
+        [JsonSerializer.Serialize(new { type = "assistant", error }), JsonSerializer.Serialize(new { type = "result", is_error = true, result = said })];
+
+    public Task<(int Code, string Error)>? Claude(IReadOnlyList<string> arguments, Task<string> input, Action<string> line, CancellationToken stop)
+    {
+        return ClaudeWrites is { } writes ? Task.Run(Run) : null;
+        async Task<(int, string)> Run()
+        {
+            if (arguments[0] == "auth")
+            {
+                line(ClaudeStatus);
+                return (ClaudeStatus.Contains("true") ? 0 : 1, "");
+            }
+            Interlocked.Increment(ref _claudes);
+            try
+            {
+                var asked = await input.WaitAsync(stop);
+                foreach (var l in writes(asked)) { await Task.Delay(60 / Voice.Speed, stop); line(l); }
+                return (0, "");
+            }
+            finally { Interlocked.Decrement(ref _claudes); }
+        }
+    }
 
     /// <summary>What GitHub says. Null when its program is not installed.</summary>
     public Func<string, (int Code, string Output, string Error)>? GitHubSays { get; set; } = _ => (0, $$"""{"html_url":"https://github.com/{{Reports.GitHub.Repository}}/issues/1"}""", "");

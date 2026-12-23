@@ -8,17 +8,20 @@
         <v:Scene />
         <TextBlock Classes="big sky" FontSize="24" Text="{Binding Name}" Margin="22,0,0,0" MaxWidth="250" HorizontalAlignment="Left" VerticalAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis" />
       </Panel>
-      <Border Grid.Row="1" Classes="group tabs" Margin="22,16,22,6" IsVisible="{Binding HasTabs}">
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+      <Border Grid.Row="1" Classes="group tabs" Margin="22,16,22,6" IsVisible="{Binding !Hearing}">
+        <Grid ColumnDefinitions="*,1.3*,*" ColumnSpacing="4">
           <Button Classes="fill" Classes.chosen="{Binding OnPerformance}" Command="{Binding PickCommand}" CommandParameter="0" AutomationProperties.Name="Rendimiento"><v:Named Seal="性能" Text="FPS" /></Button>
           <Button Grid.Column="1" Classes="fill" Classes.chosen="{Binding OnTrophies}" Command="{Binding PickCommand}" CommandParameter="1" AutomationProperties.Name="Trofeos"><v:Named Seal="実績" Text="Trofeos" /></Button>
+          <Button Grid.Column="2" Classes="fill" Classes.chosen="{Binding OnAssistant}" Command="{Binding PickCommand}" CommandParameter="2" AutomationProperties.Name="Voz"><v:Named Seal="声" Text="Voz" /></Button>
         </Grid>
       </Border>
 
-      <v:ListenView Grid.Row="1" Grid.RowSpan="3" DataContext="{Binding Voice}" IsVisible="{Binding $parent[Window].((m:WidgetModel)DataContext).Noting}" />
-      <ScrollViewer Grid.Row="2" IsVisible="{Binding !Noting}">
+      <v:ListenView Grid.Row="1" Grid.RowSpan="3" DataContext="{Binding Voice}" IsVisible="{Binding $parent[Window].((m:WidgetModel)DataContext).Hearing}" />
+      <Panel Grid.Row="2" IsVisible="{Binding !Hearing}">
+      <v:AssistantView DataContext="{Binding Assistant}" IsVisible="{Binding $parent[Window].((m:WidgetModel)DataContext).OnAssistant}" />
+      <ScrollViewer IsVisible="{Binding !OnAssistant}">
         <Panel Margin="22,12,22,16">
-          <TextBlock Text="Abre un juego y vuelve a llamarme: mantén Vista y Menú a la vez." IsVisible="{Binding !HasGame}" />
+          <TextBlock Text="Abre un juego y vuelve a llamarme: mantén Vista y Menú a la vez." IsVisible="{Binding OnNothing}" />
 
           <Panel IsVisible="{Binding OnPerformance}"><StackPanel Spacing="14" DataContext="{Binding Game.Performance}" x:DataType="m:PerformanceModel">
             <v:FpsPanel />
@@ -71,8 +74,9 @@
           </StackPanel></Panel>
         </Panel>
       </ScrollViewer>
+      </Panel>
 
-      <Border Grid.Row="3" Classes="footer" Padding="22,14,22,16" IsVisible="{Binding !Noting}">
+      <Border Grid.Row="3" Classes="footer" Padding="22,14,22,16" IsVisible="{Binding !Hearing}">
         <StackPanel Spacing="12">
           <TextBlock Classes="strong" Text="{Binding Toast}" IsVisible="{Binding Toast, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="10">

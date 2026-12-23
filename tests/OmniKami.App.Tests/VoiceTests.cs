@@ -52,7 +52,7 @@ public class VoiceTests
         using var s = Playing();
         s.Handheld.Voice.Speed = 5; // the silence would take a while
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
         s.Press(Pad.A);
         s.Until(() => !s.Handheld.Voice.IsOpen);
         s.Until(() => Noted(s).Count == 1);
@@ -64,11 +64,11 @@ public class VoiceTests
         using var s = Playing();
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
         s.Press(Pad.Right, Pad.Down);
         Assert.Equal("FirstButton", s.Focused!.Name); // it is not even there for the A button
         s.Press(Pad.B);
-        s.Until(() => !s.Widget.Noting);
+        s.Until(() => !s.Widget.Hearing);
         Assert.False(s.Handheld.Voice.IsOpen);
         Assert.Empty(Noted(s));
         Assert.True(s.Window!.IsVisible);
@@ -82,13 +82,13 @@ public class VoiceTests
         using var s = Playing();
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
         Toggle(s);
         s.Until(() => !s.Handheld.Voice.IsOpen);
         s.Until(() => Noted(s).Count == 1);
         Assert.False(s.Handheld.Voice.Loaded);
         Toggle(s);
-        Assert.False(s.Widget.Noting);
+        Assert.False(s.Widget.Hearing);
         Assert.True(s.Window!.IsVisible); // what was going on does not close it again
     }
 
@@ -100,7 +100,7 @@ public class VoiceTests
         s.Handheld.Voice.Speed = 5;
         s.Handheld.Voice.Thinking = understand.Wait;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("La pantalla") && s.Voice.Level > .3); // in the second half
+        s.Until(() => s.Voice.Detail.StartsWith("El juego") && s.Voice.Level > .3); // in the second half
         understand.Reset();
         Toggle(s);
         s.Until(() => !s.Handheld.Voice.IsOpen);
@@ -171,7 +171,7 @@ public class VoiceTests
         Assert.Contains("339 MB", s.Voice.Detail);
         s.Shot("voice-missing");
         s.Press(Pad.B);
-        Assert.False(s.Widget.Noting);
+        Assert.False(s.Widget.Hearing);
         Assert.False(s.Handheld.CanHear);
         Assert.Equal(0, s.Handheld.Voice.TimesOpened);
     }
@@ -188,7 +188,7 @@ public class VoiceTests
         Assert.True(s.Voice.Fetching);
         s.Shot("voice-fetching");
         Toggle(s);
-        s.Until(() => !s.Widget.Noting);
+        s.Until(() => !s.Widget.Hearing);
         Toggle(s);
         s.Press(Pad.Y);
         s.Until(() => s.Voice.Fetching);
@@ -209,7 +209,7 @@ public class VoiceTests
         s.Press(Pad.Y, Pad.A);
         s.Until(() => s.Voice.Fetching);
         s.Press(Pad.B);
-        s.Until(() => !s.Widget.Noting);
+        s.Until(() => !s.Widget.Hearing);
         Assert.True(stopped);
         s.Handheld.Speech = (_, _) => throw new VoiceException("Sin conexión.");
         s.Press(Pad.Y, Pad.A);
@@ -292,7 +292,7 @@ public class VoiceTests
         s.Handheld.Voice.Speed = 5;
         s.Handheld.Voice.Thinking = understand.Wait;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("La pantalla") && s.Voice.Level > .3);
+        s.Until(() => s.Voice.Detail.StartsWith("El juego") && s.Voice.Level > .3);
         understand.Reset();
         s.Press(Pad.A); // that is all
         s.Until(() => !s.Handheld.Voice.IsOpen && !s.Voice.Open);
@@ -304,7 +304,7 @@ public class VoiceTests
         s.Until(() => !list.IsTalking);
         s.Handheld.Voice.Says = "Y ahora no se oye nada.";
         s.Until(() => Noted(s).Count == 2);
-        Assert.StartsWith("La pantalla", Noted(s)[0].Text);
+        Assert.StartsWith("El juego", Noted(s)[0].Text);
         Assert.Equal("Y ahora no se oye nada.", Noted(s)[1].Text);
     }
 
@@ -399,7 +399,7 @@ public class VoiceTests
         using var s = Later("El mapa no carga dentro de una casa.");
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
         s.Main.Away(); // something else has come to the front
         s.Until(() => !s.Reports.IsTalking);
         Assert.False(s.Handheld.Voice.IsOpen);

@@ -8,10 +8,11 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 > **Early days.** It runs on Windows 11 and reads a real Radeon driver, but on the handheld it **has only been opened**: measuring and limiting a game there are still to be confirmed. Advice nobody has tried on it says so. The interface is in Spanish for now.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-night.png"><img align="right" width="230" src="docs/images/widget.png" alt="The widget: frame rate, limit and advice in a panel on the right of the screen"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-night.png"><img align="right" width="230" src="docs/images/voice.png" alt="The same panel answering out loud why the game stutters"></picture>
 
 ## A widget over your game
 
-Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, and the trophy you are after with its guide. **B** takes you back to playing.
+Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, the trophy you are after with its guide, and somebody to ask. **B** takes you back to playing.
 
 It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time OmniKami waits by the clock. It can start with Windows if you ask it to, and it is light or dark as Windows is.
 
@@ -24,6 +25,8 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 **改造 Mods.** Download a mod from its page and OmniKami finds it, checks it and installs it. Removing it leaves the game as it was. The ones you had put by hand are noticed too, and never removed. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
+
+**声 Ask out loud.** *Why does it stutter? How do I get this trophy?* Ask from the widget, with the game behind, and Claude answers out loud and in writing. It knows which game it is, how it runs and which trophy you are looking at. It only talks: it cannot change anything. You have to turn it on, and it needs [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in with your own account.
 
 **報告 Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. Your account, your folders, mail addresses and keys are taken out, and nothing is published that you have not read. Do read it: only you know what else says who you are.
 
@@ -45,6 +48,7 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 ## What leaves your machine
 
 - **What you publish**, once you have read it and said yes. It goes with your own GitHub account, through the [GitHub CLI](https://cli.github.com); OmniKami never sees your key.
+- **What you ask Claude**, only if you turn it on: the question in writing, what was said before it, the name of the game, how it runs and the trophy you are looking at, unless it is hidden. It goes to Anthropic through your own Claude Code, and counts against your own plan.
 - **Never your voice.** It is turned into words here, on the processor, and the sound is not kept. The microphone is open only while the screen says so.
 - Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech.
 
@@ -69,4 +73,4 @@ It is a modular monolith: one program made of modules that cannot reach into eac
 
 [PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [Silero](https://github.com/snakers4/silero-vad) understand speech, thanks to [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [Whisper.net](https://github.com/sandrohanea/whisper.net). Typefaces: Zen Dots, Chakra Petch, M PLUS 1 and DSEG. All of it, with its licences, in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
-A personal project, not related to any other product called Omni, nor to ASUS, AMD, Valve or any game studio. [MIT](LICENSE) licensed.
+A personal project, not related to any other product called Omni, nor to ASUS, AMD, Valve, Anthropic or any game studio. [MIT](LICENSE) licensed.

@@ -1,11 +1,29 @@
 using System.Reflection;
+using OmniKami.App.Models;
 using OmniKami.Performance;
 
 namespace OmniKami.App;
 
-/// <summary>What the machine is doing, in lines ready to read. It goes with what the player says is wrong.</summary>
+/// <summary>What the machine is doing, in lines ready to read. It goes with what the player says.</summary>
 public static class Facts
 {
+    /// <summary>For Claude: what the panel says of the game, and nothing else about the console or its player.</summary>
+    public static IReadOnlyList<string> Of(GameModel? game)
+    {
+        if (game is null) return ["Ningún juego abierto."];
+        var (how, trophy) = (game.Performance, game.Trophies);
+        List<string> facts =
+        [
+            $"Juego abierto: {game.Name}",
+            how.HasNumbers ? $"FPS: {how.Fps}, {how.CapText}. Ha pedido {(how.Wanted is { } wanted ? $"{wanted}" : "todos los que pueda")}{(how.Auto ? ", con ajuste automático" : "")}." : "FPS: sin medir.",
+            $"Cómo va: {how.Headline}. {how.Detail}",
+        ];
+        if (trophy.Covered) facts.Add("Trofeo que mira: uno oculto que no ha querido destapar.");
+        else if (trophy.HasSelected) facts.Add($"Trofeo que mira{(trophy.Done ? ", ya conseguido" : "")}: «{trophy.Title}». {trophy.Description} Guía: {trophy.How} {trophy.When} {trophy.Missable}");
+        return facts;
+    }
+
+    /// <summary>For what the player says is wrong.</summary>
     public static IReadOnlyList<string> Now(GameHub hub)
     {
         var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0]; // without the code that goes after it

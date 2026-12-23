@@ -9,8 +9,9 @@ A modular monolith in C# / .NET 10: one Windows app, separate modules, games as 
 | `src/OmniKami.Performance` | Frame rate, diagnosis, advice, game settings |
 | `src/OmniKami.Mods` | Installing and removing mods |
 | `src/OmniKami.Trophies` | Trophy tracking and guides |
-| `src/OmniKami.Voice` | What the player says, as text |
+| `src/OmniKami.Voice` | What the player says, as text, and text, out loud |
 | `src/OmniKami.Reports` | What went wrong, and publishing it |
+| `src/OmniKami.Assistant` | Questions for Claude, and its answers |
 | `src/OmniKami.Windows` | PresentMon, AMD driver, Steam, gamepad |
 | `src/OmniKami.App` | Screens. The only place where modules meet |
 | `tools/OmniKami.Cli` | `omnikami` command |
@@ -19,13 +20,14 @@ Each module has a short `README.md` with what it offers and what it must not do.
 
 ## Rules
 
-- Performance, Mods, Trophies, Voice and Reports know only Games, never each other. `tests/OmniKami.Architecture.Tests` checks it.
+- Performance, Mods, Trophies, Voice, Reports and Assistant know only Games, never each other. `tests/OmniKami.Architecture.Tests` checks it.
 - No game names in `src/`. If a game needs something special, express it in its folder.
 - Every change to the driver, a settings file or a game folder must be undoable: save the original to disk first.
 - Game folders and downloaded mods are untrusted input.
 - Text the player sees is in Spanish, and says what to do. Messages from Windows can follow after "Detalle técnico:". Code, comments and docs are in English.
-- No tokens, keys or passwords, ever. The app does not need any.
-- The microphone is open only while the player talks to it, and what it hears is never kept. Only what they have seen and agreed to publish leaves the machine.
+- No tokens, keys or passwords, ever. The app does not need any: it asks GitHub and Claude through the programs of their makers, where the player has signed in.
+- The microphone is open only while the player talks to it, and what it hears is never kept. Only what they have seen and agreed to publish leaves the machine and, once they have turned the assistant on, what they ask with the lines of `Facts.Of`.
+- Claude has no tools and changes nothing. What it answers is untrusted input too.
 
 ## Adding a game
 

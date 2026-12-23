@@ -31,6 +31,7 @@
     <ProjectReference Include="../OmniKami.Trophies/OmniKami.Trophies.csproj" />
     <ProjectReference Include="../OmniKami.Voice/OmniKami.Voice.csproj" />
     <ProjectReference Include="../OmniKami.Reports/OmniKami.Reports.csproj" />
+    <ProjectReference Include="../OmniKami.Assistant/OmniKami.Assistant.csproj" />
     <ProjectReference Include="../OmniKami.Windows/OmniKami.Windows.csproj" />
   </ItemGroup>
 </Project>

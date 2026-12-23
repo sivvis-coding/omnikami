@@ -4,31 +4,34 @@ using CommunityToolkit.Mvvm.Input;
 namespace OmniKami.App.Models;
 
 /// <summary>
-/// What fits beside a game without leaving it: how it runs, the FPS, what to change, the trophy to go for, and a way to note
-/// what goes wrong by saying it. Shows the open game, or nothing if there is none.
+/// What fits beside a game without leaving it: how it runs, the FPS, what to change, the trophy to go for, somebody to ask, and a
+/// way to note what goes wrong by saying it. Shows the open game; without one there is still somebody to ask.
 /// </summary>
 public sealed partial class WidgetModel : ObservableObject
 {
     private readonly GameHub _hub;
     private readonly Action _hide, _openApp;
-    private int _notes;
+    private int _heard;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGame), nameof(Name), nameof(BackText), nameof(OnPerformance), nameof(OnTrophies), nameof(HasTabs))] public partial GameModel? Game { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGame), nameof(Name), nameof(BackText), nameof(OnPerformance), nameof(OnTrophies), nameof(OnNothing))] public partial GameModel? Game { get; private set; }
     [ObservableProperty] public partial string Toast { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnPerformance), nameof(OnTrophies))] public partial int Tab { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnPerformance), nameof(OnTrophies), nameof(OnAssistant), nameof(OnNothing))] public partial int Tab { get; private set; }
     public bool HasGame => Game is not null;
     public string BackText => HasGame ? "Volver" : "Cerrar";
     public string Name => Game?.Name ?? "Ningún juego abierto";
     public bool OnPerformance => HasGame && Tab == 0;
     public bool OnTrophies => HasGame && Tab == 1;
-    /// <summary>The whole panel is for the voice, until something has been noted or the player leaves it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTabs))] public partial bool Noting { get; private set; }
-    public bool HasTabs => HasGame && !Noting;
+    public bool OnAssistant => Tab == 2;
+    public bool OnNothing => !HasGame && !OnAssistant;
+    /// <summary>The whole panel is for listening, until there are words or the player leaves it.</summary>
+    [ObservableProperty] public partial bool Hearing { get; private set; }
     public ListenModel Voice { get; }
+    public AssistantModel Assistant { get; }
 
     public WidgetModel(GameHub hub, ListenModel voice, Action<Action> onScreen, Action hide, Action openApp)
     {
         (_hub, Voice, _hide, _openApp) = (hub, voice, hide, openApp);
+        Assistant = new(hub, Hear, () => Game, Say, onScreen);
         hub.Live += s => onScreen(() => Game?.Performance.Show(s));
         hub.Marked += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Trophies.CatchUp(); });
         hub.ActiveChanged += () => onScreen(() => { if (Shown) Refresh(); });
@@ -38,8 +41,8 @@ public sealed partial class WidgetModel : ObservableObject
     public bool Shown { get; private set; }
     public void Appear() { Shown = true; Refresh(); }
     public void Disappear() { Shown = false; Game = null; Away(); }
-    /// <summary>Another window is in front. The microphone is never open for somebody who is looking at something else.</summary>
-    public void Away() { Voice.Leave(); Noting = false; }
+    /// <summary>Another window is in front. Nobody is listened to, nor talked to, while looking at something else.</summary>
+    public void Away() { Assistant.Leave(); Voice.Leave(); Hearing = false; }
 
     private void Refresh()
     {
@@ -47,6 +50,7 @@ public sealed partial class WidgetModel : ObservableObject
         if (_hub.Active is not { } active) Game = null;
         else Game = new(_hub, active, Say);
         if (Tab == 1) _ = Game?.Trophies.Load();
+        Assistant.Refresh();
     }
 
     [RelayCommand]
@@ -56,37 +60,52 @@ public sealed partial class WidgetModel : ObservableObject
         if (Tab == 1) _ = Game?.Trophies.Load();
     }
 
-    public void MoveTab(int by) { if (!Noting) Pick($"{(Tab + by + 2) % 2}"); }
+    public void MoveTab(int by) { if (!Hearing) Pick($"{(Tab + by + 3) % 3}"); }
 
     private void Say(string message) { Toast = message; _hub.Remember(message); }
+
+    /// <summary>The panel is for listening from now on.</summary>
+    /// <returns>Whether it is still for this, and not gone or even listening to something else.</returns>
+    private Func<bool> Listening()
+    {
+        (Hearing, Toast) = (true, "");
+        int mine = ++_heard;
+        return () => Hearing && mine == _heard;
+    }
+
+    private async Task<string?> Hear(string question, string hint, TimeSpan silence)
+    {
+        var here = Listening();
+        try { return await Voice.Listen(question, hint, silence); }
+        finally { if (here()) Hearing = false; }
+    }
 
     /// <summary>Notes something that is wrong: opens the microphone and, when the player goes quiet, keeps it and gives the game back.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
     public async Task Note()
     {
-        if (Noting) { Voice.PressFirst(); return; }
-        (Noting, Toast) = (true, "");
-        int note = ++_notes;
-        bool Here() => Noting && note == _notes; // and has not gone, or even started with another one
+        if (Hearing) { Voice.PressFirst(); return; }
+        Assistant.Hush();
+        var here = Listening();
         var facts = Task.Run(() => Facts.Now(_hub)); // how things are now, not when the words are ready
         try
         {
             if (await Voice.Listen("¿Qué ha fallado?", "Cuéntamelo. Cuando te calles lo apunto y vuelves a lo tuyo.", TimeSpan.FromSeconds(2)) is not { } words) return;
             await Task.Run(async () => _hub.Note(words, await facts));
-            if (Here() && await Voice.Tell("Apuntado", $"«{words}»", BackText, Glance)) _hide();
+            if (here() && await Voice.Tell("Apuntado", $"«{words}»", BackText, Glance)) _hide();
         }
         catch (Exception e) when (Trouble.Expected(e))
         {
             var why = $"No he podido apuntarlo. {Trouble.Text(e)}";
-            if (Here()) Say(why); else _hub.Tell(why);
+            if (here()) Say(why); else _hub.Tell(why);
         }
-        finally { if (Here()) Noting = false; }
+        finally { if (here()) Hearing = false; }
     }
     /// <summary>Enough to see that it has been noted.</summary>
     internal TimeSpan Glance { get; init; } = TimeSpan.FromSeconds(1.8);
 
     /// <returns>False if there is nothing to go back from, except the panel itself.</returns>
-    public bool Back() => Noting && Voice.GiveUp();
+    public bool Back() => Hearing ? Voice.GiveUp() : Assistant.GiveUp();
 
     [RelayCommand] private void Next() => Game?.Trophies.Move(1);
     [RelayCommand] private void Previous() => Game?.Trophies.Move(-1);

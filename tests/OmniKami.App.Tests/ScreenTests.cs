@@ -428,6 +428,10 @@ public class ScreenTests
         s.Shot("9-widget-trophies");
         WalkEverywhere(s, () => s.Widget.Game!.Trophies.Selected = s.Widget.Game.Trophies.Rows[1]); // the one with a counter
         AllInside(s, "Trofeos");
+        s.Press(Pad.RB, Pad.A);
+        s.Until(() => s.Widget.Assistant.Main.Text == "Hablar");
+        WalkEverywhere(s, () => { });
+        AllInside(s, "Voz");
         s.Press(Pad.B);
         Assert.False(s.Window!.IsVisible);
     }
@@ -440,7 +444,7 @@ public class ScreenTests
         s.ShowWidget();
         s.Press(Pad.A); // it starts on 30
         Assert.Equal(new Performance.Setting(true, 30), s.Handheld.Amd.State.Cap);
-        s.Press(Pad.LB);
+        s.Press(Pad.RB);
         var t = s.Widget.Game!.Trophies;
         Assert.Equal("Primer jefe", t.Title);
         s.Widget.NextCommand.Execute(null);

@@ -17,6 +17,13 @@ public partial class WidgetWindow : PadWindow
         Deactivated += (_, _) => Model?.Away();
     }
 
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        // Having listened, on to what the tab is for, and not to whatever is near a button that is no longer there.
+        if (Model is { } model) model.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(model.Hearing)) LastFocus = null; };
+    }
+
     private WidgetModel? Model => DataContext as WidgetModel;
     protected override void ChangeTab(int by) => Model?.MoveTab(by);
     protected override bool Back() { if (Model?.Back() != true) Leave(); return true; }

@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/OmniKami.App/OmniKami.App.csproj" />
+    <Project Path="src/OmniKami.Assistant/OmniKami.Assistant.csproj" />
     <Project Path="src/OmniKami.Games/OmniKami.Games.csproj" />
     <Project Path="src/OmniKami.Mods/OmniKami.Mods.csproj" />
     <Project Path="src/OmniKami.Performance/OmniKami.Performance.csproj" />
@@ -12,6 +13,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/OmniKami.App.Tests/OmniKami.App.Tests.csproj" />
     <Project Path="tests/OmniKami.Architecture.Tests/OmniKami.Architecture.Tests.csproj" />
+    <Project Path="tests/OmniKami.Assistant.Tests/OmniKami.Assistant.Tests.csproj" />
     <Project Path="tests/OmniKami.Games.Tests/OmniKami.Games.Tests.csproj" />
     <Project Path="tests/OmniKami.Mods.Tests/OmniKami.Mods.Tests.csproj" />
     <Project Path="tests/OmniKami.Performance.Tests/OmniKami.Performance.Tests.csproj" />

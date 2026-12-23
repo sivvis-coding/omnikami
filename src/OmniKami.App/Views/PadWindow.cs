@@ -87,7 +87,14 @@ public abstract class PadWindow : Window
         else if (!writing && e.Key is Key.Y) { Talk(); e.Handled = true; }
     }
 
-    private void MoveTab(int by) { LastFocus = null; ChangeTab(by); }
+    private void MoveTab(int by) { ChangeTab(by); StartAtTop(); }
+
+    /// <summary>What is on the screen is for something else now, even if there are buttons that are still there.</summary>
+    protected void StartAtTop()
+    {
+        LastFocus = null;
+        FocusManager?.Focus(null);
+    }
 
     private void KeepFocus()
     {

@@ -23,6 +23,21 @@ public partial class ListenView : UserControl
     }
 }
 
+public partial class AssistantView : UserControl
+{
+    public AssistantView() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        // Each screen starts on its main button. Otherwise, pressing "start again" twice would turn it all off.
+        if (DataContext is AssistantModel model) model.PropertyChanged += (_, c) =>
+        {
+            if (IsEffectivelyVisible && (c.PropertyName == nameof(model.Title) || c.PropertyName == nameof(model.Left) && model.Left is null)) MainButton.Focus(NavigationMethod.Directional);
+        };
+    }
+}
+
 public partial class ReportsView : UserControl
 {
     public ReportsView() => InitializeComponent();
