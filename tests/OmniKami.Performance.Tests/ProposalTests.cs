@@ -60,13 +60,25 @@ public class ProposalTests
         Assert.Equal((Goal.Image, 40, new Setting(true, 50)), (p.Goal, p.Plan.Target, p.Plan.Driver!.Ris!.Value));
         // The game has no 40: its own limit must let it through, at the right speed. What was already so is left out.
         Assert.Equal(new() { [Option.Shadows] = "Q_LOW", [Option.DynamicFps] = "ON" }, p.Set.ToDictionary());
-        Assert.Equal(["Ahora · límite de FPS: 60 → 40", "Ahora · RIS: no → 50 %", "Al cerrar el juego · sombras: muy alto → bajo",
-            "Al cerrar el juego · velocidad correcta a cualquier FPS: no → sí"], Proposals.Changes(p, Now));
+        var (atOnce, later) = Proposals.Changes(p, Now);
+        Assert.Equal(["Límite de FPS: 60 → 40", "RIS: no → 50 %"], atOnce);
+        Assert.Equal(["Sombras: muy alto → bajo", "Velocidad correcta a cualquier FPS: no → sí"], later);
     }
 
     [Fact]
     public void A_switch_is_yes_or_no_whatever_the_game_writes() =>
-        Assert.Equal(["Al cerrar el juego · desenfoque de movimiento: sí → no"], Proposals.Changes(Read(null, ("motionBlur", "0"))!, Now));
+        Assert.Equal(["Desenfoque de movimiento: sí → no"], Proposals.Changes(Read(null, ("motionBlur", "0"))!, Now).Later);
+
+    [Fact]
+    public void Our_own_advice_is_proposed_in_the_same_way()
+    {
+        var plan = Plan with { Driver = new(Ris: new(true, 30)) };
+        var driver = Proposal.Of(new("Prueba AFMF", "", Driver: new(Afmf: new(true, 0))), Symptom.Stutter, plan)!;
+        Assert.Equal((Goal.Smoothness, new DriverState(Ris: new(true, 30), Afmf: new(true, 0)), 0), (driver.Goal, driver.Plan.Driver, driver.Set.Count));
+        var set = new Dictionary<Option, string> { [Option.Shadows] = "Q_LOW" };
+        Assert.Equal(new(Goal.Image, plan, set), Proposal.Of(new("Baja las sombras", "", Set: set), Symptom.Blurry, plan));
+        Assert.Null(Proposal.Of(new("Cierra Lossless Scaling", ""), Symptom.Stutter, plan)); // that is for the player to do
+    }
 
     [Fact]
     public void Keeps_what_the_player_already_had()

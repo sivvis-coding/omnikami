@@ -11,6 +11,11 @@ public enum Goal { Smoothness, Image, Other }
 /// <param name="Set">Options of the game itself. They have to wait until it is closed.</param>
 public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Option, string> Set)
 {
+    /// <summary>To follow our own advice, when it is something that can be done from here.</summary>
+    public static Proposal? Of(Advice advice, Symptom symptom, GamePlan plan) => advice is { Set: null, Driver: null } ? null : new(
+        symptom == Symptom.Blurry ? Goal.Image : Goal.Smoothness,
+        advice.Driver is { } driver ? plan with { Driver = driver.Or(plan.Driver ?? new()) } : plan, advice.Set ?? new Dictionary<Option, string>());
+
     /// <summary>How things would be with it.</summary>
     internal Situation On(Situation now) => now with
     {
@@ -96,16 +101,16 @@ public static class Proposals
         return proposal;
     }
 
-    /// <summary>What would change, a line each, for the player. In our words, whoever has proposed it.</summary>
-    public static IReadOnlyList<string> Changes(Proposal proposal, Situation now)
+    /// <summary>What would change, for the player: at once, and when the game is closed. In our words, whoever has proposed it.</summary>
+    public static (IReadOnlyList<string> AtOnce, IReadOnlyList<string> Later) Changes(Proposal proposal, Situation now)
     {
         List<string> at = [], later = [];
-        if (proposal.Plan.Target != now.Target) at.Add($"límite de FPS: {Fps(now.Target)} → {Fps(proposal.Plan.Target)}");
+        if (proposal.Plan.Target != now.Target) at.Add($"Límite de FPS: {Fps(now.Target)} → {Fps(proposal.Plan.Target)}");
         foreach (var d in Driver)
             if (d.Of(now.Driver) is { } from && d.Of(proposal.Plan.Driver ?? new()) is { } to && !to.SameEffect(from)) at.Add($"{d.Name.ToUpperInvariant()}: {Say(d.Name, from, " %")} → {Say(d.Name, to, " %")}");
         foreach (var (option, value) in proposal.Set)
-            later.Add($"{Names[option]}: {Say(option, now.Settings.GetValueOrDefault(option), now)} → {Say(option, value, now)}");
-        return [.. at.Select(l => $"Ahora · {l}"), .. later.Select(l => $"Al cerrar el juego · {l}")];
+            later.Add($"{char.ToUpperInvariant(Names[option][0])}{Names[option][1..]}: {Say(option, now.Settings.GetValueOrDefault(option), now)} → {Say(option, value, now)}");
+        return (at, later);
 
         static string Fps(int? target) => target is { } t ? $"{t}" : "sin límite";
     }
