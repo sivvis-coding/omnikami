@@ -102,6 +102,28 @@ public class AdvisorTests
         Assert.Equal(dynamic, set.ContainsKey(Option.DynamicFps));
     }
 
+    [Theory]
+    [InlineData(40, "Limit_45")]
+    [InlineData(60, "Limit_60")]
+    [InlineData(null, "Limit_Off")]
+    public void Understands_the_limit_however_the_game_writes_it(int? target, string cap)
+    {
+        var map = new Dictionary<Option, OptionMap> { [Option.FrameCap] = new("C", ["Limit_30", "Limit_45", "Limit_60", "Limit_Off"]) };
+        var game = GameProfile.Generic("G", "g.exe", null) with { Settings = new("%GAME%/a.ini", SettingsFormat.Ini, map) };
+        var advice = Advisor.Advise(At(50, Limit.Gpu, game, settings: new() { [Option.FrameCap] = "Limit_30" }, target: target), null);
+        Assert.Equal(cap, advice.First(a => a.Set?.ContainsKey(Option.FrameCap) == true).Set![Option.FrameCap]);
+    }
+
+    [Fact]
+    public void The_frame_generation_of_the_game_comes_before_the_one_of_the_driver()
+    {
+        var map = new Dictionary<Option, OptionMap> { [Option.FrameGeneration] = new("G", ["No", "Yes"], On: "Yes", Off: "No") };
+        var game = GameProfile.Generic("G", "g.exe", null) with { Settings = new("%GAME%/a.ini", SettingsFormat.Ini, map) };
+        var advice = Advisor.Advise(At(50, Limit.Gpu, game, settings: new() { [Option.FrameGeneration] = "No" }), null);
+        Assert.Contains(advice, a => a.Set?.GetValueOrDefault(Option.FrameGeneration) == "Yes");
+        Assert.DoesNotContain(advice, a => a.Title == "Prueba AFMF");
+    }
+
     [Fact]
     public void Without_a_game_folder_only_the_driver_is_touched() =>
         Assert.All(Advisor.Advise(At(45, Limit.Gpu, Plain), Symptom.Blurry), a => Assert.True(a.Set is null && a.ModId is null));

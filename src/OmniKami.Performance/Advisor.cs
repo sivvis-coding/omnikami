@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using OmniKami.Games;
 
 namespace OmniKami.Performance;
@@ -69,7 +70,7 @@ public static class Advisor
     private static IEnumerable<Advice> Limit(Situation s)
     {
         if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameCap) is not { Values: { } values } || !s.Settings.TryGetValue(Option.FrameCap, out var now)) yield break;
-        var steps = values.Select(v => (Text: v, Fps: int.TryParse(v, out var n) ? n : int.MaxValue)).OrderBy(v => v.Fps).ToArray();
+        var steps = values.Select(v => (Text: v, Fps: FpsOf(v))).OrderBy(v => v.Fps).ToArray();
         var wanted = s.Target is { } t && steps.Any(v => v.Fps >= t) ? steps.First(v => v.Fps >= t) : steps[^1];
         var set = new Dictionary<Option, string>();
         if (now != wanted.Text) set[Option.FrameCap] = wanted.Text;
@@ -84,6 +85,9 @@ public static class Advisor
                 ? "El juego no ofrece ese número. Con su ajuste dinámico activado mantiene la velocidad correcta mientras el driver pone el límite."
                 : "El límite del propio juego no coincide con lo que has elegido.", Set: set);
     }
+
+    /// <summary>"60", "60.0" and "FrameLimit_60" are 60. Without a number, or with 0, the game has no limit.</summary>
+    private static int FpsOf(string value) => int.TryParse(Regex.Match(value, "[0-9]+").Value, out var fps) && fps > 0 ? fps : int.MaxValue;
 
     // --- the game's own recipe ---
 
@@ -144,9 +148,9 @@ public static class Advisor
         bool forbidden = s.Game.Mods.Any(m => s.Mods.Contains(m.Id) && NoGeneration(m));
         if (generating || forbidden || s.Stats.AvgFps < RealFpsForGeneration || s.Target is { } t && t <= RealFpsForGeneration) yield break;
         const string feel = "Se ve más fluido, pero no responde más rápido. Va bien si ya mantienes 40 FPS reales; en juegos de reflejos, prueba si te compensa.";
-        if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration) is { Values: { } kinds } && kinds.FirstOrDefault(k => k.Contains("FSR", StringComparison.OrdinalIgnoreCase)) is { } fsr
-            && s.Settings.ContainsKey(Option.FrameGeneration))
-            yield return new("Prueba la generación de fotogramas del juego", feel, Set: new Dictionary<Option, string> { [Option.FrameGeneration] = fsr });
+        if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration) is { } own && s.Settings.ContainsKey(Option.FrameGeneration)
+            && (own.On ?? own.Values?.FirstOrDefault(k => k.Contains("FSR", StringComparison.OrdinalIgnoreCase))) is { } on)
+            yield return new("Prueba la generación de fotogramas del juego", feel, Set: new Dictionary<Option, string> { [Option.FrameGeneration] = on });
         else if (s.Driver.Afmf is { On: false })
             yield return new("Prueba AFMF", feel, Driver: new(Afmf: new(true, 0)));
         else if (s.Driver.Afmf is null)
