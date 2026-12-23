@@ -4,7 +4,10 @@ namespace OmniKami.Performance;
 /// <param name="Target">FPS, or null for no limit.</param>
 /// <param name="Auto">Lower the limit when the game cannot hold it, and raise it back when it can.</param>
 /// <param name="Driver">Driver options to use only while this game is open.</param>
-public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState? Driver = null);
+public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState? Driver = null)
+{
+    public const int LowestTarget = 20, HighestTarget = 120;
+}
 
 /// <param name="Cap">Limit in force right now. Lower than the target if the game could not hold it.</param>
 /// <param name="Message">Last thing worth telling the player, or empty.</param>
