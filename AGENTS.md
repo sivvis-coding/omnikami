@@ -21,7 +21,7 @@ Each module has a short `README.md` with what it offers and what it must not do.
 - No game names in `src/`. If a game needs something special, express it in its folder.
 - Every change to the driver, a settings file or a game folder must be undoable: save the original to disk first.
 - Game folders and downloaded mods are untrusted input.
-- Text the player sees is in Spanish. Code, comments and docs are in English.
+- Text the player sees is in Spanish, and says what to do. Messages from Windows can follow after "Detalle técnico:". Code, comments and docs are in English.
 - No tokens, keys or passwords, ever. The app does not need any.
 
 ## Adding a game

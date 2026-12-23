@@ -120,17 +120,22 @@ public sealed partial class PerformanceModel : ObservableObject
         try
         {
             _hub.SettingsOf(_game)?.Restore();
-            Change(Plan with { Driver = null }, driverToo: true);
-            _say("Todo vuelve a estar como antes.");
+            // While another game is open, what the driver has is for that one.
+            if (DriverIsOurs) _hub.Handheld.Driver?.Restore();
+            bool all = _hub.Active is not null || _hub.Handheld.Driver?.Changed != true;
+            _hub.SetPlan(_game, Plan with { Driver = null });
+            _say(all ? "Todo vuelve a estar como antes." : "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego.");
         }
-        catch (Exception e) when (e is SettingsException or DriverException or IOException or UnauthorizedAccessException) { _say(e.Message); }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }
 
-    private void Change(GamePlan plan, bool driverToo = false)
+    private bool DriverIsOurs => _hub.Active is null || Session is not null;
+
+    private void Change(GamePlan plan)
     {
-        if (driverToo && Session is not null) _hub.Handheld.Driver?.Restore();
-        _hub.SetPlan(_game, plan);
+        try { _hub.SetPlan(_game, plan); }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }
 
@@ -151,7 +156,7 @@ public sealed partial class PerformanceModel : ObservableObject
             }
             else if (card.Advice.ModId is { } mod) _showMod(mod);
         }
-        catch (Exception e) when (e is SettingsException or DriverException or IOException or UnauthorizedAccessException) { _say(e.Message); }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }
 
@@ -211,11 +216,11 @@ public sealed partial class PerformanceModel : ObservableObject
             mods = [.. _hub.ModsOf(_game)?.Installed().Select(m => m.ModId).OfType<string>() ?? []];
             driver = _hub.Handheld.Driver?.Read() ?? new();
         }
-        catch (Exception e) when (e is SettingsException or DriverException or IOException or UnauthorizedAccessException) { _say(e.Message); }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
 
         // With the game closed, judge by how the driver will be once it opens.
         if (Session is null && Plan.Driver is { } planned) driver = planned.Or(driver);
-        CanUndo = settings?.CanRestore == true || Plan.Driver is not null;
+        CanUndo = settings?.CanRestore == true || Plan.Driver is not null || _hub.Active is null && _hub.Handheld.Driver?.Changed == true;
 
         Advice.Clear();
         foreach (var a in Advisor.Advise(new(_game.Profile, _stats, driver, now, Plan.Target, _hub.Handheld.Helpers(), mods), Symptom))

@@ -139,7 +139,12 @@ public sealed class GameSession
     private void Apply(DriverState wanted)
     {
         try { _driver?.Write(wanted); }
-        catch (DriverException e) { _message = e.Message; _handsOff = true; }
+        catch (DriverException e) { (_message, _handsOff) = (e.Message, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The way back could not be written down, so nothing was changed.
+            (_message, _handsOff) = ("No puedo guardar cómo estaba el driver, así que no lo toco. Mira si el disco está lleno.", true);
+        }
     }
 
     private void Tell(FrameStats stats)

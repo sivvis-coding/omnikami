@@ -128,8 +128,9 @@ public static class AntiCheatScan
     {
         if (!Directory.Exists(installDir)) return null;
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive };
-        foreach (var (pattern, name) in Known)
-            if (Directory.EnumerateFileSystemEntries(installDir, pattern, options).Any()) return name;
+        foreach (var path in Directory.EnumerateFileSystemEntries(installDir, "*", options))
+            foreach (var (pattern, name) in Known)
+                if (System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(pattern, Path.GetFileName(path.AsSpan()))) return name;
         return null;
     }
 }

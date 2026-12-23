@@ -16,17 +16,16 @@ public sealed class FrameCapture : IDisposable
     private readonly Process _tool;
     private readonly int _game;
 
-    /// <summary>Raised from another thread for each frame of the game.</summary>
-    public event Action<Frame>? Frame;
-    /// <summary>Raised once if measuring stops by itself, with the reason.</summary>
-    public event Action<string>? Stopped;
-
+    private readonly Action<Frame> _frame;
+    private readonly Action<string> _stopped;
     private bool _disposed;
 
-    private FrameCapture(Process tool, int game) => (_tool, _game) = (tool, game);
+    private FrameCapture(Process tool, int game, Action<Frame> frame, Action<string> stopped) => (_tool, _game, _frame, _stopped) = (tool, game, frame, stopped);
 
     /// <param name="folder">Private folder where the tool is kept.</param>
-    public static FrameCapture Start(int gameProcess, string folder)
+    /// <param name="frame">Called from another thread for each frame of the game.</param>
+    /// <param name="stopped">Called once, also from there, if measuring stops by itself, with the reason.</param>
+    public static FrameCapture Start(int gameProcess, string folder, Action<Frame> frame, Action<string> stopped)
     {
         var info = new ProcessStartInfo(Unpack(folder))
         {
@@ -35,7 +34,7 @@ public sealed class FrameCapture : IDisposable
         // Filtering by name does not work without administrator rights, so everything is read and filtered here.
         foreach (var a in new[] { "--output_stdout", "--no_console_stats", "--session_name", Session, "--stop_existing_session", "--track_frame_type" })
             info.ArgumentList.Add(a);
-        var capture = new FrameCapture(new Process { StartInfo = info, EnableRaisingEvents = true }, gameProcess);
+        var capture = new FrameCapture(new Process { StartInfo = info, EnableRaisingEvents = true }, gameProcess, frame, stopped);
         capture._tool.Start();
         _ = Task.Run(capture.Read);
         return capture;
@@ -48,17 +47,17 @@ public sealed class FrameCapture : IDisposable
         try
         {
             while (_tool.StandardOutput.ReadLine() is { } line)
-                if (reader.Line(line) is { } frame) Frame?.Invoke(frame);
+                if (reader.Line(line) is { } frame) _frame(frame);
             if (_disposed) return;
             _tool.WaitForExit(2000);
             var why = errors.Result;
-            Stopped?.Invoke(why.Contains("access denied", StringComparison.OrdinalIgnoreCase)
+            _stopped(why.Contains("access denied", StringComparison.OrdinalIgnoreCase)
                 ? "Windows no deja medir todavía. Concede el permiso y vuelve a iniciar sesión."
-                : $"La medición se ha parado. {why.Split('\n')[0].Trim()}");
+                : $"La medición se ha parado. Detalle técnico: {why.Split('\n')[0].Trim()}");
         }
-        catch (Exception e) when (e is FormatException or IOException or InvalidOperationException or ObjectDisposedException or AggregateException)
+        catch (Exception e) // nobody is above this thread to notice
         {
-            if (!_disposed) Stopped?.Invoke($"La medición se ha parado. {e.Message}");
+            if (!_disposed) _stopped($"La medición se ha parado. Detalle técnico: {e.Message}");
         }
     }
 

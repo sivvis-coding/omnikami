@@ -58,12 +58,34 @@ public sealed partial class TrophiesModel : ObservableObject
         set
         {
             if (Selected is not { } s || value == Note) return;
-            _list.Progress.Set(s.Id, _list.Progress[s.Id] with { Note = value.Length > 0 ? value : null });
+            if (!Write(p => p.Set(s.Id, p[s.Id] with { Note = value.Length > 0 ? value : null }))) return;
             // Not Show(): it would take the focus away while writing.
             Rows = [.. Rows.Select(r => r.Id == s.Id ? r with { View = r.View with { Mark = _list.Progress[r.Id] } } : r)];
             SelectQuietly(s.Id);
+            _hub.TellMarked(_game);
         }
     }
+
+    private bool Write(Action<TrophyProgress> change)
+    {
+        try { change(_list.Progress); return true; }
+        catch (Exception e) when (Trouble.Expected(e)) { _say($"No he podido guardar la marca. {Trouble.Text(e)}"); return false; }
+    }
+
+    private void Mark(Action<TrophyProgress> change)
+    {
+        if (!Write(change)) return;
+        Show();
+        _hub.TellMarked(_game);
+    }
+
+    /// <summary>The marks may have been changed in the other window.</summary>
+    public void CatchUp()
+    {
+        if (Rows.Any(r => r.View.Mark != _list.Progress[r.Id]) || Score != ScoreText) Show();
+    }
+
+    private string ScoreText => _list.Score is var (done, total) ? $"{done} de {total}" : "";
 
     partial void OnSelectedChanged(TrophyRow? value) => OnPropertyChanged(string.Empty); // everything about the selected one
 
@@ -81,25 +103,22 @@ public sealed partial class TrophiesModel : ObservableObject
     private void ToggleDone()
     {
         if (Selected is not { } s) return;
-        _list.Progress.SetDone(s.View.Trophy, !s.View.Mark.Done);
-        Show();
+        Mark(p => p.SetDone(s.View.Trophy, !s.View.Mark.Done));
     }
 
     [RelayCommand]
     private void Count(string by)
     {
         if (Selected is not { } s) return;
-        _list.Progress.Count(s.View.Trophy, int.Parse(by));
+        Mark(p => p.Count(s.View.Trophy, int.Parse(by)));
         if (_list.Progress[s.Id].Done) _say($"¡{s.Name} conseguido!");
-        Show();
     }
 
     [RelayCommand]
     private void Reveal()
     {
         if (Selected is not { } s) return;
-        _list.Progress.Set(s.Id, _list.Progress[s.Id] with { Revealed = true });
-        Show();
+        Mark(p => p.Set(s.Id, p[s.Id] with { Revealed = true }));
     }
 
     [RelayCommand] private void OpenSource() { if (Selected?.View.Guide?.Source is { } url) _hub.Handheld.OpenPage(url); }
@@ -129,7 +148,7 @@ public sealed partial class TrophiesModel : ObservableObject
         var keep = Selected?.Id;
         int at = Math.Max(0, Rows.ToList().FindIndex(r => r.Id == keep));
         var (done, total) = _list.Score;
-        Score = $"{done} de {total}";
+        Score = ScoreText;
         Percent = total > 0 ? 100.0 * done / total : 0;
         var next = Filter is TrophyFilter.Missing ? _list.Next() : [];
         var ids = next.Select(n => n.Trophy.Id).ToHashSet();

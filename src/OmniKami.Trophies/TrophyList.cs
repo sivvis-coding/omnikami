@@ -13,12 +13,14 @@ public sealed record TrophyView(Trophy Trophy, TrophyGuide? Guide, TrophyMark Ma
 }
 
 /// <summary>A game's trophies. The last list from Steam is kept, so everything works without a connection.</summary>
-public sealed class TrophyList(GameProfile game, string folder)
+/// <param name="progress">The player's marks, if somebody else is already using them: two copies would overwrite each other.</param>
+public sealed class TrophyList(GameProfile game, string folder, TrophyProgress? progress = null)
 {
     private readonly string _saved = Path.Combine(folder, $"{game.Id}.steam.json");
     private IReadOnlyList<Trophy> _trophies = [];
 
-    public TrophyProgress Progress { get; } = new(Path.Combine(folder, $"{game.Id}.progress.json"));
+    public TrophyProgress Progress { get; } = progress ?? new(ProgressPath(folder, game.Id));
+    public static string ProgressPath(string folder, string gameId) => Path.Combine(folder, $"{gameId}.progress.json");
 
     public void LoadSaved()
     {
@@ -35,8 +37,12 @@ public sealed class TrophyList(GameProfile game, string folder)
             var fresh = await steam.Fetch(app, "spanish", stop);
             if (fresh.Count == 0) return false;
             _trophies = fresh;
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(_saved, JsonSerializer.Serialize(fresh));
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(_saved, JsonSerializer.Serialize(fresh));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // it is only for the next time without a connection
             return true;
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !stop.IsCancellationRequested) { return false; }

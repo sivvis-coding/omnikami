@@ -18,10 +18,11 @@ public sealed class SettingsException(string message) : Exception(message);
 public sealed class GameSettings(SettingsFile file, string path, string store, Func<bool> gameIsOpen)
 {
     // Kept from the first change until it is undone. Before = what each option had; After = what we put.
-    private sealed record Undo(byte[] Original, string HashAfter, Dictionary<Option, string> Before, Dictionary<Option, string> After);
+    // Mixed = the player has changed things in between, so the original file as a whole is no longer the way back.
+    private sealed record Undo(byte[] Original, string HashAfter, Dictionary<Option, string> Before, Dictionary<Option, string> After, bool Mixed = false);
 
     private readonly ISettingsFormat _format = ISettingsFormat.For(file.Format);
-    private readonly string _undo = Path.Combine(store, "settings-undo.json");
+    private readonly string _undo = Path.Combine(store, $"undo-{Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant()))[..12]}.json"); // two store versions, two files, two ways back
 
     public bool Exists => File.Exists(path);
     public bool CanRestore => File.Exists(_undo);
@@ -37,7 +38,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         return found;
     }
 
-    /// <returns>Options that could not be changed because this file does not have them.</returns>
+    /// <returns>Options that could not be changed because this file does not have them. If it has none, nothing is written.</returns>
     public IReadOnlyList<Option> Apply(IReadOnlyDictionary<Option, string> changes)
     {
         foreach (var (option, value) in changes)
@@ -45,12 +46,15 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         Ready();
 
         var (text, encoding, bytes) = Load();
-        var undo = ReadUndo() ?? new(bytes, "", [], []);
-        var missing = new List<Option>();
+        var missing = changes.Keys.Where(o => Find(text, file.Options[o].Key) is null).ToArray();
+        if (missing.Length == changes.Count) return missing;
+
+        var undo = ReadUndo() is { } earlier ? earlier with { Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
         foreach (var (option, value) in changes.Concat(file.WithEveryChange?.Where(w => !changes.ContainsKey(w.Key)) ?? []))
         {
-            if (Find(text, file.Options[option].Key) is not { } spot) { missing.Add(option); continue; }
-            undo.Before.TryAdd(option, spot.Value);
+            if (Find(text, file.Options[option].Key) is not { } spot) continue;
+            // If it is not what we left, the player chose it, and that is what they will want back.
+            if (!undo.After.TryGetValue(option, out var ours) || spot.Value != ours) undo.Before[option] = spot.Value;
             undo.After[option] = value;
             text = Replace(text, spot, value);
         }
@@ -71,7 +75,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         if (ReadUndo() is not { } undo) return;
         Ready();
         var (text, encoding, bytes) = Load();
-        if (Hash(bytes) == undo.HashAfter) WriteSafely(path, undo.Original);
+        if (!undo.Mixed && Hash(bytes) == undo.HashAfter) WriteSafely(path, undo.Original);
         else
         {
             foreach (var (option, before) in undo.Before)

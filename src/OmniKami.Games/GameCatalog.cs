@@ -49,7 +49,10 @@ public sealed record GameCatalog(IReadOnlyList<GameProfile> Games, IReadOnlyList
             var seen = new Dictionary<int, string>();
             foreach (var folder in group)
             {
-                var (profile, problems) = Read(folder);
+                GameProfile? profile;
+                List<GameError> problems;
+                try { (profile, problems) = Read(folder); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { (profile, problems) = (null, [new(folder.Name, "", "", $"cannot be read: {e.Message}")]); }
                 errors.AddRange(problems);
                 if (profile is null || problems.Count > 0) continue;
                 if (profile.SteamAppId is { } app && !seen.TryAdd(app, profile.Id))
@@ -82,7 +85,16 @@ public sealed record GameCatalog(IReadOnlyList<GameProfile> Games, IReadOnlyList
                 if (required) errors.Add(new(folder.Name, file, "", "this file is missing."));
                 return null;
             }
-            try { return JsonSerializer.Deserialize<T>(text, Json) ?? throw new JsonException("the file is empty."); }
+            try
+            {
+                using (var raw = JsonDocument.Parse(text, new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }))
+                    if (NullIn(raw.RootElement, "") is { } field)
+                    {
+                        errors.Add(new(folder.Name, file, field, "is null. If there is nothing to say, leave it out."));
+                        return null;
+                    }
+                return JsonSerializer.Deserialize<T>(text, Json) ?? throw new JsonException("the file is empty.");
+            }
             catch (JsonException e)
             {
                 errors.Add(new(folder.Name, file, (e.Path ?? "").TrimStart('$', '.'), Plain(e)));
@@ -103,6 +115,15 @@ public sealed record GameCatalog(IReadOnlyList<GameProfile> Games, IReadOnlyList
             OtherVersions = game.OtherVersions ?? [], AlwaysHas = game.AlwaysHas ?? [], Mods = mods, Trophies = trophies,
         }, errors);
     }
+
+    // The serializer lets nulls into lists, where nobody expects them.
+    private static string? NullIn(JsonElement e, string path) => e.ValueKind switch
+    {
+        JsonValueKind.Null => path,
+        JsonValueKind.Array => e.EnumerateArray().Select((x, i) => NullIn(x, $"{path}[{i}]")).FirstOrDefault(p => p is not null),
+        JsonValueKind.Object => e.EnumerateObject().Select(p => NullIn(p.Value, path.Length > 0 ? $"{path}.{p.Name}" : p.Name)).FirstOrDefault(p => p is not null),
+        _ => null,
+    };
 
     // The serializer's messages name C# types; say what to do instead.
     private static string Plain(JsonException e)

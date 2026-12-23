@@ -22,12 +22,12 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public bool CanOpen => Url is not null && Installed is null;
     public bool CanInstall => Archive is not null && Installed is null;
     public bool CanRemove => Installed is not null;
-    public string State => Installed is not null ? "Instalado" : Archive is not null ? "Descargado, listo para instalar" : "Descárgalo desde su página y vuelve aquí";
+    public string State => Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo." : Installed is not null ? "Instalado" : Archive is not null ? "Descargado, listo para instalar" : "Descárgalo desde su página y vuelve aquí";
     [ObservableProperty] public partial string InstallText { get; set; } = "Instalar";
 
     [RelayCommand] private void Open() => owner.Open(this);
     [RelayCommand] private Task Install() => owner.Install(this);
-    [RelayCommand] private void Remove() => owner.Remove(this);
+    [RelayCommand] private Task Remove() => owner.Remove(this);
 }
 
 public sealed partial class ModsModel : ObservableObject
@@ -37,6 +37,7 @@ public sealed partial class ModsModel : ObservableObject
     private readonly Action<string> _say;
     private readonly Action _changed;
     private string? _confirmed;
+    private int _reading;
 
     public ObservableCollection<ModCard> Recommended { get; } = [];
     public ObservableCollection<ModCard> Others { get; } = [];
@@ -50,25 +51,51 @@ public sealed partial class ModsModel : ObservableObject
     /// <param name="changed">Called after installing or removing, because the advice depends on it.</param>
     public ModsModel(GameHub hub, KnownGame game, Action<string> say, Action changed) => (_hub, _game, _say, _changed) = (hub, game, say, changed);
 
-    [RelayCommand]
-    public void Refresh()
+    /// <summary>True while it looks through the disk.</summary>
+    public bool Reading { get; private set; }
+
+    private sealed record Findings(string? AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<string?> Downloads, IReadOnlyList<string> Archives, string? Problem);
+
+    // Everything slow, away from the screen: a big game and a full downloads folder take a while.
+    private Findings Look()
     {
-        var found = _game.Folder is { } folder ? AntiCheatScan.Find(folder) : _hub.ProgramFolder(_game) is { } p ? AntiCheatScan.Find(p) : null;
+        string? antiCheat = null, problem = null;
+        IReadOnlyList<InstalledMod> installed = [];
+        int damaged = 0;
+        var downloads = new string?[_game.Profile.Mods.Count];
+        string[] archives = [];
+        try
+        {
+            antiCheat = (_game.Folder ?? _hub.ProgramFolder(_game)) is { } folder ? AntiCheatScan.Find(folder) : null;
+            if (_hub.ModsOf(_game) is { } installer) (installed, damaged) = (installer.Installed(), installer.Damaged);
+            downloads = [.. _game.Profile.Mods.Select(m => DownloadFinder.Find(_hub.Handheld.Downloads, m))];
+            archives = [.. DownloadFinder.Archives(_hub.Handheld.Downloads)];
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { problem = Trouble.Text(e); }
+        return new(antiCheat, installed, damaged, downloads, archives, problem);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)] // otherwise its button would lose the focus while it works
+    public async Task Refresh()
+    {
+        int mine = ++_reading;
+        Reading = true;
+        var seen = await Task.Run(Look);
+        if (mine != _reading) return; // a newer one is on its way
+        Reading = false;
+
+        var (found, installed) = (seen.AntiCheat, seen.Installed);
+        if (seen.Problem is { } problem) _say(problem);
+        else if (seen.Damaged > 0) _say("Hay un mod instalado cuyo registro está dañado. Para quitarlo, repara el juego desde Steam: «Verificar integridad de los archivos».");
         Blocked = _game.Profile.AntiCheat == AntiCheat.Present || found is not null;
         Warning = Blocked ? $"Este juego lleva {found ?? "antitrampas"}. No instalo mods: te podrían expulsar."
             : _game.Profile.AntiCheat == AntiCheat.Unknown ? "No está confirmado si este juego lleva antitrampas. Si juegas en línea, quita antes los mods." : "";
 
-        var installer = _hub.ModsOf(_game);
-        IReadOnlyList<InstalledMod> installed = [];
-        try { installed = installer?.Installed() ?? []; }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or UnauthorizedAccessException) { _say($"No puedo leer los mods instalados: {e.Message}"); }
-
         Recommended.Clear();
         Others.Clear();
         var used = new HashSet<string>();
-        foreach (var mod in _game.Profile.Mods)
+        foreach (var (mod, archive) in _game.Profile.Mods.Zip(seen.Downloads))
         {
-            var archive = DownloadFinder.Find(_hub.Handheld.Downloads, mod);
             if (archive is not null) used.Add(archive);
             Recommended.Add(new(this)
             {
@@ -79,7 +106,7 @@ public sealed partial class ModsModel : ObservableObject
         }
         foreach (var i in installed.Where(i => _game.Profile.Mods.All(m => m.Id != i.ModId)))
             Others.Add(new(this) { Name = i.Name, What = $"{i.Files.Count} ficheros, instalado el {i.Installed:d}", Installed = i });
-        foreach (var a in DownloadFinder.Archives(_hub.Handheld.Downloads).Where(a => !used.Contains(a)).Take(8))
+        foreach (var a in seen.Archives.Where(a => !used.Contains(a)).Take(8))
             Others.Add(new(this) { Name = Path.GetFileNameWithoutExtension(a), What = $"Descargado el {File.GetLastWriteTime(a):d}", Archive = a });
         HasRecommended = Recommended.Count > 0;
         HasOthers = Others.Count > 0;
@@ -124,27 +151,31 @@ public sealed partial class ModsModel : ObservableObject
             var skipped = done.Skipped is { Count: > 0 } s ? $" Traía {s.Count} programas que no he copiado." : "";
             _say($"{card.Name} instalado. {card.Info?.AfterInstall}{skipped}".Trim());
         }
-        catch (Exception e) when (e is ModException or IOException or UnauthorizedAccessException) { _say(e.Message); }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         finally
         {
-            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (IOException) { }
+            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (Exception e) when (Trouble.Expected(e)) { }
             (Busy, _confirmed) = (false, null);
         }
-        Refresh();
+        await Refresh();
         _changed();
     }
 
-    internal void Remove(ModCard card)
+    internal async Task Remove(ModCard card)
     {
+        if (Busy) return;
         if (_hub.IsOpen(_game)) { _say("Cierra el juego antes de quitar mods."); return; }
+        Busy = true;
         try
         {
-            var kept = _hub.ModsOf(_game)!.Uninstall(card.Installed!.Id);
+            var installer = _hub.ModsOf(_game) ?? throw new ModException("No encuentro la carpeta del juego.");
+            var kept = await Task.Run(() => installer.Uninstall(card.Installed!.Id));
             _say(kept.Count == 0 ? $"{card.Name} quitado. El juego está como antes."
                 : $"{card.Name} quitado, menos {string.Join(", ", kept)}: ha cambiado desde que lo instalé, quizá por una actualización.");
         }
-        catch (Exception e) when (e is ModException or IOException or UnauthorizedAccessException) { _say(e.Message); }
-        Refresh();
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
+        finally { Busy = false; }
+        await Refresh();
         _changed();
     }
 }

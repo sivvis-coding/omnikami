@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
 using OmniKami.Games;
@@ -24,8 +25,10 @@ public sealed class GameHub : IDisposable
     private readonly string _savedPath;
     private readonly Dictionary<string, SavedGame> _saved;
     private readonly Lock _lock = new();
+    private readonly Dictionary<string, TrophyProgress> _marks = [];
+    private readonly ConcurrentDictionary<string, string> _programs = [];
     private IDisposable? _measuring;
-    private int _process;
+    private int _process, _measureFailures;
 
     public IHandheld Handheld { get; }
     public SessionLog Log { get; }
@@ -41,6 +44,9 @@ public sealed class GameHub : IDisposable
     /// <summary>New measurements, or something to tell the player. Raised from any thread.</summary>
     public event Action<LiveState>? Live;
     public event Action<string>? Message;
+    /// <summary>The player has marked a trophy of the game with this id. The app and the widget may both be showing it.</summary>
+    public event Action<string>? Marked;
+    public void TellMarked(KnownGame game) => Marked?.Invoke(game.Profile.Id);
 
     public GameHub(IHandheld handheld, IEnumerable<GameFolder>? builtIn = null)
     {
@@ -117,9 +123,13 @@ public sealed class GameHub : IDisposable
     public string? ProgramFolder(KnownGame game)
     {
         if (Saved(game.Profile.Id).ExePath is { } seen && File.Exists(seen)) return Folder(seen);
+        // Looking through a whole game takes a while, and this is asked all the time.
+        if (_programs.TryGetValue(game.Profile.Id, out var before) && File.Exists(before)) return Folder(before);
         if (game.Folder is not { } root || game.Profile.Exe.Length == 0 || !Directory.Exists(root)) return null;
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive };
-        return game.Profile.Exes.SelectMany(exe => Directory.EnumerateFiles(root, exe, options)).FirstOrDefault() is { } found ? Folder(found) : null;
+        if (game.Profile.Exes.SelectMany(exe => Directory.EnumerateFiles(root, exe, options)).FirstOrDefault() is not { } found) return null;
+        _programs[game.Profile.Id] = found;
+        return Folder(found);
     }
 
     public ModInstaller? ModsOf(KnownGame game) =>
@@ -129,13 +139,22 @@ public sealed class GameHub : IDisposable
     public GameSettings? SettingsOf(KnownGame game)
     {
         if (game.Profile.Settings is not { } s) return null;
+        var program = ProgramFolder(game);
         var paths = game.Profile.SettingsPaths(Path.GetFileName(Saved(game.Profile.Id).ExePath?.Replace('\\', '/')))
-            .Select(p => Handheld.Resolve(p, ProgramFolder(game))).OfType<string>().ToArray();
+            .Select(p => Handheld.Resolve(p, program)).OfType<string>().ToArray();
         var path = paths.FirstOrDefault(File.Exists) ?? paths.FirstOrDefault();
         return path is null ? null : new(s, path, Path.Combine(Handheld.DataFolder, "settings", game.Profile.Id), () => IsOpen(game));
     }
 
-    public TrophyList TrophiesOf(KnownGame game) => new(game.Profile, Path.Combine(Handheld.DataFolder, "trophies"));
+    public TrophyList TrophiesOf(KnownGame game)
+    {
+        var (id, folder) = (game.Profile.Id, Path.Combine(Handheld.DataFolder, "trophies"));
+        lock (_lock)
+        {
+            if (!_marks.TryGetValue(id, out var marks)) _marks[id] = marks = new(TrophyList.ProgressPath(folder, id));
+            return new(game.Profile, folder, marks);
+        }
+    }
 
     /// <summary>Asked before touching files, so it looks for real instead of trusting the last tick.</summary>
     public bool IsOpen(KnownGame game) => Active?.Profile.Id == game.Profile.Id || GameWatcher.Find([game], Handheld.Programs()) is not null;
@@ -151,7 +170,7 @@ public sealed class GameHub : IDisposable
             do
             {
                 try { Tick(); }
-                catch (Exception e) when (e is not OperationCanceledException) { Message?.Invoke($"Algo ha fallado al buscar juegos: {e.Message}"); }
+                catch (Exception e) when (e is not OperationCanceledException) { Message?.Invoke(Trouble.Text(e)); }
             }
             while (await timer.WaitForNextTickAsync(stop));
         }
@@ -168,6 +187,7 @@ public sealed class GameHub : IDisposable
                 var (open, front) = Handheld.Look(_process);
                 if (!open) { closed = game; Stop(); }
                 else if (!front) Session?.Away();
+                else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
             }
             else if (GameWatcher.Find(Games, Handheld.Programs()) is { } found)
             {
@@ -181,25 +201,45 @@ public sealed class GameHub : IDisposable
     private void Begin(RunningGame running)
     {
         var id = running.Game.Profile.Id;
-        Save(id, Saved(id) with { ExePath = running.ExePath });
-        IReadOnlyList<string> mods = [.. ModsOf(running.Game)?.Installed().Select(m => m.Name) ?? []];
+        IReadOnlyList<string> mods = [];
+        try
+        {
+            Save(id, Saved(id) with { ExePath = running.ExePath });
+            mods = [.. ModsOf(running.Game)?.Installed().Select(m => m.Name) ?? []];
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
         (Active, _process) = (running.Game, running.ProcessId);
         var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build), Handheld.RefreshHz());
         session.Changed += s => Live?.Invoke(s);
         Session = session;
         session.Start();
+        _measureFailures = 0;
         StartMeasuring();
     }
 
     /// <summary>Starts measuring the open game if Windows allows it.</summary>
-    public void StartMeasuring()
+    private void StartMeasuring()
     {
         if (Session is not { } session || _measuring is not null || Handheld.Permission() != Permission.Granted) return;
-        try { _measuring = Handheld.Measure(_process, session.Add, why => Message?.Invoke(why)); }
+        try { _measuring = Handheld.Measure(_process, session.Add, why => MeasuringStopped(session, why)); }
         catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            Message?.Invoke($"No puedo medir: {e.Message}");
+            _measureFailures++;
+            Message?.Invoke($"No puedo medir. Detalle técnico: {e.Message}");
         }
+    }
+
+    // Comes from the thread that measures. The next tick tries again, a few times.
+    private void MeasuringStopped(GameSession session, string why)
+    {
+        lock (_lock)
+        {
+            if (Session != session) return;
+            _measuring?.Dispose();
+            _measuring = null;
+            _measureFailures++;
+        }
+        Message?.Invoke(why);
     }
 
     private void Stop()
@@ -207,14 +247,14 @@ public sealed class GameHub : IDisposable
         _measuring?.Dispose();
         _measuring = null;
         try { Session?.End(); }
-        catch (Exception e) when (e is DriverException or IOException) { Message?.Invoke($"No he podido dejar el driver como estaba: {e.Message}"); }
+        catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"No he podido dejar el driver como estaba. {Trouble.Text(e)}"); }
         (Active, Session) = (null, null);
     }
 
     private void TryRestoreDriver()
     {
         try { if (Handheld.Driver?.Changed == true) Handheld.Driver.Restore(); }
-        catch (Exception e) when (e is DriverException or IOException) { } // it will be tried again after the next game
+        catch (Exception e) when (Trouble.Expected(e)) { } // it will be tried again after the next game
     }
 
     private Dictionary<string, SavedGame> ReadSaved()

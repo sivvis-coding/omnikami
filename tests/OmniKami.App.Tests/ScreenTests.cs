@@ -143,6 +143,7 @@ public class ScreenTests
 
         s.Download("better-1.zip", "better.dll", "setup.exe");
         s.Game.Mods.RefreshCommand.Execute(null);
+        s.Settle();
         card = s.Game.Mods.Recommended.Single();
         s.Shot("5-mods");
         await card.InstallCommand.ExecuteAsync(null);
@@ -152,7 +153,7 @@ public class ScreenTests
         Assert.Contains("1 programa", s.Main.Toast);
         Assert.Empty(Directory.GetDirectories(Path.Combine(s.Handheld.DataFolder, "unpack")));
 
-        s.Game.Mods.Recommended.Single().RemoveCommand.Execute(null);
+        await s.Game.Mods.Recommended.Single().RemoveCommand.ExecuteAsync(null);
         Assert.False(File.Exists(file));
     }
 
@@ -301,6 +302,53 @@ public class ScreenTests
         Assert.False(s.Widget.HasGame);
         Assert.Equal("Ningún juego abierto", s.Widget.Name);
         s.Shot("10-widget-empty");
+    }
+
+    [AvaloniaFact]
+    public void Trophies_marked_in_one_window_are_there_in_the_other()
+    {
+        using var s = new Stage();
+        s.Show();
+        s.StartGame("Full");
+        s.Game.Tab = 2;
+        s.Settle();
+        var app = s.Game.Trophies;
+        s.ShowWidget();
+        s.Press(Pad.RB);
+        s.Widget.Game!.Trophies.ToggleDoneCommand.Execute(null); // Primer jefe
+        s.Settle();
+        Assert.Equal("1 de 3", app.Score);
+        Assert.Equal("Coleccionista", app.Title);
+        app.CountCommand.Execute("1");
+        s.Settle();
+        Assert.Equal("1 de 10", s.Widget.Game.Trophies.Rows.Single(r => r.Id == "B").View.Mark is { Count: var n } ? $"{n} de 10" : "");
+        var saved = new Trophies.TrophyProgress(Path.Combine(s.Handheld.DataFolder, "trophies", "full.progress.json"));
+        Assert.True(saved["A"].Done);
+        Assert.Equal(1, saved["B"].Count);
+    }
+
+    [AvaloniaFact]
+    public void A_broken_mod_record_does_not_stop_the_game_from_being_followed()
+    {
+        using var s = new Stage();
+        var record = Path.Combine(s.Handheld.DataFolder, "mods", "full", "x", "mod.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(record)!);
+        File.WriteAllText(record, "");
+        s.Show();
+        s.StartGame("Full");
+        Assert.NotNull(s.Hub.Session);
+        s.Game.Tab = 1;
+        s.Settle();
+        Assert.Contains("dañado", s.Main.Toast);
+    }
+
+    [AvaloniaFact]
+    public void Measuring_starts_again_if_it_stops_but_not_for_ever()
+    {
+        using var s = new Stage();
+        s.StartGame("Full");
+        for (int i = 0; i < 6; i++) { s.Handheld.BreakMeasuring("se ha parado"); s.Hub.Tick(); }
+        Assert.Equal(3, s.Handheld.TimesMeasured);
     }
 
     [AvaloniaFact]

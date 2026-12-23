@@ -26,7 +26,14 @@ public sealed class DriverGuard(IAmdDriver driver, string undoFile)
             var undo = Load() ?? new(new(), new());
             // "Before" is always the first value seen, never one of ours.
             Save(new(undo.Before.Or(now.Where(of => of(change) is not null)), change.Or(undo.After)));
-            driver.Write(change);
+            try { driver.Write(change); }
+            catch (DriverException)
+            {
+                // Part of it, or nothing, was done. What the driver has now is what we left there.
+                var left = driver.Read().Where(of => of(change) is not null);
+                Save(new(undo.Before.Or(now.Where(of => of(change) is not null)), left.Or(change).Or(undo.After)));
+                throw;
+            }
         }
     }
 
@@ -35,10 +42,14 @@ public sealed class DriverGuard(IAmdDriver driver, string undoFile)
     {
         lock (_lock)
         {
+            if (!Changed) return;
             if (Load() is { } undo)
             {
                 var now = driver.Read();
                 driver.Write(undo.Before.Where(of => of(now) is { } n && of(undo.After) is { } ours && n.SameEffect(ours)));
+                // An option that the driver would not report may still be as we left it: try again next time.
+                var pending = undo.Before.Where(of => of(now) is null);
+                if (pending != new DriverState()) { Save(new(pending, undo.After.Where(of => of(pending) is not null))); return; }
             }
             File.Delete(undoFile);
         }

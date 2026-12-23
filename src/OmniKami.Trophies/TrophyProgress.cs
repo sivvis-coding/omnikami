@@ -7,7 +7,8 @@ public sealed record TrophyMark(bool Done = false, int Count = 0, string? Note =
 
 /// <summary>
 /// The player's progress in one game, saved on this machine only. It is kept by Steam's internal name,
-/// so new trophies from a DLC, or renamed ones, never lose what was already marked.
+/// so new trophies from a DLC, or renamed ones, never lose what was already marked. Use a single copy per
+/// file: a second one would write its own old marks over the new ones.
 /// </summary>
 public sealed class TrophyProgress
 {

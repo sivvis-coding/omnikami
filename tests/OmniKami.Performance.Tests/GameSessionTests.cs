@@ -7,11 +7,13 @@ public class GameSessionTests
         public DriverState Now = new(new(false, 60), new(false, 80), new(true, 30), new(false, 0));
         public List<DriverState> Writes = [];
         public bool Refuse;
+        public int? RefuseCap;
+        public bool HideCap;
         public string GpuName => "Fake";
         public IReadOnlyList<string> Problems => [];
-        public DriverState Read() => Now;
+        public DriverState Read() => HideCap ? Now with { Cap = null } : Now;
         public (int, int) CapRange() => (15, 1000);
-        public void Write(DriverState w) { if (Refuse) throw new DriverException("no"); Writes.Add(w); Now = w.Or(Now); }
+        public void Write(DriverState w) { if (Refuse || w.Cap is { } c && c.Value == RefuseCap) throw new DriverException("no"); Writes.Add(w); Now = w.Or(Now); }
         public void Dispose() { }
     }
 
@@ -55,6 +57,47 @@ public class GameSessionTests
         Assert.Equal(new Setting(true, 50), _amd.Now.Ris);
         s.SetPlan(new(45));
         Assert.Equal((45, 0), (s.State.Cap, s.State.Stats.Frames));
+    }
+
+    [Fact]
+    public void A_value_the_driver_refuses_does_not_leave_the_previous_limit_behind()
+    {
+        var before = _amd.Now;
+        var s = Session(new(30));
+        _amd.RefuseCap = 20;
+        s.SetPlan(new(20));
+        Assert.Equal(new Setting(true, 30), _amd.Now.Cap);
+        s.End();
+        Assert.Equal(before, _amd.Now);
+    }
+
+    [Fact]
+    public void An_option_that_cannot_be_read_is_put_back_the_next_time()
+    {
+        var before = _amd.Now;
+        var s = Session(new(30));
+        _amd.HideCap = true;
+        s.End();
+        Assert.True(Guard().Changed);
+        _amd.HideCap = false;
+        Guard().Restore();
+        Assert.Equal(before, _amd.Now);
+        Assert.False(Guard().Changed);
+    }
+
+    [Fact]
+    public void Nothing_to_put_back_is_not_a_problem() => new DriverGuard(_amd, Path.Combine(_dir, "nowhere", "undo.json")).Restore();
+
+    [Fact]
+    public void Without_a_place_for_the_way_back_the_driver_is_left_alone()
+    {
+        File.WriteAllText(Path.Combine(_dir, "file"), "");
+        var before = _amd.Now;
+        var s = Session(new(30), new(_amd, Path.Combine(_dir, "file", "undo.json")));
+        Assert.Equal(before, _amd.Now);
+        Assert.Contains("no lo toco", s.State.Message);
+        Play(s, 60, 6); // and it keeps measuring
+        Assert.True(s.State.Stats.Frames > 0);
     }
 
     [Fact]

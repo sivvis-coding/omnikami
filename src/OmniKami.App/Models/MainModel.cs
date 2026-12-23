@@ -30,7 +30,7 @@ public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : 
     {
         Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null))
             .OrderByDescending(t => t.Open).ThenByDescending(t => t.Installed).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
-        Problems = hub.Errors.Count > 0 ? $"Una ficha de juego tiene errores: {hub.Errors[0]}" : "";
+        Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
     }
 
     [RelayCommand] private void Open(GameTile tile) => open(tile.Game);
@@ -57,7 +57,8 @@ public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : 
     [RelayCommand]
     private void ToggleStart()
     {
-        hub.Handheld.StartsWithWindows = !hub.Handheld.StartsWithWindows;
+        try { hub.Handheld.StartsWithWindows = !hub.Handheld.StartsWithWindows; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { Problems = $"Windows no me deja cambiarlo. Detalle técnico: {e.Message}"; }
         OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(Starts));
     }
@@ -89,7 +90,7 @@ public sealed partial class GameModel : ObservableObject
     partial void OnTabChanged(int value)
     {
         if (value == 0) Performance.Refresh();
-        if (value == 1) Mods.Refresh();
+        if (value == 1) _ = Mods.Refresh();
         if (value == 2) _ = Trophies.Load();
     }
 
@@ -114,6 +115,7 @@ public sealed partial class MainModel : ObservableObject
         Screen = Library;
         hub.ActiveChanged += () => _onScreen(ActiveChanged);
         hub.Live += s => _onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
+        hub.Marked += id => _onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
         hub.Message += m => _onScreen(() => Say(m));
     }
 

@@ -25,11 +25,16 @@ public sealed partial class WidgetModel : ObservableObject
     {
         (_hub, _hide, _openApp) = (hub, hide, openApp);
         hub.Live += s => onScreen(() => Game?.Performance.Show(s));
-        hub.ActiveChanged += () => onScreen(Refresh);
+        hub.Marked += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Trophies.CatchUp(); });
+        hub.ActiveChanged += () => onScreen(() => { if (Shown) Refresh(); });
     }
 
-    /// <summary>Called each time it appears, because the other window may have changed things.</summary>
-    public void Refresh()
+    /// <summary>Out of sight it does nothing: a game that is starting needs the machine for itself.</summary>
+    public bool Shown { get; private set; }
+    public void Appear() { Shown = true; Refresh(); }
+    public void Disappear() { Shown = false; Game = null; }
+
+    private void Refresh()
     {
         Toast = "";
         if (_hub.Active is not { } active) Game = null;

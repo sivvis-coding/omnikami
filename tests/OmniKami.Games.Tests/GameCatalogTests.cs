@@ -122,6 +122,29 @@ public class GameCatalogTests
         Assert.Contains(errors, e => e.Field == field);
     }
 
+    [Theory]
+    [InlineData("game.json", """{"id":"g","name":"G","exe":"G.exe","otherVersions":[null]}""", "otherVersions[0]")]
+    [InlineData("game.json", """{"id":"g","name":"G","exe":"G.exe","recipes":{"blurry":[null]}}""", "recipes.blurry[0]")]
+    [InlineData("game.json", """{"id":"g","name":"G","exe":"G.exe","settings":{"path":"%APPDATA%/a.ini","format":"ini","options":{"shadows":null}}}""", "settings.options.shadows")]
+    [InlineData("mods.json", """{"mods":[null]}""", "mods[0]")]
+    [InlineData("mods.json", """{"mods":[{"id":"m","name":"M","what":"x","url":"https://example.com","files":[null]}]}""", "mods[0].files[0]")]
+    [InlineData("trophies.json", """{"trophies":{"A":null}}""", "trophies.A")]
+    [InlineData("mods.json", "null", "")]
+    public void A_null_is_explained_and_never_fatal(string broken, string json, string field)
+    {
+        var catalog = GameCatalog.Load([new GameFolder("g", f => f == broken ? json : f == "game.json" ? """{"id":"g","name":"G","exe":"G.exe"}""" : null)]);
+        Assert.Empty(catalog.Games);
+        Assert.Contains(catalog.Errors, e => (e.File, e.Field) == (broken, field));
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_read_is_reported()
+    {
+        var catalog = GameCatalog.Load([new GameFolder("g", _ => throw new UnauthorizedAccessException("no")), new GameFolder("h", f => f == "game.json" ? """{"id":"h","name":"H","exe":"H.exe"}""" : null)]);
+        Assert.Equal("h", catalog.Games.Single().Id);
+        Assert.Single(catalog.Errors);
+    }
+
     // --- the real folders and their schemas ---
 
     private static string Root()

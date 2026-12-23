@@ -61,6 +61,33 @@ public class GameSettingsTests
         Assert.Contains("yours", File.ReadAllText(File_));
     }
 
+    [Theory, MemberData(nameof(All))]
+    public void A_second_change_does_not_forget_what_the_player_did_in_between(SettingsFormat format, string text)
+    {
+        var s = Make(format, text);
+        s.Apply(Set("LIGHT", "60"));
+        File.WriteAllText(File_, File.ReadAllText(File_).Replace("60", "80").Replace("mine", "yours")); // in the game's own menu
+        s.Apply(Set("LIGHT", "50"));
+        s.Restore();
+        Assert.Equal(("HIGH", "80", "HIGH_QUALITY"), (s.Read()[Option.GlobalIllumination], s.Read()[Option.RenderScaleMin], s.Read()[Option.Preset]));
+        Assert.Contains("yours", File.ReadAllText(File_));
+    }
+
+    [Fact]
+    public void Another_file_of_the_same_game_has_its_own_way_back()
+    {
+        var s = Make(SettingsFormat.Xml, Xml);
+        s.Apply(Set("LIGHT", "60"));
+        var other = Path.Combine(_dir, "other");
+        File.WriteAllText(other, Xml.Replace("25", "35"));
+        var file = new SettingsFile("%GAME%/config.xml", SettingsFormat.Xml, new Dictionary<Option, OptionMap> { [Option.RenderScaleMin] = new("MIN", Min: 25, Max: 100) });
+        var o = new GameSettings(file, other, Path.Combine(_dir, "store"), () => false);
+        Assert.False(o.CanRestore);
+        o.Restore();
+        Assert.Equal("35", o.Read()[Option.RenderScaleMin]);
+        Assert.True(s.CanRestore);
+    }
+
     [Fact]
     public void Keeps_the_encoding()
     {
@@ -84,8 +111,13 @@ public class GameSettingsTests
         Assert.Throws<SettingsException>(() => Make(SettingsFormat.Xml, Xml).Apply(Set("ULTRA", "60")));
 
     [Fact]
-    public void Reports_options_the_file_does_not_have() =>
-        Assert.Equal([Option.Shadows], Make(SettingsFormat.Xml, Xml).Apply(new Dictionary<Option, string> { [Option.Shadows] = "LOW" }));
+    public void Reports_options_the_file_does_not_have_and_then_writes_nothing()
+    {
+        var s = Make(SettingsFormat.Xml, Xml);
+        Assert.Equal([Option.Shadows], s.Apply(new Dictionary<Option, string> { [Option.Shadows] = "LOW" }));
+        Assert.Equal(Xml, File.ReadAllText(File_));
+        Assert.False(s.CanRestore);
+    }
 
     [Theory]
     [InlineData(SettingsFormat.Xml, "<config><GI>HIGH</")]

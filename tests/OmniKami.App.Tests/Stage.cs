@@ -93,6 +93,7 @@ public sealed class Stage : IDisposable
         return this;
     }
 
+    /// <summary>The widget and the app at the same time; <see cref="Window"/> becomes the widget.</summary>
     public Stage ShowWidget()
     {
         var w = new WidgetWindow();
@@ -115,6 +116,11 @@ public sealed class Stage : IDisposable
     public void Settle()
     {
         Dispatcher.UIThread.RunJobs();
+        while (Window?.DataContext is MainModel { Screen: GameModel { Mods.Reading: true } })
+        {
+            Thread.Sleep(2);
+            Dispatcher.UIThread.RunJobs();
+        }
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
     }

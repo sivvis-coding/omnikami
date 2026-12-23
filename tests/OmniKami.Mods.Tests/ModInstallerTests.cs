@@ -62,6 +62,61 @@ public class ModInstallerTests
     }
 
     [Fact]
+    public void An_install_cut_half_way_can_be_undone()
+    {
+        var before = Snapshot();
+        Write("m/data/a.bin", "modded");
+        Write("m/dxgi.dll", "library");
+        var mod = _mods.Install("X", Unpacked("m"));
+        // As if the battery had died while copying.
+        var record = Path.Combine(_root, "store", mod.Id, "mod.json");
+        File.WriteAllText(record, File.ReadAllText(record).Replace("\"Complete\":true", "\"Complete\":false"));
+        Write("game/data/a.bin", "mod");
+        Write("game/dxgi.dll", "lib");
+
+        Assert.False(_mods.Installed().Single().Complete);
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void Removing_can_be_repeated_if_it_was_interrupted()
+    {
+        Write("m/data/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        Write("game/data/a.bin", "original");
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Empty(_mods.Installed());
+    }
+
+    [Fact]
+    public void What_a_removed_mod_left_behind_does_not_become_an_original()
+    {
+        var before = Snapshot();
+        Write("m/fix.ini", "default");
+        var first = _mods.Install("X", Unpacked("m"));
+        Write("game/fix.ini", "mine"); // many mods are adjusted in their own file
+        Assert.Equal(["fix.ini"], _mods.Uninstall(first.Id));
+        var second = _mods.Install("X", Unpacked("m"));
+        Assert.Empty(_mods.Uninstall(second.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{\"Id\":")]
+    public void A_damaged_record_does_not_hide_the_others(string text)
+    {
+        Write("m/b.dll", "b");
+        _mods.Install("X", Unpacked("m"));
+        Write("store/broken/mod.json", text);
+        Assert.Equal("X", _mods.Installed().Single().Name);
+        Assert.Equal(1, _mods.Damaged);
+    }
+
+    [Fact]
     public void Refuses_two_mods_that_bring_the_same_file()
     {
         Write("m/dxgi.dll", "one");

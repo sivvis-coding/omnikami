@@ -50,13 +50,8 @@ public sealed class WindowsHandheld : IHandheld
     public IReadOnlyList<InstalledGame> SteamGames() => SteamLibrary.Installed();
     public IReadOnlyList<Program> Programs() => GameWatcher.Programs();
     public (bool Open, bool InFront) Look(int process) => GameWatcher.Look(process);
-    public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped)
-    {
-        var c = FrameCapture.Start(process, Path.Combine(DataFolder, "bin"));
-        c.Frame += frame;
-        c.Stopped += stopped;
-        return c;
-    }
+    public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped) =>
+        FrameCapture.Start(process, Path.Combine(DataFolder, "bin"), frame, stopped);
     public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => Machine.Now(Driver?.Read() ?? new(), _amd?.GpuName ?? "", mods, gameBuild);
     public IReadOnlyList<string> Helpers() => Machine.Helpers();
     public int RefreshHz() => Machine.RefreshHz();

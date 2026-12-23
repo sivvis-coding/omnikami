@@ -21,7 +21,7 @@ public partial class WidgetWindow : PadWindow
     private void Come()
     {
         if (OperatingSystem.IsWindows()) _game = FrontWindow.Current();
-        Model?.Refresh();
+        Model?.Appear();
         LastFocus = null;
         if ((Screens.ScreenFromVisual(this) ?? Screens.Primary) is { } screen)
         {
@@ -38,6 +38,7 @@ public partial class WidgetWindow : PadWindow
     {
         if (!IsVisible) return;
         Hide();
+        Model?.Disappear();
         if (OperatingSystem.IsWindows()) FrontWindow.GiveBack(_game);
     }
 

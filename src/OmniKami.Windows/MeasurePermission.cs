@@ -20,7 +20,7 @@ public sealed class MeasurePermission(string note)
         using var me = WindowsIdentity.GetCurrent();
         if (me.Groups?.Contains(Group) == true || new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator))
         {
-            File.Delete(note);
+            if (File.Exists(note)) File.Delete(note);
             return Permission.Granted;
         }
         return File.Exists(note) ? Permission.NeedsSignOut : Permission.Missing;
@@ -39,8 +39,12 @@ public sealed class MeasurePermission(string note)
                 $"-NoProfile -NonInteractive -WindowStyle Hidden -Command \"{command}\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })!;
             await p.WaitForExitAsync();
             if (p.ExitCode != 0) return false;
-            Directory.CreateDirectory(Path.GetDirectoryName(note)!);
-            File.WriteAllText(note, "");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(note)!);
+                File.WriteAllText(note, "");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // it was granted all the same
             return true;
         }
         catch (Win32Exception) { return false; } // the player said no

@@ -80,8 +80,13 @@ public sealed class DemoHandheld : IHandheld
         }
     }
 
+    public int TimesMeasured { get; private set; }
+    /// <summary>Call it to pretend that measuring has failed.</summary>
+    public Action<string> BreakMeasuring { get; private set; } = _ => { };
     public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped)
     {
+        TimesMeasured++;
+        BreakMeasuring = stopped;
         var timer = new Timer(_ => { foreach (var f in Play(1)) frame(f); }, null, 1000, 1000);
         return timer;
     }
