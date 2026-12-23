@@ -19,6 +19,8 @@ public abstract class PadWindow : Window
     protected abstract void ChangeTab(int by);
     /// <summary>False if there is nowhere to go back to.</summary>
     protected abstract bool Back();
+    /// <summary>What Y is for: the player wants to say something.</summary>
+    protected virtual void Talk() { }
 
     static PadWindow()
     {
@@ -29,7 +31,11 @@ public abstract class PadWindow : Window
 
     protected PadWindow()
     {
-        _padTimer.Tick += (_, _) => { foreach (var button in _pad.Poll()) Press(button); };
+        _padTimer.Tick += (_, _) =>
+        {
+            foreach (var button in _pad.Poll()) Press(button);
+            if (_pad.Scroll != 0) Scroll(_pad.Scroll * 18);
+        };
         // The gamepad belongs to the game unless this window is in front.
         Activated += (_, _) => { _pad.Reset(); _padTimer.Start(); Dispatcher.UIThread.Post(KeepFocus, DispatcherPriority.Background); };
         Deactivated += (_, _) => _padTimer.Stop();
@@ -47,6 +53,7 @@ public abstract class PadWindow : Window
             case Pad.LB: MoveTab(-1); return;
             case Pad.RB: MoveTab(1); return;
             case Pad.B: Back(); return;
+            case Pad.Y: Talk(); return;
         }
         // On a list the choice is already made by being there: A goes on to what can be done with it.
         if (button == Pad.A && FocusManager?.GetFocusedElement() is ListBoxItem)
@@ -62,12 +69,22 @@ public abstract class PadWindow : Window
         target.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyUpEvent, Key = k, Source = target });
     }
 
+    /// <summary>What the right stick does: moves what does not fit, there where the gamepad is or, if that is all in sight, in the biggest place.</summary>
+    internal void Scroll(double by)
+    {
+        static bool Moves(ScrollViewer s) => s.IsEffectivelyVisible && s.Extent.Height > s.Viewport.Height + 1;
+        var place = (FocusManager?.GetFocusedElement() as Visual)?.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault(Moves)
+            ?? this.GetVisualDescendants().OfType<ScrollViewer>().Where(Moves).MaxBy(s => s.Bounds.Width * s.Bounds.Height);
+        if (place is not null) place.Offset += new Vector(0, by);
+    }
+
     private void Shortcuts(object? sender, KeyEventArgs e)
     {
         bool writing = FocusManager?.GetFocusedElement() is TextBox;
         if (e.Key == Key.Escape) e.Handled = Back();
         else if (!writing && e.Key is Key.Q or Key.PageUp) { MoveTab(-1); e.Handled = true; }
         else if (!writing && e.Key is Key.E or Key.PageDown) { MoveTab(1); e.Handled = true; }
+        else if (!writing && e.Key is Key.Y) { Talk(); e.Handled = true; }
     }
 
     private void MoveTab(int by) { LastFocus = null; ChangeTab(by); }

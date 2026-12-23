@@ -19,7 +19,8 @@ public interface IEar : IDisposable
 
 /// <param name="Level">How loud it is now, from 0 to 1.</param>
 /// <param name="Text">What has been understood so far.</param>
-public sealed record Heard(double Level, string Text);
+/// <param name="Open">False once the microphone is closed, while the last words are being understood.</param>
+public sealed record Heard(double Level, string Text, bool Open = true);
 
 /// <summary>Opens the microphone, notices when the player has finished and gives back the words. The sound is never kept.</summary>
 /// <param name="silence">How long to wait after the last word. Whoever has been talking for a while gets up to a second more, to think.</param>
@@ -52,30 +53,35 @@ public sealed class Listener(IMicrophone microphone, IEar ear, TimeSpan silence)
         void Ask() => (asked, work) = (last, ear.Understand(Between(from, last + Margin)));
         async Task Answer() => (text, until, work) = (await work!, asked, null);
 
-        using (enough.Register(() => blocks.Writer.TryComplete()))
-        using (microphone.Open(b => blocks.Writer.TryWrite(b), why => blocks.Writer.TryComplete(new VoiceException(why))))
-            await foreach (var block in blocks.Reader.ReadAllAsync(stop))
-            {
-                int fits = Math.Min(block.Length, sound.Length - length);
-                block.AsSpan(0, fits).CopyTo(sound.AsSpan(length));
-                length += fits;
-                double now = (double)length / Rate;
-                if (now - looked >= Look)
+        try
+        {
+            using (enough.Register(() => blocks.Writer.TryComplete()))
+            using (microphone.Open(b => blocks.Writer.TryWrite(b), why => blocks.Writer.TryComplete(new VoiceException(why))))
+                await foreach (var block in blocks.Reader.ReadAllAsync(stop))
                 {
-                    looked = now;
-                    FindVoice();
-                    if (work?.IsCompleted == true)
+                    int fits = Math.Min(block.Length, sound.Length - length);
+                    block.AsSpan(0, fits).CopyTo(sound.AsSpan(length));
+                    length += fits;
+                    double now = (double)length / Rate;
+                    if (now - looked >= Look)
                     {
-                        await Answer();
-                        // Going over everything again after each pause gives better sentences, but takes longer and longer.
-                        if (until - from > Piece) (settled, text, from) = (Joined(settled, text), "", until + Margin);
+                        looked = now;
+                        FindVoice();
+                        if (work?.IsCompleted == true)
+                        {
+                            await Answer();
+                            // Going over everything again after each pause gives better sentences, but takes longer and longer.
+                            if (until - from > Piece) (settled, text, from) = (Joined(settled, text), "", until + Margin);
+                        }
+                        // Pauses are the moment to do it: if it was the end, the words are ready when the silence is.
+                        if (work is null && last > until && now - last >= Pause) Ask();
                     }
-                    // Pauses are the moment to do it: if it was the end, the words are ready when the silence is.
-                    if (work is null && last > until && now - last >= Pause) Ask();
+                    progress(new(Loudness(block), Joined(settled, text)));
+                    if (first < 0 ? now >= Patience : now - last >= silence.TotalSeconds + Math.Min(1, (last - first) / 10) || length == sound.Length) break;
                 }
-                progress(new(Loudness(block), Joined(settled, text)));
-                if (first < 0 ? now >= Patience : now - last >= silence.TotalSeconds + Math.Min(1, (last - first) / 10) || length == sound.Length) break;
-            }
+        }
+        catch (VoiceException) when (first >= 0) { } // the microphone has gone, but what has been said is here
+        progress(new(0, Joined(settled, text), Open: false));
 
         looked = (double)length / Rate;
         FindVoice();

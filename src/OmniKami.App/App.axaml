@@ -8,6 +8,7 @@
   <Application.DataTemplates>
     <DataTemplate DataType="m:LibraryModel"><v:LibraryView /></DataTemplate>
     <DataTemplate DataType="m:GameModel"><v:GameView /></DataTemplate>
+    <DataTemplate DataType="m:ReportsModel"><v:ReportsView /></DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>
     <FluentTheme>
@@ -69,7 +70,7 @@
     <!-- They would cut the halo, theirs or the one of what they hold. What scrolls cuts by itself. -->
     <Style Selector=":is(TemplatedControl)"><Setter Property="ClipToBounds" Value="False" /></Style>
 
-    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="Padding" Value="0,6" /></Style>
     <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,10" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Margin" Value="8,3" /></Style>
     <Style Selector="ListBoxItem /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /></Style>

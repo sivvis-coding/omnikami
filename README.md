@@ -25,11 +25,15 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 
+**報告 Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. What says who you are is taken out, and nothing is published that you have not read.
+
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/trophies-night.png"><img src="docs/images/trophies.png" alt="The guide for a trophy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/library-night.png"><img src="docs/images/library.png" alt="The games on this machine"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/trophies-night.png"><img src="docs/images/trophies.png" alt="The guide for a trophy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/reports-night.png"><img src="docs/images/reports.png" alt="Something that failed, ready to be published"></picture> |
 
 ## Any game, and adding one needs no code
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/library-night.png"><img align="right" width="420" src="docs/images/library.png" alt="The games on this machine"></picture>
 
 Every game works from the start: limit, measuring, driver options, mods and trophies. A folder in [`games/`](games) adds the rest: its graphics options, tailored advice, recommended mods and trophy guides. It is only data, and [the guide](docs/add-a-game.md) is short enough to hand to an AI assistant.
 
@@ -37,7 +41,12 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 
 - The original is written to disk **before** the driver, a settings file or a game folder is touched. If the app or the machine dies, it is put back the next time.
 - The driver goes back to how it was when the game closes.
-- Nothing leaves your machine. It only asks Steam for public things, without saying who you are: the trophy list, and the picture of a game when Steam has not saved it here.
+
+## What leaves your machine
+
+- **What you publish**, once you have read it and said yes. It goes with your own GitHub account, through the [GitHub CLI](https://cli.github.com); OmniKami never sees your key.
+- **Never your voice.** It is turned into words here, on the processor, and the sound is not kept. The microphone is open only while the screen says so.
+- Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech.
 
 ## Try it
 
@@ -58,6 +67,6 @@ It is a modular monolith: one program made of modules that cannot reach into eac
 
 ## Thanks
 
-[PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. Typefaces: Zen Dots, Chakra Petch, M PLUS 1 and DSEG.
+[PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [Silero](https://github.com/snakers4/silero-vad) understand speech, thanks to [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [Whisper.net](https://github.com/sandrohanea/whisper.net). Typefaces: Zen Dots, Chakra Petch, M PLUS 1 and DSEG. All of it, with its licences, in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
 A personal project, not related to any other product called Omni, nor to ASUS, AMD, Valve or any game studio. [MIT](LICENSE) licensed.

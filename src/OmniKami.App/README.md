@@ -5,6 +5,7 @@ The screens, and the only place where modules meet.
 - **`IHandheld`** is everything the screens need from the machine. `WindowsHandheld` is the real one; `DemoHandheld` pretends, for tests, screenshots and `--demo`.
 - **Two windows, one app:** `MainWindow` has everything; `WidgetWindow` is the panel that comes out over a game, with only what is useful while playing. Both are a `PadWindow`, which is what makes them work with a gamepad.
 - **`Models/`** holds what each screen shows and does, without knowing how it looks. **`Views/`** is how it looks.
-- **Everything must work with the gamepad:** D-pad to move, A to press, B to go back, LB/RB to change tab.
+- **Everything must work with the gamepad:** D-pad to move, A to press, B to go back, LB/RB to change tab, Y to talk, right stick to read what does not fit.
+- **`ListenModel`** is the player talking, the only one that opens the microphone. There is one for both windows, and it lets go of it, and of the memory it takes, as soon as the player goes away.
 - **The look** is a Japanese landscape of the eighties, by day and by night: it follows the light or dark mode of Windows. `Colours.axaml` has every colour twice, named after what it is for; use them with `DynamicResource`, never a colour of your own. Styles are in `App.axaml` and what is drawn by hand in `Views/Drawings.cs`. Nothing faint, no text smaller than 16. The tests measure the contrast.
 - **Must not:** contain rules about performance, mods or trophies. Those belong to their modules.

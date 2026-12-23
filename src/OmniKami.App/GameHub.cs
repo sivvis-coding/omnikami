@@ -4,6 +4,7 @@ using OmniKami.Games;
 using OmniKami.Mods;
 using OmniKami.Performance;
 using OmniKami.Performance.Settings;
+using OmniKami.Reports;
 using OmniKami.Trophies;
 using OmniKami.Windows;
 
@@ -26,11 +27,13 @@ public sealed class GameHub : IDisposable
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TrophyProgress> _marks = [];
     private readonly ConcurrentDictionary<string, string> _programs = [];
+    private readonly ConcurrentQueue<string> _told = [];
     private IDisposable? _measuring;
     private int _process, _measureFailures;
 
     public IHandheld Handheld { get; }
     public SessionLog Log { get; }
+    public ReportBook Reports { get; }
     public IReadOnlyList<KnownGame> Games { get; private set; } = [];
     public IReadOnlyList<GameError> Errors { get; private set; } = [];
 
@@ -43,15 +46,27 @@ public sealed class GameHub : IDisposable
     /// <summary>New measurements, or something to tell the player. Raised from any thread.</summary>
     public event Action<LiveState>? Live;
     public event Action<string>? Message;
+    public void Tell(string message) => Message?.Invoke(message);
     /// <summary>The player has marked a trophy of the game with this id. The app and the widget may both be showing it.</summary>
     public event Action<string>? Marked;
     public void TellMarked(KnownGame game) => Marked?.Invoke(game.Profile.Id);
+    /// <summary>The player has noted something that is wrong. Raised from any thread.</summary>
+    public event Action? Noted;
+
+    /// <summary>The last things the player has been told, with the hour. They go with what is noted.</summary>
+    public IReadOnlyCollection<string> Told => _told;
+    public void Remember(string message)
+    {
+        _told.Enqueue($"{DateTime.Now:H:mm} {message.ReplaceLineEndings(" ")}");
+        while (_told.Count > 6) _told.TryDequeue(out _);
+    }
 
     public GameHub(IHandheld handheld, IEnumerable<GameFolder>? builtIn = null)
     {
         Handheld = handheld;
         _builtIn = builtIn ?? BuiltInGames();
         Log = new(Path.Combine(handheld.DataFolder, "sessions.jsonl"));
+        Reports = new(Path.Combine(handheld.DataFolder, "reports"), Cleaner.ForThisMachine());
         _savedPath = Path.Combine(handheld.DataFolder, "games.json");
         _saved = SafeFile.Read<Dictionary<string, SavedGame>>(_savedPath) ?? [];
         // If the last time ended badly, the driver is still as that game wanted it.
@@ -122,6 +137,13 @@ public sealed class GameHub : IDisposable
         bool all = !ours || Handheld.Driver?.Restore() != false;
         SetPlan(game, Saved(game.Profile.Id).Plan with { Driver = null });
         return all;
+    }
+
+    /// <param name="facts">See <see cref="Facts.Now"/>.</param>
+    public void Note(string text, IReadOnlyList<string> facts)
+    {
+        Reports.Add(text, facts);
+        Noted?.Invoke();
     }
 
     // --- what each game has at hand ---

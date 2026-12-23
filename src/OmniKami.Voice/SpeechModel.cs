@@ -17,6 +17,7 @@ public sealed class SpeechModel(HttpClient http, string folder)
 
     /// <summary>In bytes. The tests use a smaller one.</summary>
     public long Size { get; internal init; } = 355_615_679;
+    public int Mb => (int)(Size >> 20);
     internal string Hash { get; init; } = Sha256;
 
     public string Path { get; } = System.IO.Path.Combine(folder, "parakeet-tdt-0.6b-v3-q4.bin");
@@ -34,6 +35,7 @@ public sealed class SpeechModel(HttpClient http, string folder)
             {
                 if (file.Length > Size) file.SetLength(0);
                 if (file.Length < Size) await Fetch(file, progress, stop).ConfigureAwait(false);
+                file.Flush(flushToDisk: true); // or without battery there may be a whole file of nothing
             }
             string hash;
             await using (var file = File.OpenRead(part)) hash = Convert.ToHexString(await SHA256.HashDataAsync(file, stop).ConfigureAwait(false));
@@ -50,7 +52,7 @@ public sealed class SpeechModel(HttpClient http, string folder)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new VoiceException($"No puedo guardar la descarga. Mira que queden {Size / 1_000_000} MB libres y vuelve a pulsar. Detalle técnico: {e.Message}");
+            throw new VoiceException($"No puedo guardar la descarga. Mira que queden {Mb} MB libres y vuelve a pulsar. Detalle técnico: {e.Message}");
         }
     }
 
@@ -75,7 +77,4 @@ public sealed class SpeechModel(HttpClient http, string folder)
             progress((double)file.Position / Size);
         }
     }
-
-    /// <summary>To download it again, if it turns out to be damaged.</summary>
-    public void Discard() => File.Delete(Path);
 }

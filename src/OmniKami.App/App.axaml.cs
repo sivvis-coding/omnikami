@@ -34,10 +34,11 @@ public sealed class App : Application
         {
             var hub = new GameHub(Demo ? DemoHandheld.Sample() : new WindowsHandheld());
             Action<Action> onScreen = a => Dispatcher.UIThread.Post(a);
-            var model = new MainModel(hub, onScreen) { Shown = !Background };
+            var voice = new ListenModel(hub, onScreen);
+            var model = new MainModel(hub, voice, onScreen) { Shown = !Background };
             var window = new MainWindow { DataContext = model };
             var widget = new WidgetWindow();
-            widget.DataContext = new WidgetModel(hub, onScreen, widget.Leave, Open);
+            widget.DataContext = new WidgetModel(hub, voice, onScreen, widget.Leave, Open);
             var stop = new CancellationTokenSource();
             var summon = new Summon();
             summon.Called += () => onScreen(widget.Toggle);
@@ -54,6 +55,7 @@ public sealed class App : Application
                 else window.Hide();
             };
             model.Library.QuitAsked += () => desktop.Shutdown();
+            model.Wanted += Open;
             var icon = new TrayIcon { ToolTipText = "OmniKami", Icon = window.Icon, Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
             icon.Clicked += (_, _) => Open();
             TrayIcon.SetIcons(this, [icon]);
@@ -89,7 +91,7 @@ public sealed class App : Application
             try
             {
                 Directory.CreateDirectory(folder);
-                File.WriteAllText(Path.Combine(folder, "error.txt"), $"{DateTime.Now:u}\n{error}");
+                File.WriteAllText(Facts.CrashPath(folder), $"{DateTime.Now:u}\n{error}");
             }
             catch (Exception e) when (Trouble.Expected(e)) { }
         }

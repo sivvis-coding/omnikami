@@ -14,7 +14,7 @@ public sealed record Report(string Id, DateTimeOffset When, string Text, IReadOn
         get
         {
             if (Title is { Length: > 0 }) return Title;
-            var line = Text.Trim().Split('\n')[0].Trim();
+            var line = Text.Trim().Split('\n')[0].Trim().TrimEnd('.');
             int end = line.IndexOfAny(['.', '?', '!']);
             if (end > 15) line = line[..(line[end] == '.' ? end : end + 1)];
             if (line.Length > 80) line = line[..(line.LastIndexOf(' ', 79) is > 40 and var cut ? cut : 79)].TrimEnd(' ', ',') + "…";

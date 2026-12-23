@@ -1,0 +1,374 @@
+using Avalonia;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using OmniKami.App.Models;
+using OmniKami.App.Views;
+using OmniKami.Reports;
+using OmniKami.Voice;
+using OmniKami.Windows;
+
+namespace OmniKami.App.Tests;
+
+public class VoiceTests
+{
+    private static Stage Playing()
+    {
+        var s = new Stage();
+        s.StartGame("Full");
+        s.ShowWidget();
+        return s;
+    }
+
+    private static void Toggle(Stage s) { ((WidgetWindow)s.Window!).Toggle(); s.Settle(); }
+
+    private static IReadOnlyList<Report> Noted(Stage s) => s.Hub.Reports.Pending();
+
+    // --- noting something from a game ---
+
+    [AvaloniaFact]
+    public void Y_notes_what_is_said_and_gives_the_game_back()
+    {
+        using var s = Playing();
+        s.Press(Pad.RB, Pad.Y); // from any tab
+        s.Until(() => s.Voice.Open);
+        Assert.Equal("¿Qué ha fallado?", s.Voice.Title);
+        s.Shot("voice-listening");
+        s.Until(() => !s.Window!.IsVisible);
+        Assert.False(s.Handheld.Voice.IsOpen);
+        var report = Assert.Single(Noted(s));
+        Assert.Equal(s.Handheld.Voice.Says, report.Text);
+        Assert.StartsWith("OmniKami ", report.Facts[0]);
+        Assert.Contains("Juego: Full, versión 100 de Steam", report.Facts);
+        Assert.Contains(report.Facts, f => f.StartsWith("FPS: "));
+        Assert.Contains(report.Facts, f => f.StartsWith("Driver de AMD demo: "));
+    }
+
+    [AvaloniaFact]
+    public void The_first_button_ends_it_before_the_silence()
+    {
+        using var s = Playing();
+        s.Handheld.Voice.Speed = 5; // the silence would take a while
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        s.Press(Pad.A);
+        s.Until(() => !s.Handheld.Voice.IsOpen);
+        s.Until(() => Noted(s).Count == 1);
+    }
+
+    [AvaloniaFact]
+    public void Only_B_throws_it_away()
+    {
+        using var s = Playing();
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        s.Press(Pad.Right, Pad.Down);
+        Assert.Equal("FirstButton", s.Focused!.Name); // it is not even there for the A button
+        s.Press(Pad.B);
+        s.Until(() => !s.Widget.Noting);
+        Assert.False(s.Handheld.Voice.IsOpen);
+        Assert.Empty(Noted(s));
+        Assert.True(s.Window!.IsVisible);
+        s.Press(Pad.B); // and now it is the panel
+        Assert.False(s.Window.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void Going_back_to_the_game_closes_the_microphone_and_keeps_what_was_said()
+    {
+        using var s = Playing();
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        Toggle(s);
+        s.Until(() => !s.Handheld.Voice.IsOpen);
+        s.Until(() => Noted(s).Count == 1);
+        Assert.False(s.Handheld.Voice.Loaded);
+        Toggle(s);
+        Assert.False(s.Widget.Noting);
+        Assert.True(s.Window!.IsVisible); // what was going on does not close it again
+    }
+
+    [AvaloniaFact]
+    public void Starting_again_at_once_does_not_lose_the_one_before()
+    {
+        using var s = Playing();
+        using var understand = new ManualResetEventSlim(true);
+        s.Handheld.Voice.Speed = 5;
+        s.Handheld.Voice.Thinking = understand.Wait;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Detail.StartsWith("La pantalla") && s.Voice.Level > .3); // in the second half
+        understand.Reset();
+        Toggle(s);
+        s.Until(() => !s.Handheld.Voice.IsOpen);
+        Toggle(s);
+        s.Press(Pad.Y, Pad.B); // B is about the new one
+        Assert.Empty(Noted(s));
+        understand.Set();
+        s.Until(() => Noted(s).Count == 1);
+    }
+
+    [AvaloniaFact]
+    public void Silence_is_told_and_can_be_tried_again()
+    {
+        using var s = Playing();
+        s.Handheld.Voice.Says = "";
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Title == "No te he oído");
+        Assert.Empty(Noted(s));
+        s.Handheld.Voice.Says = "Ahora sí.";
+        s.Press(Pad.A);
+        s.Until(() => Noted(s).Count == 1);
+        Assert.Equal(2, s.Handheld.Voice.TimesOpened);
+    }
+
+    [AvaloniaFact]
+    public void What_goes_wrong_is_told_wherever_the_player_is()
+    {
+        using var s = Playing();
+        string told = "";
+        s.Hub.Message += m => told = m;
+        s.Handheld.Voice.Thinking = () => throw new VoiceException("Instala eso.");
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Detail == "Instala eso.");
+        Assert.Equal("", told);
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.Y); // the same as the first button: again
+        s.Until(() => s.Voice.Level > .3);
+        Toggle(s);
+        s.Until(() => told == "Instala eso.");
+    }
+
+    // --- the file it needs ---
+
+    [AvaloniaFact]
+    public void Without_its_file_it_asks_before_anything_else()
+    {
+        using var s = Playing();
+        s.Handheld.CanHear = false;
+        s.Press(Pad.Y);
+        Assert.Contains("339 MB", s.Voice.Detail);
+        s.Shot("voice-missing");
+        s.Press(Pad.B);
+        Assert.False(s.Widget.Noting);
+        Assert.False(s.Handheld.CanHear);
+        Assert.Equal(0, s.Handheld.Voice.TimesOpened);
+    }
+
+    [AvaloniaFact]
+    public void The_file_goes_on_coming_while_playing_and_the_microphone_waits_to_be_asked()
+    {
+        using var s = Playing();
+        var arrives = new TaskCompletionSource();
+        (s.Handheld.CanHear, int times) = (false, 0);
+        s.Handheld.Speech = (progress, stop) => { times++; progress(.43); return arrives.Task.WaitAsync(stop); };
+        s.Press(Pad.Y, Pad.A);
+        s.Until(() => s.Voice.Percent == 43);
+        Assert.True(s.Voice.Fetching);
+        s.Shot("voice-fetching");
+        Toggle(s);
+        s.Until(() => !s.Widget.Noting);
+        Toggle(s);
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Fetching);
+        arrives.SetResult();
+        s.Until(() => s.Voice.Title == "Ya puedo entenderte");
+        Assert.Equal((1, 0), (times, s.Handheld.Voice.TimesOpened));
+        s.Press(Pad.A);
+        s.Until(() => Noted(s).Count == 1);
+    }
+
+    [AvaloniaFact]
+    public void The_file_can_be_stopped_and_can_fail()
+    {
+        using var s = Playing();
+        s.Handheld.CanHear = false;
+        bool stopped = false;
+        s.Handheld.Speech = async (_, stop) => { try { await Task.Delay(-1, stop); } finally { stopped = true; } };
+        s.Press(Pad.Y, Pad.A);
+        s.Until(() => s.Voice.Fetching);
+        s.Press(Pad.B);
+        s.Until(() => !s.Widget.Noting);
+        Assert.True(stopped);
+        s.Handheld.Speech = (_, _) => throw new VoiceException("Sin conexión.");
+        s.Press(Pad.Y, Pad.A);
+        s.Until(() => s.Voice.Detail == "Sin conexión.");
+        s.Handheld.Speech = (_, _) => Task.CompletedTask;
+        s.Press(Pad.A);
+        s.Until(() => s.Voice.Title == "Ya puedo entenderte");
+    }
+
+    // --- looking at it later ---
+
+    private static Stage Later(params string[] noted)
+    {
+        var s = new Stage();
+        s.StartGame("Full");
+        s.Show();
+        foreach (var n in noted) s.Hub.Note(n, ["OmniKami 1", "Juego: Full"]);
+        s.CloseGame();
+        return s;
+    }
+
+    [AvaloniaFact]
+    public void What_was_noted_is_waiting_when_the_game_closes()
+    {
+        using var s = new Stage();
+        s.Show();
+        s.StartGame("Full");
+        int wanted = 0;
+        s.Main.Wanted += () => wanted++;
+        s.CloseGame();
+        Assert.IsType<GameModel>(s.Main.Screen); // nothing noted, nothing to look at
+        s.StartGame("Full");
+        s.Main.Shown = false;
+        s.Hub.Note("Se ha cerrado solo.", []);
+        s.CloseGame();
+        Assert.Equal("Se ha cerrado solo", Assert.Single(s.Reports.Rows).Name);
+        Assert.Equal(1, wanted);
+        s.Main.Shown = true;
+        s.Press(Pad.B);
+        Assert.Equal("Fallos apuntados: 1", s.Main.Library.ReportsText); // and it can be reached from there
+        s.Main.Library.OpenReportsCommand.Execute(null);
+        Assert.IsType<ReportsModel>(s.Main.Screen);
+    }
+
+    [AvaloniaFact]
+    public void Pressing_twice_by_mistake_publishes_nothing()
+    {
+        using var s = Later("El mapa no carga. Me ha pasado dos veces.");
+        var sent = new List<string>();
+        s.Handheld.GitHubSays = input => { sent.Add(input); return new(0, $$"""{"html_url":"https://github.com/{{GitHub.Repository}}/issues/7"}""", ""); };
+        s.Settle();
+        s.Shot("reports");
+        s.Press(Pad.A); // from the list to the button
+        s.Press(Pad.A, Pad.A);
+        Assert.Equal(Doing.Nothing, s.Reports.Doing);
+        Assert.Empty(sent);
+        s.Press(Pad.A);
+        Assert.Equal(Doing.Publishing, s.Reports.Doing);
+        s.Shot("reports-asking");
+        s.Press(Pad.Right, Pad.A);
+        s.Until(() => s.Reports.IsPublished);
+        // Exactly what was on the screen.
+        using var json = System.Text.Json.JsonDocument.Parse(Assert.Single(sent));
+        Assert.Equal(s.Reports.Title, json.RootElement.GetProperty("title").GetString());
+        Assert.StartsWith($"{s.Reports.Text}\n\n```text\n{s.Reports.Facts}\n```", json.RootElement.GetProperty("body").GetString());
+        Assert.Empty(Noted(s));
+        s.Reports.OpenIssueCommand.Execute(null);
+        Assert.Equal($"https://github.com/{GitHub.Repository}/issues/7", Assert.Single(s.Handheld.Opened));
+    }
+
+    [AvaloniaFact]
+    public void Without_GitHub_it_stays_and_says_what_to_do()
+    {
+        using var s = Later("El mapa no carga.");
+        void Publish()
+        {
+            s.Main.CloseToastCommand.Execute(null);
+            s.Reports.PublishCommand.Execute(null);
+            s.Reports.SayYesCommand.Execute(null);
+            s.Until(() => s.Reports.Doing == Doing.Nothing);
+        }
+        s.Handheld.GitHubSays = null;
+        Publish();
+        Assert.Contains("cli.github.com", s.Main.Toast);
+        s.Handheld.GitHubSays = _ => new(4, "", "To get started with GitHub CLI, please run:  gh auth login");
+        Publish();
+        Assert.Contains("gh auth login", s.Main.Toast);
+
+        // The answer never came back, but it had arrived: the second time only looks for it.
+        string body = "";
+        s.Handheld.GitHubSays = input =>
+        {
+            if (input.Length > 0) { body = input; return new(1, "", "error connecting to api.github.com"); }
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            return new(0, System.Text.Json.JsonSerializer.Serialize(new[] { new { html_url = $"https://github.com/{GitHub.Repository}/issues/8", body = json.RootElement.GetProperty("body").GetString() } }), "");
+        };
+        Publish();
+        Assert.Contains("no se publicará dos veces", s.Main.Toast);
+        Assert.Single(Noted(s));
+        body = body.Length > 0 ? body : throw new InvalidOperationException();
+        Publish();
+        Assert.Empty(Noted(s));
+        Assert.Equal($"https://github.com/{GitHub.Repository}/issues/8", s.Reports.Selected!.Report.Url);
+    }
+
+    [AvaloniaFact]
+    public void Can_be_corrected_by_writing_or_by_saying_it_again()
+    {
+        using var s = Later("El mapa no caga.");
+        s.Reports.Text = "El mapa no carga.";
+        Assert.Equal("El mapa no carga", s.Reports.Title);
+        s.Handheld.Voice.Says = "El mapa tarda mucho en cargar.";
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Open);
+        s.Shot("reports-saying");
+        s.Until(() => !s.Reports.IsTalking);
+        Assert.False(s.Handheld.Voice.Loaded); // the window may stay open for hours
+        Assert.Equal("El mapa tarda mucho en cargar.", Assert.Single(Noted(s)).Text);
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Open);
+        s.Press(Pad.B);
+        s.Until(() => !s.Reports.IsTalking);
+        Assert.IsType<ReportsModel>(s.Main.Screen);
+        Assert.Equal("El mapa tarda mucho en cargar.", s.Reports.Text);
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Open);
+        s.Main.ToLibraryCommand.Execute(null);
+        s.Until(() => !s.Handheld.Voice.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void All_that_is_published_can_be_read_with_the_right_stick()
+    {
+        using var s = Later("El mapa no carga.");
+        s.Hub.Note("Otro.", [.. Enumerable.Range(1, 40).Select(i => $"Dato {i}")]);
+        s.Main.Library.OpenReportsCommand.Execute(null);
+        s.Reports.Selected = s.Reports.Rows[1];
+        s.Settle();
+        var window = s.Window!;
+        var last = window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(t => t.Text?.StartsWith("Y una marca") == true);
+        double Bottom() => last.TranslatePoint(new(0, last.Bounds.Height), window)!.Value.Y;
+        Assert.True(Bottom() > window.Height);
+        for (int i = 0; i < 100; i++) { window.Scroll(18); s.Settle(); }
+        Assert.True(Bottom() < window.Height);
+    }
+
+    [AvaloniaFact]
+    public void Two_can_be_put_together_and_the_rest_deleted()
+    {
+        using var s = Later("Primero.", "Segundo.", "Tercero.");
+        s.Reports.Selected = s.Reports.Rows[0];
+        s.Reports.JoinCommand.Execute(null);
+        s.Settle();
+        Assert.False(s.Reports.CanSayYes); // not with itself
+        s.Shot("reports-joining");
+        s.Press(Pad.Down, Pad.Down, Pad.A, Pad.A);
+        Assert.Equal(["Primero", "Segundo"], s.Reports.Rows.Select(r => r.Name));
+        Assert.Equal("Primero.\n\nTercero.", s.Reports.Text);
+        while (!s.Reports.IsEmpty)
+        {
+            s.Reports.DeleteCommand.Execute(null);
+            s.Reports.SayYesCommand.Execute(null);
+            s.Settle();
+        }
+        Assert.Empty(Noted(s));
+        s.Shot("reports-none");
+        s.Press(Pad.B);
+        Assert.Equal("", s.Main.Library.ReportsText);
+    }
+
+    [AvaloniaFact]
+    public void The_facts_tell_what_the_app_said_and_how_it_ended_the_last_time()
+    {
+        using var s = new Stage();
+        s.Show();
+        s.Hub.Tell("No puedo medir.\nMira eso.");
+        File.WriteAllText(Facts.CrashPath(s.Handheld.DataFolder), "2026-12-23\nSystem.Exception: boom\n   at somewhere");
+        var facts = Facts.Now(s.Hub);
+        Assert.Contains("Ningún juego abierto", facts);
+        Assert.Contains(facts, f => f.EndsWith("No puedo medir. Mira eso."));
+        Assert.Contains(facts, f => f.Contains("boom"));
+    }
+}

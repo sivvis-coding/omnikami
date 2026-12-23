@@ -36,6 +36,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <WrapPanel ItemSpacing="14" LineSpacing="14">
+          <Button Classes="main" Content="{Binding ReportsText}" Command="{Binding OpenReportsCommand}" IsVisible="{Binding ReportsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" />
           <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" />
           <Button Content="Salir de OmniKami" Command="{Binding QuitCommand}" />

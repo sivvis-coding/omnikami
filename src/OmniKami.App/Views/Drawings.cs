@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
@@ -44,7 +45,7 @@ public sealed class Scene : Control
             using var _ = c.PushTransform(Matrix.CreateScale(Bounds.Width / 220, Bounds.Height / 220));
             using var round = c.PushClip(new RoundedRect(new Rect(0, 0, 220, 220), 50));
             c.FillRectangle(Night.Sky, new(0, 0, 220, 220));
-            Sun(c, Night, new(110, 104), 80);
+            Sun(c, Night.Sun, new(110, 104), 80);
             Torii(c, Night, new(110, 196), 1.75);
             return;
         }
@@ -58,7 +59,7 @@ public sealed class Scene : Control
         if (paint == Night)
             for (int i = 0; i < 90; i++) { double r = .7 + some.NextDouble(); c.DrawEllipse(Brushes.White, null, new(some.Next(-1600, 640), some.Next(4, 110)), r, r); }
 
-        Sun(c, paint, new(430, 104), 86);
+        Sun(c, paint.Sun, new(430, 104), 86);
         Fuji(c, paint);
         if (paint == Day) { Cloud(c, 520, 48, 1.15); Cloud(c, 256, 34, .8); }
 
@@ -75,13 +76,13 @@ public sealed class Scene : Control
         c.FillRectangle(paint.Shade, new(-left, 0, left + 250, 210));
     }
 
-    private static void Sun(DrawingContext c, Paint paint, Point at, double r)
+    internal static void Sun(DrawingContext c, IBrush fill, Point at, double r)
     {
         // Cut into strips that get thinner towards the water.
         var strips = new GeometryGroup { Children = { new RectangleGeometry(new(at.X - r, at.Y - r, 2 * r, r * 1.08)) } };
         for (int i = 0; i < 6; i++) strips.Children!.Add(new RectangleGeometry(new(at.X - r, at.Y + r * (.115 + i * .16), 2 * r, r * (.125 - i * .012))));
         using var inside = c.PushGeometryClip(strips);
-        c.DrawEllipse(paint.Sun, null, at, r, r);
+        c.DrawEllipse(fill, null, at, r, r);
     }
 
     private static void Fuji(DrawingContext c, Paint paint)
@@ -110,6 +111,38 @@ public sealed class Scene : Control
     }
 
     private static void Shape(DrawingContext c, IBrush fill, params Point[] points) => c.DrawGeometry(fill, null, new PolylineGeometry(points, true));
+}
+
+/// <summary>The sun, listening: the louder the voice, the further its light gets. Asleep, there is no light around it.</summary>
+public sealed class Sunrise : Control
+{
+    public static readonly StyledProperty<double> LevelProperty = AvaloniaProperty.Register<Sunrise, double>(nameof(Level));
+    public static readonly StyledProperty<bool> AwakeProperty = AvaloniaProperty.Register<Sunrise, bool>(nameof(Awake));
+    public double Level { get => GetValue(LevelProperty); set => SetValue(LevelProperty, value); }
+    public bool Awake { get => GetValue(AwakeProperty); set => SetValue(AwakeProperty, value); }
+
+    private static readonly IBrush Day = Scene.Fade(false, "#F0502F", "#C4200F"), Night = Scene.Fade(false, "#FFE680", "#FF8A4F", "#F22E7C");
+
+    static Sunrise() => AffectsRender<Sunrise>(LevelProperty, AwakeProperty);
+    public Sunrise()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        Transitions = [new DoubleTransition { Property = LevelProperty, Duration = TimeSpan.FromMilliseconds(110) }];
+    }
+
+    public override void Render(DrawingContext c)
+    {
+        var fill = ActualThemeVariant == ThemeVariant.Dark ? Night : Day;
+        var centre = new Point(Bounds.Width / 2, Bounds.Height / 2);
+        double most = Math.Min(centre.X, centre.Y), r = most * .5;
+        for (int ring = 3; Awake && ring > 0; ring--)
+        {
+            using var _ = c.PushOpacity(.36 - ring * .09);
+            double far = r + (most - r) * ring / 3 * (.3 + .7 * Level);
+            c.DrawEllipse(fill, null, centre, far, far);
+        }
+        Scene.Sun(c, fill, centre, r);
+    }
 }
 
 /// <summary>What stands for the picture of a game that has none: always the same one for the same game.</summary>

@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.ReportsView" x:DataType="m:ReportsModel">
+  <Grid RowDefinitions="Auto,*">
+    <Border Classes="tabs" Background="{DynamicResource Sky}">
+      <Grid ColumnDefinitions="Auto,*" Margin="30,16">
+        <Button Width="46" Padding="0" VerticalAlignment="Center" Command="{Binding $parent[Window].((m:MainModel)DataContext).ToLibraryCommand}" AutomationProperties.Name="Volver a los juegos">
+          <Path Data="M 9,0 L 0,9 L 9,18" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="3" StrokeLineCap="Round" StrokeJoin="Round" Margin="0,0,3,0" />
+        </Button>
+        <StackPanel Grid.Column="1" Margin="18,0" VerticalAlignment="Center">
+          <TextBlock Classes="big sky" FontSize="26" Text="Fallos apuntados" />
+          <TextBlock Classes="sky" Text="Se quedan en la consola hasta que publiques cada uno." />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <TextBlock Grid.Row="1" Classes="title" Text="No queda ninguno. Para apuntar otro, llama al panel mientras juegas y pulsa Y." Margin="30,24" IsVisible="{Binding IsEmpty}" />
+    <Grid Grid.Row="1" ColumnDefinitions="4*,7*" Margin="30,16" IsVisible="{Binding !IsEmpty}">
+      <Border Classes="card" Padding="0,2" ClipToBounds="True">
+        <ListBox Name="List" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="m:ReportRow">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Data="M 1,8 L 6,13 L 15,3" Stroke="{DynamicResource Star}" StrokeThickness="3" StrokeLineCap="Round" StrokeJoin="Round" IsVisible="{Binding Published}" VerticalAlignment="Center" />
+                  <TextBlock Classes="note" Text="{Binding When}" />
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+      <Border Grid.Column="1" Classes="card" Margin="18,0,0,0" Padding="0" IsVisible="{Binding HasSelected}">
+        <Panel>
+          <v:ListenView DataContext="{Binding Voice}" IsVisible="{Binding $parent[UserControl].((m:ReportsModel)DataContext).IsTalking}" />
+          <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsReading}">
+            <ScrollViewer>
+              <StackPanel Spacing="12" Margin="20,16">
+                <v:Named Classes="title" Seal="公開" Text="Esto es lo que se publica" />
+                <TextBlock Classes="title" FontSize="23" Text="{Binding Title}" />
+                <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" IsReadOnly="{Binding !CanAct}" AutomationProperties.Name="Lo que has dicho" AcceptsReturn="False" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Facts}" LineHeight="25" />
+                <TextBlock Classes="note" Text="Y una marca que no se ve, para no publicarlo dos veces." />
+              </StackPanel>
+            </ScrollViewer>
+            <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="20,12">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="strong" Text="{Binding Question}" IsVisible="{Binding IsAsking}" />
+                <TextBlock Classes="strong" Text="Publicando…" IsVisible="{Binding IsSending}" />
+                <TextBlock Classes="strong" Text="Publicado." IsVisible="{Binding IsPublished}" />
+                <WrapPanel ItemSpacing="12" LineSpacing="12">
+                  <Button Classes="main" Content="Publicar" Command="{Binding PublishCommand}" IsVisible="{Binding CanAct}" />
+                  <Button Command="{Binding SayAgainCommand}" IsVisible="{Binding CanAct}" AutomationProperties.Name="Decirlo otra vez">
+                    <StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="Y" Foreground="{StaticResource PadY}" /></Border><TextBlock Text="Decirlo otra vez" VerticalAlignment="Center" /></StackPanel>
+                  </Button>
+                  <Button Content="Juntar" Command="{Binding JoinCommand}" IsVisible="{Binding CanJoin}" />
+                  <Button Content="Borrar" Command="{Binding DeleteCommand}" IsVisible="{Binding CanAct}" />
+                  <Button Name="NoButton" Content="Todavía no" Command="{Binding StopCommand}" IsVisible="{Binding IsAsking}" />
+                  <Button Classes="main" Content="{Binding Yes}" Command="{Binding SayYesCommand}" IsVisible="{Binding CanSayYes}" />
+                  <Button Classes="main" Content="Verlo en GitHub" Command="{Binding OpenIssueCommand}" IsVisible="{Binding IsPublished}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Panel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

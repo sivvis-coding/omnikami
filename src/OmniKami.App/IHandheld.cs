@@ -1,5 +1,7 @@
 using OmniKami.Performance;
+using OmniKami.Reports;
 using OmniKami.Trophies;
+using OmniKami.Voice;
 using OmniKami.Windows;
 
 namespace OmniKami.App;
@@ -29,6 +31,17 @@ public interface IHandheld : IDisposable
     void OpenPage(string url);
     void OpenFolder(string path);
     bool StartsWithWindows { get; set; }
+
+    /// <summary>The file that understands speech is here.</summary>
+    bool CanHear { get; }
+    int SpeechMb { get; }
+    /// <param name="progress">From 0 to 1, from another thread.</param>
+    Task GetSpeech(Action<double> progress, CancellationToken stop);
+    /// <summary>Takes a moment, and then 700 MB until it is disposed of.</summary>
+    IEar OpenEar();
+    IMicrophone Microphone { get; }
+    /// <inheritdoc cref="RunGitHub"/>
+    Task<ToolAnswer>? GitHub(IReadOnlyList<string> arguments, string input, CancellationToken stop);
 }
 
 public sealed class WindowsHandheld : IHandheld
@@ -37,6 +50,7 @@ public sealed class WindowsHandheld : IHandheld
     private readonly Adlx? _amd = Adlx.TryOpen(out _);
     private readonly MeasurePermission _permission;
     private readonly SteamPictures _pictures;
+    private readonly SpeechModel _speech;
 
     public WindowsHandheld()
     {
@@ -45,6 +59,7 @@ public sealed class WindowsHandheld : IHandheld
         Steam = new(_http);
         _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
         _permission = new(Path.Combine(DataFolder, "permission-granted"));
+        _speech = new(_http, Path.Combine(DataFolder, "voice"));
     }
 
     public string DataFolder { get; }
@@ -77,6 +92,22 @@ public sealed class WindowsHandheld : IHandheld
     }
 
     public bool StartsWithWindows { get => StartWithWindows.Get(); set => StartWithWindows.Set(value); }
+
+    public bool CanHear => _speech.Ready;
+    public int SpeechMb => _speech.Mb;
+    public Task GetSpeech(Action<double> progress, CancellationToken stop) => _speech.Download(progress, stop);
+    public IEar OpenEar() => new Ear(_speech.Path, Path.Combine(DataFolder, "voice"));
+    public IMicrophone Microphone { get; } = new Microphone();
+
+    public Task<ToolAnswer>? GitHub(IReadOnlyList<string> arguments, string input, CancellationToken stop)
+    {
+        return Tool.Find("gh.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI")) is { } gh ? Run() : null;
+        async Task<ToolAnswer> Run()
+        {
+            var (code, output, error) = await Tool.Run(gh, arguments, input, TimeSpan.FromSeconds(45), stop, ("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1"), ("NO_COLOR", "1")).ConfigureAwait(false);
+            return new(code, output, error);
+        }
+    }
 
     public void Dispose() { _amd?.Dispose(); _http.Dispose(); }
 }

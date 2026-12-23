@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.ListenView" x:DataType="m:ListenModel">
+  <!-- While the player talks. The same in the window and in the widget. -->
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer VerticalContentAlignment="Center">
+      <StackPanel Spacing="14" Margin="22,10" VerticalAlignment="Center">
+        <v:Sunrise Width="210" Height="210" Level="{Binding Level}" Awake="{Binding Open}" />
+        <TextBlock Classes="big" FontSize="26" Text="{Binding Title}" TextAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
+        <ProgressBar Value="{Binding Percent}" IsVisible="{Binding Fetching}" Margin="0,2" />
+        <TextBlock FontSize="19" Text="{Binding Detail}" TextAlignment="Center" LineHeight="28" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Spacing="12" Margin="22,8,22,18">
+      <TextBlock Classes="note" Text="El sonido no se guarda ni sale de la consola." TextAlignment="Center" IsVisible="{Binding Open}" />
+      <UniformGrid Rows="1" ColumnSpacing="14">
+        <Button Name="FirstButton" Classes="main fill" Content="{Binding First}" Command="{Binding PressFirstCommand}" IsVisible="{Binding First, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <!-- Only B, or a finger: a second A must not throw away what has been said. -->
+        <Button Classes="fill" Focusable="False" Command="{Binding PressSecondCommand}" IsVisible="{Binding Second, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Second}">
+          <StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="B" Foreground="{StaticResource PadB}" /></Border><TextBlock Text="{Binding Second}" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+      </UniformGrid>
+    </StackPanel>
+  </Grid>
+</UserControl>

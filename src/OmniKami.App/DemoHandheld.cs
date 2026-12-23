@@ -1,6 +1,8 @@
 using OmniKami.Games;
 using OmniKami.Performance;
+using OmniKami.Reports;
 using OmniKami.Trophies;
+using OmniKami.Voice;
 using OmniKami.Windows;
 
 namespace OmniKami.App;
@@ -86,6 +88,76 @@ public sealed class DemoHandheld : IHandheld
             yield return new("demo", 1, ms, work * .4, work * .98, false);
         }
     }
+
+    /// <summary>Somebody who says <see cref="Says"/>, takes a breath in the middle and goes quiet.</summary>
+    public sealed class DemoVoice : IMicrophone, IEar
+    {
+        private const double First = .4, Breath = .5; // seconds
+        public string Says { get; set; } = "La pantalla se ha quedado en negro al abrir el mapa.";
+        /// <summary>How many times faster than somebody real.</summary>
+        public int Speed { get; set; } = 1;
+        public bool IsOpen { get; private set; }
+        public int TimesOpened { get; private set; }
+        /// <summary>What understands speech is taking memory.</summary>
+        public bool Loaded { get; set; }
+        /// <summary>Call it to pretend that the microphone has been taken out.</summary>
+        public Action<string> Break { get; private set; } = _ => { };
+        /// <summary>What happens when it has to understand something.</summary>
+        public Action Thinking { get; set; } = () => { };
+
+        private double Half => Says.Length / 2 / 15.0; // at the pace of a person
+        private bool At(double t) => Says.Length > 0 && t >= First && t < First + 2 * Half + Breath && !(t >= First + Half && t < First + Half + Breath);
+
+        public IDisposable Open(Action<float[]> heard, Action<string> broke)
+        {
+            (IsOpen, Break) = (true, broke);
+            TimesOpened++;
+            int block = 0;
+            var pace = new Timer(_ =>
+            {
+                double t = Interlocked.Increment(ref block) * .05;
+                heard([.. Enumerable.Range(0, Listener.Rate / 20).Select(i => (At(t) ? .12f : .0004f) * (float)Math.Sin(i * .2 + t))]);
+            }, null, 0, 50 / Speed);
+            return new Closing(() => { IsOpen = false; pace.Dispose(); });
+        }
+
+        public IReadOnlyList<(double From, double To)> Talking(ReadOnlyMemory<float> sound)
+        {
+            var talking = new List<(double From, double To)>();
+            for (int from = 0; from < sound.Length; from += Listener.Rate / 20)
+            {
+                if (sound.Span[from..Math.Min(sound.Length, from + Listener.Rate / 20)].IndexOfAnyExceptInRange(-.01f, .01f) < 0) continue;
+                double at = (double)from / Listener.Rate;
+                if (talking is [.., var (start, end)] && at - end < .01) talking[^1] = (start, at + .05);
+                else talking.Add((at, at + .05));
+            }
+            return talking;
+        }
+
+        public Task<string> Understand(ReadOnlyMemory<float> sound)
+        {
+            Thinking();
+            // The first half until the breath, and then everything.
+            bool all = (double)sound.Length / Listener.Rate > Half + Breath;
+            return Task.FromResult(all ? Says : Says[..(Says.LastIndexOf(' ', Says.Length / 2) is > 0 and var cut ? cut : Says.Length)]);
+        }
+
+        public void Dispose() => Loaded = false;
+        private sealed class Closing(Action close) : IDisposable { public void Dispose() => close(); }
+    }
+
+    public DemoVoice Voice { get; } = new();
+    public bool CanHear { get; set; } = true;
+    public int SpeechMb => 339;
+    /// <summary>What happens when that file is asked for.</summary>
+    public Func<Action<double>, CancellationToken, Task> Speech { get; set; } = (_, _) => Task.CompletedTask;
+    public async Task GetSpeech(Action<double> progress, CancellationToken stop) { await Speech(progress, stop); CanHear = true; }
+    public IEar OpenEar() { Voice.Loaded = true; return Voice; }
+    public IMicrophone Microphone => Voice;
+
+    /// <summary>What GitHub says. Null when its program is not installed.</summary>
+    public Func<string, ToolAnswer>? GitHubSays { get; set; } = _ => new(0, $$"""{"html_url":"https://github.com/{{Reports.GitHub.Repository}}/issues/1"}""", "");
+    public Task<ToolAnswer>? GitHub(IReadOnlyList<string> arguments, string input, CancellationToken stop) => GitHubSays is { } says ? Task.Run(() => says(input), stop) : null;
 
     public int TimesMeasured { get; private set; }
     /// <summary>Call it to pretend that measuring has failed.</summary>

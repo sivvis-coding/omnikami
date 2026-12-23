@@ -16,7 +16,7 @@
         <ProgressBar Value="{Binding Percent}" MinWidth="150" Width="180" />
       </StackPanel>
     </Grid>
-    <Border Grid.Row="1" Classes="card" Padding="0,8" ClipToBounds="True"><Panel>
+    <Border Grid.Row="1" Classes="card" Padding="0,2" ClipToBounds="True"><Panel>
       <ListBox Name="List" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="m:TrophyRow">

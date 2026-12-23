@@ -17,6 +17,7 @@ public partial class MainWindow : PadWindow
         if (Screens.Primary is { } screen)
             (Width, Height) = (Math.Min(Width, screen.WorkingArea.Width / screen.Scaling), Math.Min(Height, screen.WorkingArea.Height / screen.Scaling - TitleHeight));
         Opened += (_, _) => PaintTitle();
+        Deactivated += (_, _) => Model?.Away();
         ActualThemeVariantChanged += (_, _) => PaintTitle();
     }
 
@@ -30,6 +31,7 @@ public partial class MainWindow : PadWindow
     private MainModel? Model => DataContext as MainModel;
     protected override void ChangeTab(int by) => Model?.MoveTab(by);
     protected override bool Back() => Model?.Back() == true;
+    protected override void Talk() => Model?.Talk();
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

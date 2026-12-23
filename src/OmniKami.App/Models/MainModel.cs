@@ -23,15 +23,19 @@ public sealed record ProgramTile(Program Program)
     public string Where => Program.Path;
 }
 
-public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open) : ObservableObject
+public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open, Action openReports) : ObservableObject
 {
     [ObservableProperty] public partial IReadOnlyList<GameTile> Games { get; private set; } = [];
     [ObservableProperty] public partial IReadOnlyList<ProgramTile> Programs { get; private set; } = [];
     [ObservableProperty] public partial bool Choosing { get; private set; }
     [ObservableProperty] public partial string Problems { get; private set; } = "";
+    /// <summary>Says how many there are, or nothing if there are none.</summary>
+    [ObservableProperty] public partial string ReportsText { get; private set; } = "";
+    [RelayCommand] private void OpenReports() => openReports();
 
     public void Refresh()
     {
+        ReportsText = hub.Reports.Pending().Count is > 0 and var noted ? $"Fallos apuntados: {noted}" : "";
         Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null, pictures))
             .OrderByDescending(t => t.Open).ThenByDescending(t => t.Installed).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
         Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
@@ -107,21 +111,31 @@ public sealed partial class GameModel : ObservableObject
 public sealed partial class MainModel : ObservableObject
 {
     private readonly GameHub _hub;
+    private readonly ListenModel _voice;
     private readonly Pictures _pictures;
+    private bool _noted; // something, while playing
 
     public LibraryModel Library { get; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
     public bool InGame => Screen is GameModel;
     /// <summary>What B does now: closes the message, then goes back. Null when there is nowhere to go back to.</summary>
-    private Action? Way => Toast.Length > 0 ? CloseToast : InGame ? ToLibrary : Library.Choosing ? Library.StopChoosing : null;
+    private Action? Way => Toast.Length > 0 ? CloseToast : Screen switch
+    {
+        ReportsModel { Doing: not Doing.Nothing } r => r.Stop,
+        LibraryModel l => l.Choosing ? l.StopChoosing : null,
+        _ => ToLibrary,
+    };
     public bool CanGoBack => Way is not null;
 
+    /// <summary>There is something to look at, whether the window is there or not.</summary>
+    public event Action? Wanted;
+
     /// <param name="onScreen">Runs something on the thread of the screen: the hub speaks from others.</param>
-    public MainModel(GameHub hub, Action<Action> onScreen)
+    public MainModel(GameHub hub, ListenModel voice, Action<Action> onScreen)
     {
-        (_hub, _pictures) = (hub, new(hub));
-        Library = new(hub, _pictures, Open);
+        (_hub, _voice, _pictures) = (hub, voice, new(hub));
+        Library = new(hub, _pictures, Open, ToReports);
         Library.Refresh();
         Library.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(LibraryModel.Choosing)) OnPropertyChanged(nameof(CanGoBack)); };
         Screen = Library;
@@ -129,6 +143,12 @@ public sealed partial class MainModel : ObservableObject
         hub.Live += s => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
         hub.Marked += id => onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
         hub.Message += m => onScreen(() => Say(m));
+        hub.Noted += () => onScreen(() =>
+        {
+            _noted = hub.Active is not null;
+            if (Shown) Library.Refresh();
+            (Screen as ReportsModel)?.Refresh();
+        });
     }
 
     /// <summary>Hidden by the clock it does nothing: a game that is starting needs the machine for itself.</summary>
@@ -143,13 +163,21 @@ public sealed partial class MainModel : ObservableObject
         }
     } = true;
 
-    public void Say(string message) => Toast = message;
+    public void Say(string message) { Toast = message; _hub.Remember(message); }
     [RelayCommand] private void CloseToast() => Toast = "";
 
     private void Open(KnownGame game) => Screen = new GameModel(_hub, game, Say, _pictures);
 
     private void ActiveChanged()
     {
+        // What was noted while playing is looked at now, when there is time for it.
+        if (_hub.Active is null && _noted)
+        {
+            _noted = false;
+            ToReports();
+            Wanted?.Invoke();
+            return;
+        }
         if (!Shown) return;
         Library.Refresh();
         // Opening a game takes you to it; closing it leaves you there, to read how it went.
@@ -166,6 +194,18 @@ public sealed partial class MainModel : ObservableObject
     }
 
     [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }
+    private void ToReports()
+    {
+        var reports = new ReportsModel(_hub, _voice, Say);
+        reports.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(ReportsModel.Doing)) OnPropertyChanged(nameof(CanGoBack)); };
+        Screen = reports;
+    }
+    partial void OnScreenChanging(ObservableObject value) => Away();
+
+    /// <summary>What Y does.</summary>
+    public void Talk() => (Screen as ReportsModel)?.SayAgainCommand.Execute(null);
+    /// <summary>Another window is in front.</summary>
+    public void Away() { if (Screen is ReportsModel { IsTalking: true }) _voice.Leave(); }
 
     public void MoveTab(int by) => (Screen as GameModel)?.MoveTab(by);
 }

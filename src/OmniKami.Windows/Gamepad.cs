@@ -15,12 +15,15 @@ public sealed partial class Gamepad
         (Pad.Up, 0x0001), (Pad.Down, 0x0002), (Pad.Left, 0x0004), (Pad.Right, 0x0008), (Pad.Menu, 0x0010), (Pad.View, 0x0020),
         (Pad.LB, 0x0100), (Pad.RB, 0x0200), (Pad.A, 0x1000), (Pad.B, 0x2000), (Pad.X, 0x4000), (Pad.Y, 0x8000),
     ];
-    private const short StickThreshold = 18000;
+    private const short StickThreshold = 18000, StickRest = 8000;
     private const int FirstRepeatMs = 400, NextRepeatMs = 110;
 
     private readonly Dictionary<Pad, long> _next = [];
     // Asking for a gamepad that is not there is slow, so the empty ports are only tried now and then.
     private readonly long[] _tryAgain = new long[4];
+
+    /// <summary>How far down the right stick is, from -1 (all the way up) to 1, when it was last read.</summary>
+    public double Scroll { get; private set; }
 
     /// <summary>What has just been pressed. Call it often, about 60 times per second.</summary>
     public IReadOnlyList<Pad> Poll()
@@ -32,14 +35,16 @@ public sealed partial class Gamepad
     internal ushort Held()
     {
         ushort held = 0;
+        Scroll = 0;
         long now = Environment.TickCount64;
         try
         {
             for (uint i = 0; i < 4; i++)
             {
                 if (now < _tryAgain[i]) continue;
-                if (XInputGetState(i, out var s) == 0) held |= WithStick(s);
-                else _tryAgain[i] = now + 3000;
+                if (XInputGetState(i, out var s) != 0) { _tryAgain[i] = now + 3000; continue; }
+                held |= WithStick(s);
+                if (Math.Abs((int)s.RightY) > StickRest) Scroll = s.RightY / -32768.0;
             }
         }
         catch (DllNotFoundException) { }

@@ -1,0 +1,54 @@
+using System.Diagnostics;
+using System.Text;
+
+namespace OmniKami.Windows;
+
+/// <summary>Command line programs of the player, used without showing a window.</summary>
+public static class Tool
+{
+    /// <summary>
+    /// Its whole path, or null if it is not installed. Looks in the PATH as it is now, not as it was when this app was opened, and
+    /// then in <paramref name="alsoIn"/>. Never in the current folder, where anybody could have left another one.
+    /// </summary>
+    public static string? Find(string exe, params IEnumerable<string> alsoIn) =>
+        new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Process }
+            .SelectMany(from => Environment.GetEnvironmentVariable("PATH", from)?.Split(Path.PathSeparator) ?? [])
+            .Select(folder => folder.Trim(' ', '"')).Concat(alsoIn)
+            .Where(Path.IsPathFullyQualified).Select(folder => Path.Combine(folder, exe)).FirstOrDefault(File.Exists);
+
+    /// <param name="input">Goes in as if it were typed. Never put in the arguments what comes from somebody else.</param>
+    /// <returns>What it wrote. When it takes longer than <paramref name="patience"/> it is ended, and the code is -1.</returns>
+    public static async Task<(int Code, string Output, string Error)> Run(
+        string program, IEnumerable<string> arguments, string input, TimeSpan patience, CancellationToken stop, params (string Name, string Value)[] environment)
+    {
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        var start = new ProcessStartInfo(program, arguments)
+        {
+            WorkingDirectory = Path.GetDirectoryName(program), CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardInputEncoding = utf8, StandardOutputEncoding = utf8, StandardErrorEncoding = utf8,
+        };
+        foreach (var (name, value) in environment) start.Environment[name] = value;
+        using var process = Process.Start(start)!;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(patience);
+        try
+        {
+            var (output, error) = (process.StandardOutput.ReadToEndAsync(limit.Token), process.StandardError.ReadToEndAsync(limit.Token));
+            try
+            {
+                await process.StandardInput.WriteAsync(input.AsMemory(), limit.Token).ConfigureAwait(false);
+                process.StandardInput.Close();
+            }
+            catch (IOException) { } // it has ended without reading it, and says why
+            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            return (process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            stop.ThrowIfCancellationRequested();
+            return (-1, "", $"{Path.GetFileName(program)} no ha respondido en {patience.TotalSeconds:0} segundos.");
+        }
+    }
+}

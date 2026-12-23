@@ -162,5 +162,9 @@ public class ListenerTests
 
     [Fact]
     public async Task Says_why_the_microphone_stopped() =>
-        Assert.Equal("Se ha desconectado.", (await Assert.ThrowsAsync<VoiceException>(() => Listen(new Tape((1, Talk)) { Breaks = "Se ha desconectado." }))).Message);
+        Assert.Equal("Se ha desconectado.", (await Assert.ThrowsAsync<VoiceException>(() => Listen(new Tape((1, Quiet)) { Breaks = "Se ha desconectado." }))).Message);
+
+    [Fact]
+    public async Task What_was_said_before_the_microphone_stopped_is_not_lost() =>
+        Assert.Equal("1.0", await Listen(new Tape((1, Talk)) { Breaks = "Se ha desconectado." }));
 }

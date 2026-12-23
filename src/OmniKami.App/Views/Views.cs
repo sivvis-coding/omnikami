@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using OmniKami.App.Models;
 using OmniKami.Trophies;
@@ -11,6 +12,34 @@ public partial class FpsPanel : UserControl { public FpsPanel() => InitializeCom
 public partial class PerformanceView : UserControl { public PerformanceView() => InitializeComponent(); }
 public partial class ModsView : UserControl { public ModsView() => InitializeComponent(); }
 public partial class TrophiesView : UserControl { public TrophiesView() => InitializeComponent(); }
+
+public partial class ListenView : UserControl
+{
+    public ListenView()
+    {
+        InitializeComponent();
+        // Each question starts on what most players will answer.
+        FirstButton.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && FirstButton.IsEffectivelyVisible) FirstButton.Focus(NavigationMethod.Directional); };
+    }
+}
+
+public partial class ReportsView : UserControl
+{
+    public ReportsView() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is not ReportsModel model) return;
+        // A question starts on "no": pressing twice by mistake publishes nothing. To choose another one, on the list.
+        model.PropertyChanged += (_, c) =>
+        {
+            if (c.PropertyName != nameof(ReportsModel.Doing)) return;
+            var start = model.Doing switch { Doing.Publishing or Doing.Deleting => NoButton, Doing.Joining => List.ContainerFromItem(model.Selected!), _ => null };
+            start?.Focus(NavigationMethod.Directional);
+        };
+    }
+}
 
 public partial class GameView : UserControl
 {

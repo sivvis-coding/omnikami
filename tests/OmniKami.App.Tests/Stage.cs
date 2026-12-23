@@ -46,6 +46,8 @@ public sealed class Stage : IDisposable
     public PadWindow? Window { get; private set; }
     public WidgetModel Widget => (WidgetModel)Window!.DataContext!;
     public MainModel Main => (MainModel)Window!.DataContext!;
+    public ReportsModel Reports => (ReportsModel)Main.Screen;
+    public ListenModel Voice { get; }
     public GameModel Game => (GameModel)Main.Screen;
     public string GameFolder => Path.Combine(Root, "steam", "Full");
     public string SettingsPath => Path.Combine(Root, "data", "pretend", "LOCALAPPDATA/Full/config.ini");
@@ -62,7 +64,9 @@ public sealed class Stage : IDisposable
         }
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
         File.WriteAllText(SettingsPath, "[Video]\nBlur=1\nScale=25\n");
+        Handheld.Voice.Speed = 50;
         Hub = new(Handheld, games ?? [Full]);
+        Voice = new(Hub, OnScreen);
         if (games is null) Assert.Empty(Hub.Errors);
     }
 
@@ -88,7 +92,7 @@ public sealed class Stage : IDisposable
 
     public Stage Show((double Width, double Height)? size = null)
     {
-        Window = new MainWindow { DataContext = new MainModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }) };
+        Window = new MainWindow { DataContext = new MainModel(Hub, Voice, OnScreen) };
         if (size is var (w, h)) (Window.Width, Window.Height) = (w, h);
         Window.Show();
         Settle();
@@ -99,11 +103,23 @@ public sealed class Stage : IDisposable
     public Stage ShowWidget()
     {
         var w = new WidgetWindow();
-        w.DataContext = new WidgetModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }, w.Leave, () => { });
+        w.DataContext = new WidgetModel(Hub, Voice, OnScreen, w.Leave, () => { }) { Glance = TimeSpan.FromMilliseconds(50) };
         Window = w;
         w.Toggle();
         Settle();
         return this;
+    }
+
+    private static void OnScreen(Action a) { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }
+
+    /// <summary>For what takes its time.</summary>
+    public void Until(Func<bool> done, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(done))] string? what = null)
+    {
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); !done(); Settle())
+        {
+            if (clock.Elapsed > TimeSpan.FromSeconds(20)) Assert.Fail($"It never came to be: {what}. On the screen: {Voice.Title} / {Voice.Detail}");
+            Thread.Sleep(5);
+        }
     }
 
     public void StartGame(string name, int process = 7)

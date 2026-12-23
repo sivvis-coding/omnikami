@@ -27,7 +27,7 @@
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
   <!-- The buttons of the console: black with a coloured letter, always. -->
-  <SolidColorBrush x:Key="Pad" Color="#15131F" /><SolidColorBrush x:Key="OnPad" Color="#FFFFFF" /><SolidColorBrush x:Key="PadA" Color="#7BE37B" /><SolidColorBrush x:Key="PadB" Color="#FF8278" />
+  <SolidColorBrush x:Key="Pad" Color="#15131F" /><SolidColorBrush x:Key="OnPad" Color="#FFFFFF" /><SolidColorBrush x:Key="PadA" Color="#7BE37B" /><SolidColorBrush x:Key="PadB" Color="#FF8278" /><SolidColorBrush x:Key="PadY" Color="#FFD84D" />
   <FontFamily x:Key="Logo">avares://OmniKami/Assets#Zen Dots, Yu Gothic UI</FontFamily>
   <FontFamily x:Key="Title">avares://OmniKami/Assets#Chakra Petch, avares://OmniKami/Assets#M PLUS 1, Yu Gothic UI</FontFamily>
   <FontFamily x:Key="Body">avares://OmniKami/Assets#M PLUS 1, Segoe UI, Yu Gothic UI</FontFamily>

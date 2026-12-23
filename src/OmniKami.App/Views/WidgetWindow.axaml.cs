@@ -10,11 +10,16 @@ public partial class WidgetWindow : PadWindow
 {
     private nint _game;
 
-    public WidgetWindow() => InitializeComponent();
+    public WidgetWindow()
+    {
+        InitializeComponent();
+        Deactivated += (_, _) => Model?.Away();
+    }
 
     private WidgetModel? Model => DataContext as WidgetModel;
     protected override void ChangeTab(int by) => Model?.MoveTab(by);
-    protected override bool Back() { Leave(); return true; }
+    protected override bool Back() { if (Model?.Back() != true) Leave(); return true; }
+    protected override void Talk() => Model?.NoteCommand.Execute(null);
 
     public void Toggle() { if (IsVisible) Leave(); else Come(); }
 
