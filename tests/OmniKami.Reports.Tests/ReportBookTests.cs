@@ -35,8 +35,13 @@ public sealed class ReportBookTests : IDisposable
     public void A_damaged_file_does_not_hide_the_others()
     {
         _book.Add("El panel no se cierra.", []);
-        File.WriteAllText(Path.Combine(_folder, "a.json"), "{ rot");
-        File.WriteAllText(Path.Combine(_folder, "b.json"), "{}");
+        var good = File.ReadAllText(Assert.Single(Directory.GetFiles(_folder)));
+        void Put(string name, string text) => File.WriteAllText(Path.Combine(_folder, name + ".json"), text);
+        Put($"{Guid.NewGuid():N}", "{ rot");
+        Put($"{Guid.NewGuid():N}", "{}");
+        Put($"{Guid.NewGuid():N}", good.Replace("[]", "[null]"));
+        Put("Mis cosas", good); // its name would be published
+        Assert.Contains("[]", good);
         Assert.Single(_book.Pending());
     }
 

@@ -18,6 +18,7 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
     private CancellationTokenSource? _stopFetching, _enough, _stop;
     private TaskCompletionSource<bool?>? _choice;
     private bool _away;
+    private int _latest; // changes with each turn, and when the player goes
 
     [ObservableProperty] public partial string Title { get; private set; } = "";
     [ObservableProperty] public partial string Detail { get; private set; } = "";
@@ -43,15 +44,16 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
 
         async Task<string?> Turn(Task before)
         {
+            int mine = ++_latest;
             _away = false;
             Show("Un momento…", "", "", "");
             End();
             // One at a time. What was being understood is still kept, though its player is talking about something else.
             await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-            _away = false;
+            _away = mine != _latest;
             try
             {
-                while (_handheld.CanHear || await Fetch())
+                while (!_away && (_handheld.CanHear || await Fetch()))
                 {
                     try
                     {
@@ -83,6 +85,7 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
     /// <summary>The player has gone back to the game. What has been said counts; what was being asked, no longer.</summary>
     public void Leave()
     {
+        _latest++;
         End();
         if (_turn.IsCompleted) Rest();
     }

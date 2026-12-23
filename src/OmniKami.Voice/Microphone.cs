@@ -55,7 +55,7 @@ public sealed unsafe partial class Microphone : IMicrophone
                 _headers[next].Flags &= ~Done;
                 if (waveInAddBuffer(_device, _headers + next, (uint)sizeof(Header)) != 0 && !_closing)
                 {
-                    broke("El micrófono se ha desconectado.");
+                    broke("El micrófono se ha desconectado. Conéctalo y vuelve a probar.");
                     return;
                 }
                 next = (next + 1) % Blocks;

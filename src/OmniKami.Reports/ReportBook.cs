@@ -37,8 +37,9 @@ public sealed class ReportBook(string folder, Cleaner cleaner)
     public IReadOnlyList<Report> Pending() => !Directory.Exists(folder) ? [] :
         [.. Directory.EnumerateFiles(folder, "*.json").Select(Read).OfType<Report>().Where(r => r.Url is null).OrderBy(r => r.When)];
 
-    // The name of the file says which one it is, whatever is written inside.
-    private static Report? Read(string path) => SafeFile.Read<Report>(path) is { Text: not null, Facts: not null } r ? r with { Id = Path.GetFileNameWithoutExtension(path) } : null;
+    // The name of the file says which one it is, whatever is written inside. It is published too, so it can only be one of ours.
+    private static Report? Read(string path) => Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var id)
+        && SafeFile.Read<Report>(path) is { Text: not null, Facts: not null } r && !r.Facts.Contains(null) ? r with { Id = id.ToString("N") } : null;
 
     public Report Add(string text, IEnumerable<string> facts) => Keep(new(Guid.NewGuid().ToString("N"), DateTimeOffset.Now, text, [.. facts]));
 

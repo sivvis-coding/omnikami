@@ -12,6 +12,8 @@ public class CleanerTests
     [InlineData(@"Está en C:\Users\lucia\", "Está en (carpeta)")]
     [InlineData(@"Está en \\servidor\fotos\captura.png", "Está en captura.png")]
     [InlineData("Está en C:/Users/lucia/Desktop/captura.png", "Está en captura.png")]
+    [InlineData(@"Could not find file 'C:\Users\lucia\Documents\Carta a Marta Gomez'.", "Could not find file '(carpeta)'.")]
+    [InlineData(@"Access to 'D:\Juegos de Pau d'Orca\mods\dinput8.dll' is denied, or to 'E:\otro sitio'.", "Access to 'dinput8.dll' is denied, or to '(carpeta)'.")]
     // who they are
     [InlineData("Soy Lucía y el equipo se llama ally-de-lucia", "Soy (usuario) y el equipo se llama (equipo)")]
     [InlineData("Escríbeme a lucia.perez+juegos@example.com, gracias", "Escríbeme a (correo), gracias")]

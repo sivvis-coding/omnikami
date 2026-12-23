@@ -105,7 +105,8 @@ public class VoiceTests
         s.Press(Pad.Y, Pad.B); // B is about the new one
         Assert.Empty(Noted(s));
         understand.Set();
-        s.Until(() => Noted(s).Count == 1);
+        s.Until(() => Noted(s).Count == 1 && !s.Handheld.Voice.Loaded);
+        Assert.Equal(1, s.Handheld.Voice.TimesOpened); // nobody is there to talk
     }
 
     [AvaloniaFact]

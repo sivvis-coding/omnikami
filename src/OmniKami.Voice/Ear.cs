@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using Whisper.net;
 using Whisper.net.LibraryLoader;
@@ -22,14 +23,14 @@ public sealed class Ear : IEar
     /// <param name="folder">Private folder for what Windows only runs from disk.</param>
     public Ear(string model, string folder)
     {
-        if (OperatingSystem.IsWindows()) Unpack(folder);
         try
         {
+            if (OperatingSystem.IsWindows()) Unpack(folder);
             _silero = WhisperVadFactory.FromStream(Resource("silero.bin"), new WhisperFactoryOptions { UseGpu = false });
             _voice = _silero.CreateBuilder().WithThreads(1).WithUseGpu(false)
                 .WithMinSpeechDuration(TimeSpan.FromMilliseconds(150)).WithMinSilenceDuration(TimeSpan.FromMilliseconds(100)).WithSpeechPadding(TimeSpan.Zero).Build();
         }
-        catch (Exception e) { throw Explained(e); }
+        catch (Exception e) when (e is not (IOException or UnauthorizedAccessException)) { throw Explained(e); }
         _parakeet = Task.Run(() =>
         {
             var factory = WhisperFactory.FromPath(model, new WhisperFactoryOptions { ModelFamily = WhisperModelFamily.Parakeet, UseGpu = false });
@@ -94,8 +95,11 @@ public sealed class Ear : IEar
             var path = Path.Combine(folder, name);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(library)) File.WriteAllBytes(path, library);
+            // If it cannot be loaded it ends here. By itself, Whisper.net would go on to look next to the program, where a mod could
+            // have left another one.
+            NativeLibrary.Load(path, Assembly.GetExecutingAssembly(), DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32);
         }
-        // It looks in "runtimes" next to this file, and only then next to the program, where anybody could have left another one.
+        // It looks in "runtimes" next to this file, which does not have to be there.
         RuntimeOptions.LibraryPath = RuntimeOptions.ParakeetLibraryPath = Path.Combine(folder, "voice");
         RuntimeOptions.RuntimeLibraryOrder = RuntimeOptions.ParakeetRuntimeLibraryOrder = [RuntimeLibrary.Cpu];
     }

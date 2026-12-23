@@ -7,13 +7,14 @@ namespace OmniKami.Windows;
 public static class Tool
 {
     /// <summary>
-    /// Its whole path, or null if it is not installed. Looks in the PATH as it is now, not as it was when this app was opened, and
-    /// then in <paramref name="alsoIn"/>. Never in the current folder, where anybody could have left another one.
+    /// Its whole path, or null if it is not installed. Never in the current folder, where anybody could have left another one.
     /// </summary>
-    public static string? Find(string exe, params IEnumerable<string> alsoIn) =>
+    /// <param name="usual">Where its installer leaves it. It goes before the PATH, as it is now and not as it was when this app was
+    /// opened: some of the folders there can be written by anybody who uses the machine.</param>
+    public static string? Find(string exe, params IEnumerable<string> usual) => usual.Concat(
         new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Process }
             .SelectMany(from => Environment.GetEnvironmentVariable("PATH", from)?.Split(Path.PathSeparator) ?? [])
-            .Select(folder => folder.Trim(' ', '"')).Concat(alsoIn)
+            .Select(folder => folder.Trim(' ', '"')))
             .Where(Path.IsPathFullyQualified).Select(folder => Path.Combine(folder, exe)).FirstOrDefault(File.Exists);
 
     /// <param name="input">Goes in as if it were typed. Never put in the arguments what comes from somebody else.</param>

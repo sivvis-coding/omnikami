@@ -32,7 +32,8 @@ public class ToolTests
             Assert.Null(Tool.Find("some-tool.exe"));
             var listed = Put("listed", "some-tool.exe");
             Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, path, $"\"{Path.Combine(_root, "listed")}\""));
-            Assert.Equal(listed, Tool.Find("some-tool.exe", Path.Combine(_root, "also")));
+            Assert.Equal(listed, Tool.Find("some-tool.exe", Path.Combine(_root, "not here")));
+            Assert.Equal(there, Tool.Find("some-tool.exe", Path.Combine(_root, "also")));
         }
         finally
         {

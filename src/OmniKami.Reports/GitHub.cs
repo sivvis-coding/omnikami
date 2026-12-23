@@ -48,7 +48,7 @@ public sealed partial class GitHub(ReportBook book, RunGitHub run)
     }
 
     private static string? Address(JsonElement issue) =>
-        issue.ValueKind == JsonValueKind.Object && issue.TryGetProperty("html_url", out var url) && url.GetString() is { } address && address.StartsWith($"https://github.com/{Repository}/") ? address : null;
+        issue.ValueKind == JsonValueKind.Object && issue.TryGetProperty("html_url", out var url) && url.GetString() is { } address && address.StartsWith($"https://github.com/{Repository}/", StringComparison.Ordinal) ? address : null;
 
     private async Task<JsonElement> Ask(string[] what, string input, CancellationToken stop)
     {

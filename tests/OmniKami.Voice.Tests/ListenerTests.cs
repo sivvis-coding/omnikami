@@ -33,9 +33,11 @@ public class ListenerTests
     {
         public readonly List<string> Answers = [];
         public Func<string, Task<string>> Think = Task.FromResult;
+        public Action Looking = () => { };
 
         public IReadOnlyList<(double From, double To)> Talking(ReadOnlyMemory<float> sound)
         {
+            Looking();
             var found = new List<(double, double)>();
             int start = -1;
             for (int i = 0; i <= sound.Length; i++)
@@ -158,6 +160,18 @@ public class ListenerTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Listen(tape, stop: stop.Token));
         Assert.True(tape.Closed);
         Assert.Empty(_ear.Answers);
+    }
+
+    [Fact]
+    public async Task Throwing_it_away_does_not_wait_for_a_machine_that_cannot_keep_up()
+    {
+        using var stop = new CancellationTokenSource();
+        int looks = 0;
+        _ear.Looking = () => { if (++looks == 3) stop.Cancel(); Thread.Sleep(20); };
+        var tape = new Tape((60, Talk)); // all of it at once
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Listen(tape, stop: stop.Token));
+        Assert.True(tape.Closed);
+        Assert.Equal(3, looks);
     }
 
     [Fact]

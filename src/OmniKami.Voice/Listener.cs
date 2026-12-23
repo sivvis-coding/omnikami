@@ -59,6 +59,7 @@ public sealed class Listener(IMicrophone microphone, IEar ear, TimeSpan silence)
             using (microphone.Open(b => blocks.Writer.TryWrite(b), why => blocks.Writer.TryComplete(new VoiceException(why))))
                 await foreach (var block in blocks.Reader.ReadAllAsync(stop))
                 {
+                    stop.ThrowIfCancellationRequested(); // it only looks at it when it has nothing to give
                     int fits = Math.Min(block.Length, sound.Length - length);
                     block.AsSpan(0, fits).CopyTo(sound.AsSpan(length));
                     length += fits;

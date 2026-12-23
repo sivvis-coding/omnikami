@@ -25,7 +25,7 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 
-**報告 Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. What says who you are is taken out, and nothing is published that you have not read.
+**報告 Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. Your account, your folders, mail addresses and keys are taken out, and nothing is published that you have not read. Do read it: only you know what else says who you are.
 
 | | |
 |---|---|

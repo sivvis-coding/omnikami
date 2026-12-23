@@ -6,13 +6,15 @@
 
 | | |
 |---|---|
-| [.NET](https://github.com/dotnet/runtime) | Copyright (c) .NET Foundation and Contributors. It has [notices of its own](https://github.com/dotnet/runtime/blob/v10.0.0/THIRD-PARTY-NOTICES.TXT) |
-| [Avalonia](https://github.com/AvaloniaUI/Avalonia) | Copyright (c) AvaloniaUI OÜ |
+| [.NET](https://github.com/dotnet/runtime) | Copyright (c) .NET Foundation and Contributors. It has [notices of its own](https://github.com/dotnet/runtime/blob/v10.0.0/THIRD-PARTY-NOTICES.TXT). Its runtime for Windows, in a program of one file like this one, has the [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm) instead, [as Microsoft explains](https://github.com/dotnet/core/blob/main/license-information-windows.md) |
+| [Avalonia](https://github.com/AvaloniaUI/Avalonia) | Copyright (c) AvaloniaUI OÜ. It has [notices of its own](https://github.com/AvaloniaUI/Avalonia/blob/12.2.2/NOTICE.md) |
 | [MicroCom](https://github.com/kekekeks/MicroCom) | Copyright (c) 2021 Nikita Tsukanov |
 | [MVVM Toolkit](https://github.com/CommunityToolkit/dotnet) | Copyright © .NET Foundation and Contributors |
 | [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) | Copyright (c) 2015-2016 Xamarin, Inc. Copyright (c) 2017-2018 Microsoft Corporation |
 | [SharpCompress](https://github.com/adamhathcock/sharpcompress) | Copyright (c) 2014 Adam Hathcock |
 | [PresentMon](https://github.com/GameTechDev/PresentMon) | Copyright (C) 2017-2024 Intel Corporation |
+| [Tmds.DBus](https://github.com/tmds/Tmds.DBus) | Copyright 2006 Alp Toker. Copyright 2010 Other Contributors. Copyright 2016 Tom Deseyn |
+| [Microsoft.Extensions.AI](https://github.com/dotnet/extensions) | Copyright (c) .NET Foundation. All rights reserved |
 | [Whisper.net](https://github.com/sandrohanea/whisper.net) | Copyright (c) 2024 sandrohanea |
 | [whisper.cpp and ggml](https://github.com/ggml-org/whisper.cpp) | Copyright (c) 2023-2026 The ggml authors |
 | [Silero VAD](https://github.com/snakers4/silero-vad), the model that notices when somebody talks | Copyright (c) 2020-present Silero Team |
@@ -160,7 +162,7 @@ PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 ## Typefaces
 
-Zen Dots, Chakra Petch, M PLUS 1 and DSEG, all with the SIL Open Font License 1.1. Who made them, and the licence, in [FONTS-LICENSE.txt](src/OmniKami.App/Assets/FONTS-LICENSE.txt).
+Zen Dots, Chakra Petch, M PLUS 1 and DSEG, all with the SIL Open Font License 1.1. Who made them, and the licence, in [FONTS-LICENSE.txt](https://github.com/sivvis-coding/omnikami/blob/main/src/OmniKami.App/Assets/FONTS-LICENSE.txt).
 
 ## Not inside, but downloaded if you ask for it
 

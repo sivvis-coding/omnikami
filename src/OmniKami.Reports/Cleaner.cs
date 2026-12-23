@@ -14,7 +14,7 @@ public sealed partial class Cleaner(string user, string machine, string home)
     public string Clean(string text)
     {
         text = Without(text, home, "(tu carpeta)", whole: false);
-        text = AnyPath().Replace(text, m => m.Groups["file"].Value is { Length: > 0 } file ? file : "(carpeta)");
+        foreach (var path in new[] { QuotedPath(), AnyPath() }) text = path.Replace(text, m => m.Groups["file"].Value is { Length: > 0 } file ? file : "(carpeta)");
         text = Mail().Replace(text, "(correo)");
         text = Key().Replace(text, "(clave)");
         text = SteamId().Replace(text, "(cuenta de Steam)");
@@ -41,6 +41,9 @@ public sealed partial class Cleaner(string user, string machine, string home)
         return text;
     }
 
+    // Windows tells where a path ends, and then nothing has to be guessed. It may have quotes of its own inside.
+    [GeneratedRegex("""(?<=')(?:[A-Za-z]:|\\\\|\(tu carpeta\))[^\r\n]*?(?:[\\/](?<file>[^\\/\r\n]*?\.[A-Za-z0-9]{1,8}))?(?='(?![\p{L}\d]))""")]
+    private static partial Regex QuotedPath();
     // Of a path only the name of the file stays: it helps, and the folders say whose machine it is.
     // A folder can have spaces, so everything up to the last slash goes. Better to lose a word than to tell a name.
     [GeneratedRegex("""(?:(?<![A-Za-z])[A-Za-z]:|\\\\[^\\/\s'"«»]+|\(tu carpeta\))(?:[\\/]+[^\\/:*?"<>|'«»\r\n]+)*[\\/]+(?:(?<file>[^\\/:*?"<>|'«»\r\n]*?\.[A-Za-z0-9]{1,8})(?![A-Za-z0-9])|[^\\/:*?"<>|'«»\s]*)""")]

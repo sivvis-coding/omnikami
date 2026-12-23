@@ -104,7 +104,7 @@ public sealed class WindowsHandheld : IHandheld
         return Tool.Find("gh.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI")) is { } gh ? Run() : null;
         async Task<ToolAnswer> Run()
         {
-            var (code, output, error) = await Tool.Run(gh, arguments, input, TimeSpan.FromSeconds(45), stop, ("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1"), ("NO_COLOR", "1")).ConfigureAwait(false);
+            var (code, output, error) = await Tool.Run(gh, arguments, input, TimeSpan.FromSeconds(45), stop, ("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1"), ("GH_TELEMETRY", "false"), ("NO_COLOR", "1")).ConfigureAwait(false);
             return new(code, output, error);
         }
     }
