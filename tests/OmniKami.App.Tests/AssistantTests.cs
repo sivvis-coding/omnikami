@@ -56,6 +56,20 @@ public class AssistantTests
     }
 
     [AvaloniaFact]
+    public void Whoever_agreed_to_send_less_is_asked_again()
+    {
+        using var s = new Stage();
+        File.WriteAllText(Path.Combine(s.Handheld.DataFolder, "assistant.json"), """{"On":true,"Voice":"Laura","Apart":true}"""); // as v0.1.4 left it
+        s.StartGame("Full");
+        s.ShowWidget();
+        s.Press(Pad.LB);
+        Assert.Equal(("Voz: Laura", "Preguntar a Claude"), (It(s).Left!.Text, It(s).Right!.Text));
+        ToTerms(s);
+        Assert.Equal("Activar", It(s).Main.Text);
+        Assert.Equal(0, s.Handheld.Claudes);
+    }
+
+    [AvaloniaFact]
     public void Is_asked_out_loud_and_answers_out_loud()
     {
         using var s = There();

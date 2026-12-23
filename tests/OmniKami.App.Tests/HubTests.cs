@@ -100,6 +100,20 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void How_it_goes_is_what_has_been_measured_since_the_last_change()
+    {
+        using var s = Playing();
+        double Fps() => s.Hub.SituationOf(Full(s.Hub), Assert.Fail).Stats.AvgFps;
+        Play(s, 120);
+        Assert.Equal(48, Fps(), 1);
+        s.Hub.SetPlan(Full(s.Hub), new(30, Auto: false));
+        Play(s, 20);
+        Assert.InRange(Fps(), 40, 47); // too little yet, so what came before counts too
+        Play(s, 60);
+        Assert.Equal(30, Fps(), 1);
+    }
+
+    [AvaloniaFact]
     public void Everything_goes_back_to_how_it_was()
     {
         using var s = Playing();

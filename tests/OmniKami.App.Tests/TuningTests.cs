@@ -80,6 +80,15 @@ public class TuningTests
     }
 
     [AvaloniaFact]
+    public void The_player_is_obeyed_although_it_is_not_what_we_would_advise()
+    {
+        using var s = Playing();
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Afmf = new(true, 0) };
+        Say(s, "Ponlo a treinta");
+        Assert.Equal(("Límite a 30.", new Setting(true, 30)), (It(s).Text, s.Handheld.Amd.State.Cap));
+    }
+
+    [AvaloniaFact]
     public void The_same_limit_is_put_again_because_somebody_else_may_have_changed_it()
     {
         using var s = Playing();

@@ -73,6 +73,12 @@ public static class Proposals
             all.Add($"{name}: {what}. " + (on is not null && Advisor.Against(now, on) is { } why ? $"Ahora {current}, y no se puede activar. {why}" : $"Vale {admits}. Ahora {current}."));
     }
 
+    /// <summary>The limit that the player asks for. It is theirs to choose, so nobody argues with it.</summary>
+    /// <param name="fps">Null for none.</param>
+    /// <returns>Null if it is the one there is.</returns>
+    public static Proposal? Limit(int? fps, Situation now, GamePlan plan) =>
+        fps == plan.Target ? null : new(Goal.Other, plan with { Target = fps }, Advisor.ForLimit(now with { Target = fps }));
+
     /// <returns>Null if it changes nothing.</returns>
     /// <exception cref="ProposalException">Something in it cannot be, and why.</exception>
     public static Proposal? Read(IReadOnlyDictionary<string, string> asked, Situation now, GamePlan plan)

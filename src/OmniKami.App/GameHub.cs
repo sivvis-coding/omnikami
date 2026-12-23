@@ -149,7 +149,9 @@ public sealed class GameHub : IDisposable
         var driver = Try(() => Handheld.Driver?.Read()) ?? new();
         if (session is null && saved.Plan.Driver is { } planned) driver = planned.Or(driver); // how it will be once the game opens
         var own = (Try(() => SettingsOf(game)?.Read(saved.Restore)) ?? new Dictionary<Option, string>()).With(saved.Later);
-        var stats = session?.Overall ?? (Log.Read(game.Profile.Id) is [.., var last] ? last.Stats : FrameStats.Empty);
+        // What was measured with another plan says less about this one, but more than nothing.
+        var stats = session is null ? Log.Read(game.Profile.Id) is [.., var last] ? last.Stats : FrameStats.Empty
+            : session.WithThisPlan is { Seconds: >= Trial.Enough } enough ? enough : session.Overall;
         return new(game.Profile, stats, driver, own, saved.Plan.Target, Handheld.Helpers(), Try(() => ModIds(game)) ?? []);
 
         T? Try<T>(Func<T?> read) where T : class

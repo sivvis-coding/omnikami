@@ -51,11 +51,15 @@ public static class Advisor
         static IEnumerable<string> wrong(Advice clash) => clash.Set?.Keys.Select(option => $"{clash.Title}, {option}") ?? [clash.Title];
         var already = Clashes(now).SelectMany(wrong).ToHashSet();
         if (Clashes(then).FirstOrDefault(c => wrong(c).Except(already).Any()) is { } clash) return clash.Why;
+        var enough = $"Generar fotogramas solo sale bien a partir de {RealFpsForGeneration} FPS reales";
+        if (starved(then) && !starved(now)) return $"{enough}, y con un límite de {then.Target} no llega.";
         if (Generates(then) && !Generates(now))
         {
             if (now.Stats.Frames == 0) return "Para generar fotogramas tengo que saber a cuántos FPS va de verdad, y aún no lo he medido.";
-            if (now.Stats.AvgFps < RealFpsForGeneration) return $"Generar fotogramas solo sale bien a partir de {RealFpsForGeneration} FPS reales, y ahora va a {now.Stats.AvgFps:0}.";
+            // Held at 40, a game measures a little less.
+            if (now.Stats.AvgFps < RealFpsForGeneration * .95) return $"{enough}, y ahora va a {now.Stats.AvgFps:0}.";
         }
+        static bool starved(Situation s) => Generates(s) && s.Target < RealFpsForGeneration;
         bool less = then.Settings.Any(o => LowersResolution(o.Key, o.Value, now)) || then.Driver.Rsr is { On: true } && now.Driver.Rsr is { On: false };
         return less && now.Stats.Limit == Performance.Limit.Cpu ? "El procesador va al máximo, así que bajar la resolución solo haría que se viera peor." : null;
     }

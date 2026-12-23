@@ -24,7 +24,8 @@ public class ProposalTests
         [Option.Upscaler] = "OFF", [Option.Sharpness] = "0.5", [Option.FrameGeneration] = "OFF", [Option.MotionBlur] = "17", // it has no reflections, whatever its folder says
     }, 60, [], []);
 
-    private static Proposal? Read(Situation? now, params (string Name, string Value)[] asked) => Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now ?? Now, Plan);
+    private static Proposal? Read(Situation? now, params (string Name, string Value)[] asked) =>
+        Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now ?? Now, Plan with { Target = (now ?? Now).Target });
     private static string Refused(Situation? now, params (string Name, string Value)[] asked) => Assert.Throws<ProposalException>(() => Read(now, asked)).Message;
 
     [Fact]
@@ -110,7 +111,7 @@ public class ProposalTests
         Assert.Contains("Dos a la vez", Refused(null, ("afmf", "sí"), ("frameGeneration", "FSR")));
         Assert.Contains("Dos a la vez", Refused(Now with { Helpers = [Helper.LosslessScaling] }, ("afmf", "sí")));
         // Real frames first.
-        Assert.Contains("ahora va a 39", Refused(Now with { Stats = Now.Stats with { AvgFps = 39 } }, ("afmf", "sí")));
+        Assert.Contains("ahora va a 37", Refused(Now with { Stats = Now.Stats with { AvgFps = 37 } }, ("afmf", "sí")));
         Assert.Contains("aún no lo he medido", Refused(Now with { Stats = FrameStats.Empty }, ("frameGeneration", "FSR")));
         // Less resolution is no help to the processor.
         var cpu = Now with { Stats = Now.Stats with { Limit = Limit.Cpu } };
@@ -120,6 +121,32 @@ public class ProposalTests
         // What a mod needs is not to be touched.
         Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("frameGeneration", "FSR"))); // although it was already missing something else
         Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("afmf", "sí")));
+    }
+
+    [Fact]
+    public void Frames_are_not_generated_from_too_few_real_ones_whatever_was_measured_before()
+    {
+        Assert.Contains("con un límite de 30 no llega", Refused(null, ("limite", "30"), ("afmf", "sí")));
+        Assert.Contains("con un límite de 39 no llega", Refused(null, ("frameGeneration", "FSR"), ("limite", "39")));
+        Assert.Contains("con un límite de 30 no llega", Refused(Now with { Target = 30 }, ("afmf", "sí"))); // it has just been put, and 48 was before
+        Assert.Contains("con un límite de 30 no llega", Proposals.Choices(Now with { Target = 30 }).Single(l => l.StartsWith("afmf:")));
+        var generating = Now with { Driver = Off with { Afmf = new(true, 0) } };
+        Assert.Contains("con un límite de 30 no llega", Refused(generating, ("limite", "30")));
+
+        Assert.NotNull(Read(null, ("limite", "40"), ("afmf", "sí")));
+        Assert.NotNull(Read(Now with { Target = 40, Stats = Now.Stats with { AvgFps = 39.6 } }, ("afmf", "sí")));
+        Assert.NotNull(Read(generating, ("limite", "no")));
+        Assert.NotNull(Read(generating with { Target = 30 }, ("shadows", "Q_LOW"))); // it was so already
+    }
+
+    [Fact]
+    public void Nobody_argues_with_the_limit_that_the_player_asks_for()
+    {
+        var generating = Now with { Driver = Off with { Afmf = new(true, 0) } };
+        Assert.Equal((30, "30"), (Proposals.Limit(30, generating, Plan)!.Plan.Target, Proposals.Limit(30, generating, Plan)!.Set[Option.FrameCap]));
+        Assert.Equal([Option.DynamicFps], Proposals.Limit(40, Now, Plan)!.Set.Keys);
+        Assert.Equal((null, "120"), (Proposals.Limit(null, Now, Plan)!.Plan.Target, Proposals.Limit(null, Now, Plan)!.Set[Option.FrameCap]));
+        Assert.Null(Proposals.Limit(60, Now, Plan));
     }
 
     [Fact]

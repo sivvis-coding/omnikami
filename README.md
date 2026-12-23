@@ -26,7 +26,7 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 
-**声 Say it.** *Ponlo a cuarenta. Va a tirones. Se ve borroso. Déjalo como estaba.* The widget understands those by itself, with the game behind and nobody else listening. A limit goes on at once. For the rest it shows one idea at a time, what would change and why, and nothing happens until you press the button: the driver changes there and then, and the game's own settings when you close it. After a couple of minutes of play it tells you whether it helped, before and after, and offers to take it back.
+**声 Say it.** *Ponlo a cuarenta. Va a tirones. Se ve borroso. Déjalo como estaba.* The widget understands those by itself, with the game behind and nobody else listening. A limit goes on at once if the driver is enough for it. For the rest it shows one idea at a time, what would change and why, and nothing happens until you press the button: the driver changes there and then, and the game's own settings when you close it. After a couple of minutes of play it tells you whether it helped, before and after, and offers to take it back.
 
 Anything else is for Claude, if you turn it on. *Why does it stutter? How do I get this trophy? Make it look better, even if it costs me some FPS.* It answers out loud and in writing, knowing which game it is, how it runs and which trophy you are looking at. It changes nothing: it can only propose, from the same list and under the same rules, and you say yes or no. It needs [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in with your own account.
 
