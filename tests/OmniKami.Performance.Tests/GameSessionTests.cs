@@ -60,6 +60,20 @@ public class GameSessionTests
     }
 
     [Fact]
+    public void What_is_measured_after_a_change_is_not_mixed_with_what_came_before()
+    {
+        var s = Session(new(60, Auto: false));
+        Play(s, 47, 21);
+        s.SetPlan(new(60, Auto: false)); // nothing changes
+        Assert.Equal(47, s.WithThisPlan.AvgFps, 0);
+        s.SetPlan(new(40, Auto: false));
+        Assert.Equal(0, s.WithThisPlan.Frames);
+        Play(s, 40, 11);
+        Assert.Equal(40, s.WithThisPlan.AvgFps, 0);
+        Assert.InRange(s.Overall.AvgFps, 41, 46);
+    }
+
+    [Fact]
     public void A_value_the_driver_refuses_does_not_leave_the_previous_limit_behind()
     {
         var before = _amd.Now;

@@ -43,6 +43,24 @@ public static class Advisor
         return all;
     }
 
+    /// <summary>The same rules, for a change that somebody else proposes.</summary>
+    /// <returns>Why it should not be made, or null.</returns>
+    public static string? Against(Situation now, Situation then)
+    {
+        var already = Clashes(now).Select(c => c.Title).ToHashSet();
+        if (Clashes(then).FirstOrDefault(c => !already.Contains(c.Title)) is { } clash) return clash.Why;
+        if (Generates(then) && !Generates(now))
+        {
+            if (now.Stats.Frames == 0) return "Para generar fotogramas tengo que saber a cuántos FPS va de verdad, y aún no lo he medido.";
+            if (now.Stats.AvgFps < RealFpsForGeneration) return $"Generar fotogramas solo sale bien a partir de {RealFpsForGeneration} FPS reales, y ahora va a {now.Stats.AvgFps:0}.";
+        }
+        bool less = then.Settings.Any(o => LowersResolution(o.Key, o.Value, now)) || then.Driver.Rsr is { On: true } && now.Driver.Rsr is { On: false };
+        return less && now.Stats.Limit == Performance.Limit.Cpu ? "El procesador va al máximo, así que bajar la resolución solo haría que se viera peor." : null;
+    }
+
+    /// <summary>What the game itself needs to let the chosen limit through.</summary>
+    public static IReadOnlyDictionary<Option, string> ForLimit(Situation s) => Limit(s).FirstOrDefault()?.Set ?? new Dictionary<Option, string>();
+
     // --- things that fight each other: always first ---
 
     private static IEnumerable<Advice> Clashes(Situation s)
@@ -60,7 +78,7 @@ public static class Advisor
         foreach (var mod in s.Game.Mods.Where(m => s.Mods.Contains(m.Id) && m.Needs is not null))
         {
             var wrong = mod.Needs!.Where(n => s.Settings.TryGetValue(n.Key, out var now) && now != n.Value).ToDictionary();
-            if (wrong.Count > 0) yield return new($"Ajusta el juego para {mod.Name}", "Este mod solo funciona bien con estos ajustes.", Set: wrong);
+            if (wrong.Count > 0) yield return new($"Ajusta el juego para {mod.Name}", $"{mod.Name} solo funciona bien con unos ajustes concretos.", Set: wrong);
             if (afmf && NoGeneration(mod)) yield return new("Apaga AFMF", $"{mod.Name} no funciona con fotogramas generados.", Driver: new(Afmf: new(false, 0)));
         }
     }
@@ -144,9 +162,8 @@ public static class Advisor
                 yield return new("Prueba Lossless Scaling", "Pon el juego en ventana sin bordes a 900p y deja que lo amplíe con FSR. Es de pago, en Steam.");
         }
 
-        bool generating = s.Driver.Afmf is { On: true } || lossless || IsOn(s, Option.FrameGeneration);
         bool forbidden = s.Game.Mods.Any(m => s.Mods.Contains(m.Id) && NoGeneration(m));
-        if (generating || forbidden || s.Stats.AvgFps < RealFpsForGeneration || s.Target is { } t && t <= RealFpsForGeneration) yield break;
+        if (Generates(s) || forbidden || s.Stats.AvgFps < RealFpsForGeneration || s.Target is { } t && t <= RealFpsForGeneration) yield break;
         const string feel = "Se ve más fluido, pero no responde más rápido. Va bien si ya mantienes 40 FPS reales; en juegos de reflejos, prueba si te compensa.";
         if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration)?.On is { } on && s.Settings.ContainsKey(Option.FrameGeneration))
             yield return new("Prueba la generación de fotogramas del juego", feel, Set: new Dictionary<Option, string> { [Option.FrameGeneration] = on });
@@ -162,6 +179,8 @@ public static class Advisor
 
     private static bool IsOn(Situation s, Option option) => s.Game.AlwaysHas.Contains(option) ||
         s.Settings.TryGetValue(option, out var now) && s.Game.Settings?.Options.GetValueOrDefault(option)?.Off is { } off && now != off;
+
+    internal static bool Generates(Situation s) => s.Driver.Afmf is { On: true } || s.Helpers.Contains(Helper.LosslessScaling) || IsOn(s, Option.FrameGeneration);
 
     private static bool GameSharpens(Situation s) => s.Game.AlwaysHas.Contains(Option.Sharpness) ||
         IsOn(s, Option.Upscaler) && s.Settings.TryGetValue(Option.Sharpness, out var v)

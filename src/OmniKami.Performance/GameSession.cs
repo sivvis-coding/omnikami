@@ -28,6 +28,7 @@ public sealed class GameSession
     private readonly Lock _lock = new();
     private readonly FrameWindows _windows = new();
     private readonly List<FrameStats> _history = [];
+    private int _before; // how many of them are from another plan
 
     private GamePlan _plan;
     private TargetKeeper _keeper;
@@ -56,6 +57,7 @@ public sealed class GameSession
             if (_ended) return;
             // Turning on a driver option is no reason to forget what the game can hold.
             bool sameLimit = plan.Driver != _plan.Driver && plan.Target == _plan.Target && plan.Auto == _plan.Auto && !_handsOff;
+            if (plan != _plan) _before = _history.Count;
             _plan = plan;
             if (!sameLimit) _keeper = new(plan.Target, _refreshHz);
             _handsOff = false;
@@ -90,6 +92,9 @@ public sealed class GameSession
 
     /// <summary>Everything measured so far, as one.</summary>
     public FrameStats Overall { get { lock (_lock) return FrameStats.Combine(_history); } }
+
+    /// <summary>What has been measured since the plan last changed, as one.</summary>
+    public FrameStats WithThisPlan { get { lock (_lock) return FrameStats.Combine([.. _history.Skip(_before)]); } }
 
     /// <summary>Average FPS of the last windows, oldest first.</summary>
     public IReadOnlyList<double> Recent(int count) { lock (_lock) return [.. _history.TakeLast(count).Select(s => s.AvgFps)]; }

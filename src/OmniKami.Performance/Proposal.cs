@@ -1,0 +1,137 @@
+using System.Globalization;
+using OmniKami.Games;
+
+namespace OmniKami.Performance;
+
+/// <summary>What a change is for.</summary>
+public enum Goal { Smoothness, Image, Other }
+
+/// <summary>Changes to agree on before making them.</summary>
+/// <param name="Plan">How the limit and the driver would be. They change at once.</param>
+/// <param name="Set">Options of the game itself. They have to wait until it is closed.</param>
+public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Option, string> Set)
+{
+    /// <summary>How things would be with it.</summary>
+    internal Situation On(Situation now) => now with
+    {
+        Target = Plan.Target, Driver = Plan.Driver?.Or(now.Driver) ?? now.Driver,
+        Settings = now.Settings.Where(o => !Set.ContainsKey(o.Key)).Concat(Set).ToDictionary(),
+    };
+}
+
+/// <summary>
+/// Lets somebody who is not trusted choose among what can be changed: tells them what there is, and takes back names and values.
+/// Everything has to be on the list and follow the rules of <see cref="Advisor"/>, or nothing of it counts.
+/// </summary>
+public static class Proposals
+{
+    // They change the screen that the panel is on, or many things at once, or follow from the limit.
+    private static readonly Option[] NotToChoose = [Option.Preset, Option.DisplayMode, Option.Hdr, Option.FrameCap, Option.DynamicFps];
+
+    internal static readonly IReadOnlyDictionary<Option, string> Names = new Dictionary<Option, string>
+    {
+        [Option.FrameCap] = "límite del propio juego", [Option.DynamicFps] = "velocidad correcta a cualquier FPS",
+        [Option.Vsync] = "sincronización vertical", [Option.FrameGeneration] = "generación de fotogramas del juego",
+        [Option.Upscaler] = "escalador del juego", [Option.UpscalerQuality] = "calidad del escalador", [Option.Sharpness] = "nitidez del juego",
+        [Option.RenderScale] = "resolución interna", [Option.DynamicResolution] = "resolución dinámica",
+        [Option.RenderScaleMin] = "resolución mínima", [Option.RenderScaleMax] = "resolución máxima",
+        [Option.GlobalIllumination] = "iluminación global", [Option.AmbientOcclusion] = "oclusión ambiental", [Option.Shadows] = "sombras",
+        [Option.Reflections] = "reflejos", [Option.Volumetrics] = "niebla y luces", [Option.Effects] = "efectos", [Option.Textures] = "texturas",
+        [Option.DrawDistance] = "distancia de dibujado", [Option.AnimationDistance] = "animación a lo lejos", [Option.Vegetation] = "vegetación",
+        [Option.Terrain] = "terreno", [Option.MotionBlur] = "desenfoque de movimiento", [Option.DepthOfField] = "desenfoque de fondo",
+        [Option.ChromaticAberration] = "bordes de color", [Option.FilmGrain] = "grano",
+    };
+
+    private static readonly (string Name, string What, Func<DriverState, Setting?> Of, Func<Setting, DriverState> With)[] Driver =
+    [
+        ("ris", "nitidez del driver de AMD, en %", d => d.Ris, s => new(Ris: s)),
+        ("rsr", "escalador del driver de AMD, para juegos a menos de 1080p", d => d.Rsr, s => new(Rsr: s)),
+        ("afmf", "fotogramas generados por el driver de AMD", d => d.Afmf, s => new(Afmf: s)),
+    ];
+
+    /// <summary>What can be chosen, a line each: its name, what it is, what it admits and how it is now.</summary>
+    public static IReadOnlyList<string> Choices(Situation now)
+    {
+        List<string> all = ["para: lo que mejora. Vale fluidez, imagen, otra.", "Al momento:",
+            $"limite: límite de FPS. Vale un número de {GamePlan.LowestTarget} a {GamePlan.HighestTarget}, no. Ahora {(now.Target is { } t ? $"{t}" : "no")}."];
+        foreach (var d in Driver)
+            if (d.Of(now.Driver) is { } s) all.Add($"{d.Name}: {d.What}. Vale {(d.Name == "ris" ? "un número de 0 a 100" : "sí")}, no. Ahora {Say(d.Name, s)}.");
+        if (Own(now).Any()) all.Add("Al cerrar el juego:");
+        foreach (var (option, map) in Own(now)) all.Add($"{Name(option)}: {Names[option]}. Vale {Admits(map)}. Ahora {now.Settings[option]}.");
+        return all;
+    }
+
+    /// <returns>Null if it changes nothing.</returns>
+    /// <exception cref="ProposalException">Something in it cannot be, and why.</exception>
+    public static Proposal? Read(IReadOnlyDictionary<string, string> asked, Situation now, GamePlan plan)
+    {
+        var (goal, after, driver, set) = (Goal.Other, plan, new DriverState(), new Dictionary<Option, string>());
+        foreach (var (name, value) in asked)
+        {
+            bool no = value is "no" or "false", yes = value is "sí" or "si" or "true";
+            int? number = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+            if (name == "para") goal = value switch { "fluidez" => Goal.Smoothness, "imagen" => Goal.Image, _ => Goal.Other };
+            else if (name == "limite" && (no || number is >= GamePlan.LowestTarget and <= GamePlan.HighestTarget)) after = after with { Target = no ? null : number };
+            else if (Driver.FirstOrDefault(d => d.Name == name) is { Of: { } of, With: { } with } && of(now.Driver) is { } is_ && (no || (name == "ris" ? number is >= 0 and <= 100 : yes)))
+                driver = with(new(!no, name == "ris" && !no ? number!.Value : is_.Value)).Or(driver);
+            else if (Own(now).FirstOrDefault(o => Name(o.Option) == name) is { Map: { } map } own && map.Allows(value)) set[own.Option] = value;
+            else throw new ProposalException($"«{name}: {value}» no es algo que yo pueda poner aquí.");
+        }
+
+        driver = driver.Where(of => of(driver) is { } to && of(now.Driver) is { } from && !to.SameEffect(from));
+        set = set.Where(o => now.Settings[o.Key] != o.Value).ToDictionary();
+        if (driver == new DriverState() && set.Count == 0 && after.Target == plan.Target) return null;
+        if (driver != new DriverState()) after = after with { Driver = driver.Or(plan.Driver ?? new()) };
+
+        var proposal = new Proposal(goal, after, set);
+        if (Advisor.Against(now, proposal.On(now)) is { } why) throw new ProposalException(why);
+        // A new limit may need the one of the game itself out of the way.
+        if (after.Target != plan.Target) foreach (var (option, value) in Advisor.ForLimit(proposal.On(now))) set[option] = value;
+        return proposal;
+    }
+
+    /// <summary>What would change, a line each, for the player. In our words, whoever has proposed it.</summary>
+    public static IReadOnlyList<string> Changes(Proposal proposal, Situation now)
+    {
+        List<string> at = [], later = [];
+        if (proposal.Plan.Target != now.Target) at.Add($"límite de FPS: {Fps(now.Target)} → {Fps(proposal.Plan.Target)}");
+        foreach (var d in Driver)
+            if (d.Of(now.Driver) is { } from && d.Of(proposal.Plan.Driver ?? new()) is { } to && !to.SameEffect(from)) at.Add($"{d.Name.ToUpperInvariant()}: {Say(d.Name, from, " %")} → {Say(d.Name, to, " %")}");
+        foreach (var (option, value) in proposal.Set)
+            later.Add($"{Names[option]}: {Say(option, now.Settings.GetValueOrDefault(option), now)} → {Say(option, value, now)}");
+        return [.. at.Select(l => $"Ahora · {l}"), .. later.Select(l => $"Al cerrar el juego · {l}")];
+
+        static string Fps(int? target) => target is { } t ? $"{t}" : "sin límite";
+    }
+
+    private static IEnumerable<(Option Option, OptionMap Map)> Own(Situation now) =>
+        (now.Game.Settings?.Options ?? new Dictionary<Option, OptionMap>()).Where(o => !NotToChoose.Contains(o.Key) && now.Settings.ContainsKey(o.Key)).Select(o => (o.Key, o.Value));
+
+    private static string Name(Option option) => char.ToLowerInvariant($"{option}"[0]) + $"{option}"[1..]; // as in the game folders
+    private static string Say(string name, Setting s, string unit = "") => !s.On ? "no" : name == "ris" ? $"{s.Value}{unit}" : "sí";
+    private static string Admits(OptionMap map) => map.Values is { } values ? string.Join(", ", values) + (int.TryParse(map.Off, out _) ? $", y {map.Off} es que no" : "")
+        : string.Create(CultureInfo.InvariantCulture, $"de {map.Min} a {map.Max}{(map.Step is { } step ? $" de {step} en {step}" : "")}");
+
+    // --- the values of a game, as somebody would say them ---
+
+    private static string Say(Option option, string? value, Situation now)
+    {
+        if (value is null) return "?";
+        var map = now.Game.Settings!.Options[option];
+        if (value == map.Off) return "no";
+        if (map is { Off: not null, Values.Count: 2 }) return "sí";
+        if (option is Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax) return $"{value} %";
+        // Some games put the same long word before all of them.
+        int common = map.Values is [var first, .., var last] ? first.Zip(last).TakeWhile(c => c.First == c.Second).Count() : 0;
+        var word = value[(value.LastIndexOf('_', Math.Max(0, Math.Min(common, value.Length) - 1)) + 1)..];
+        return word.Replace("_", "").ToUpperInvariant() switch
+        {
+            "LOWEST" or "LIGHTEST" => "mínimo", "LOW" or "LIGHT" or "FEW" or "LIMITED" => "bajo", "MEDIUM" or "STANDARD" or "NORMAL" => "medio",
+            "HIGH" or "MANY" => "alto", "VERYHIGH" => "muy alto", "HIGHEST" or "ULTRA" => "máximo", "OFF" => "no", "ON" => "sí",
+            _ => word,
+        };
+    }
+}
+
+/// <summary>With words for the player.</summary>
+public sealed class ProposalException(string message) : PlayerException(message);
