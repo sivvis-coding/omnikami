@@ -1,11 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using OmniKami.Games;
 
 namespace OmniKami.Performance.Settings;
 
-public sealed class SettingsException(string message) : Exception(message);
+public sealed class SettingsException(string message) : PlayerException(message);
 
 /// <summary>
 /// Reads and changes a game's own graphics options, and can put them back. It only writes keys that
@@ -51,7 +50,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         var missing = changes.Keys.Where(o => Find(text, file.Options[o].Key) is null).ToArray();
         if (missing.Length == changes.Count) return missing;
 
-        var undo = ReadUndo() is { } earlier ? earlier with { Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
+        var undo = SafeFile.Read<Undo>(_undo) is { } earlier ? earlier with { Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
         foreach (var (option, value) in changes.Concat(file.WithEveryChange?.Where(w => !changes.ContainsKey(w.Key)) ?? []))
         {
             if (Find(text, file.Options[option].Key) is not { } spot) continue;
@@ -61,10 +60,9 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
             text = Replace(text, spot, value);
         }
         var result = Encode(text, encoding);
-        Directory.CreateDirectory(store);
         // The way back is saved before the change, never after.
-        WriteSafely(_undo, JsonSerializer.SerializeToUtf8Bytes(undo with { HashAfter = Hash(result) }));
-        WriteSafely(path, result);
+        SafeFile.Write(_undo, undo with { HashAfter = Hash(result) });
+        SafeFile.Write(path, result);
         return missing;
     }
 
@@ -74,16 +72,16 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
     /// </summary>
     public void Restore()
     {
-        if (ReadUndo() is not { } undo) return;
+        if (SafeFile.Read<Undo>(_undo) is not { } undo) return;
         Ready();
         var (text, encoding, bytes) = Load();
-        if (!undo.Mixed && Hash(bytes) == undo.HashAfter) WriteSafely(path, undo.Original);
+        if (!undo.Mixed && Hash(bytes) == undo.HashAfter) SafeFile.Write(path, undo.Original);
         else
         {
             foreach (var (option, before) in undo.Before)
                 if (file.Options.GetValueOrDefault(option) is { } map && Find(text, map.Key) is { } spot && spot.Value == undo.After[option])
                     text = Replace(text, spot, before);
-            WriteSafely(path, Encode(text, encoding));
+            SafeFile.Write(path, Encode(text, encoding));
         }
         File.Delete(_undo);
     }
@@ -104,12 +102,6 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
     private static string Replace(string text, Spot spot, string value) =>
         string.Concat(text.AsSpan(0, spot.Start), spot.Write(value), text.AsSpan(spot.Start + spot.Length));
 
-    private Undo? ReadUndo()
-    {
-        try { return CanRestore ? JsonSerializer.Deserialize<Undo>(File.ReadAllBytes(_undo)) : null; }
-        catch (JsonException) { return null; }
-    }
-
     private (string Text, Encoding Encoding, byte[] Bytes) Load()
     {
         var bytes = File.ReadAllBytes(path);
@@ -121,11 +113,4 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
 
     private static byte[] Encode(string text, Encoding e) => [.. e.Preamble, .. e.GetBytes(text)];
     private static string Hash(byte[] b) => Convert.ToHexString(SHA256.HashData(b));
-
-    private static void WriteSafely(string to, byte[] content)
-    {
-        var draft = to + ".omnikami";
-        File.WriteAllBytes(draft, content);
-        File.Move(draft, to, overwrite: true);
-    }
 }

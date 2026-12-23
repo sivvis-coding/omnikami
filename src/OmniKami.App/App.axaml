@@ -32,6 +32,7 @@
       <Setter Property="Background" Value="{x:Static v:Palette.Vermilion}" /><Setter Property="CornerRadius" Value="5" /><Setter Property="Padding" Value="8,1,7,2" /><Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.seal TextBlock"><Setter Property="Foreground" Value="White" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="19" /><Setter Property="LetterSpacing" Value="1" /></Style>
+    <Style Selector="Border.footer"><Setter Property="Background" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderBrush" Value="{x:Static v:Palette.Mustard}" /><Setter Property="BorderThickness" Value="0,4,0,0" /></Style>
     <Style Selector="Border.bezel">
       <Setter Property="Background" Value="{x:Static v:Palette.Ink}" /><Setter Property="CornerRadius" Value="4,22,4,22" /><Setter Property="Padding" Value="11" />
     </Style>
@@ -60,6 +61,7 @@
     <Style Selector="Button:pressed /template/ ContentPresenter"><Setter Property="BoxShadow" Value="0 0 0 0 #1A1F38" /><Setter Property="RenderTransform" Value="translateY(3px)" /></Style>
     <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.6" /></Style>
     <Style Selector=":is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
+    <Style Selector="Button.fill"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="Padding" Value="4" /></Style>
     <Style Selector="Button.tile"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="6,20,6,6" /></Style>
 
     <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /></Style>

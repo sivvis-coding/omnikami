@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OmniKami.Games;
 
 namespace OmniKami.Trophies;
 
@@ -18,7 +19,7 @@ public sealed class TrophyProgress
     public TrophyProgress(string path)
     {
         _path = path;
-        _marks = Read(path) ?? Read(path + ".bak") ?? [];
+        _marks = SafeFile.Read<Dictionary<string, TrophyMark>>(path) ?? SafeFile.Read<Dictionary<string, TrophyMark>>(path + ".bak") ?? [];
     }
 
     public TrophyMark this[string id] => _marks.GetValueOrDefault(id) ?? new();
@@ -42,12 +43,10 @@ public sealed class TrophyProgress
         Set(trophy.Id, mark with { Count = count, Done = count == target });
     }
 
-    public void SetDone(Trophy trophy, bool done) =>
-        Set(trophy.Id, this[trophy.Id] with { Done = done, Count = done ? trophy.Target ?? 0 : this[trophy.Id].Count == trophy.Target ? 0 : this[trophy.Id].Count });
-
-    private static Dictionary<string, TrophyMark>? Read(string path)
+    public void SetDone(Trophy trophy, bool done)
     {
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<Dictionary<string, TrophyMark>>(File.ReadAllText(path)) : null; }
-        catch (JsonException) { return null; }
+        var mark = this[trophy.Id];
+        int count = done ? trophy.Target ?? 0 : mark.Count == trophy.Target ? 0 : mark.Count;
+        Set(trophy.Id, mark with { Done = done, Count = count });
     }
 }

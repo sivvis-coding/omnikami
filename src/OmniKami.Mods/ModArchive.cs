@@ -45,8 +45,7 @@ public static class ModArchive
         {
             var name = Clean(entry.Key ?? "");
             if (!string.IsNullOrEmpty(entry.LinkTarget)) throw new ModException($"El archivo trae un enlace ({name}). No lo instalo.");
-            var target = Path.GetFullPath(Path.Combine(root, name));
-            if (name.Length == 0 || name.Contains(':') || !target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            if (name.Contains(':') || SafePath.Inside(root, name) is not { } target)
                 throw new ModException($"El archivo intenta escribir fuera de su carpeta ({name}). No lo instalo.");
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             using var from = open();
@@ -109,11 +108,11 @@ public static class DownloadFinder
     public static string? Find(string downloads, ModInfo mod) => Find(downloads, [mod])[0];
 
     /// <summary>For each mod, its download or null. Opens each archive once.</summary>
-    public static IReadOnlyList<string?> Find(string downloads, IReadOnlyList<ModInfo> mods, int look = 30)
+    public static IReadOnlyList<string?> Find(string downloads, IReadOnlyList<ModInfo> mods)
     {
         var found = new string?[mods.Count];
         if (mods.Count == 0) return found;
-        foreach (var path in Archives(downloads).Take(look))
+        foreach (var path in Archives(downloads).Take(30))
         {
             if (Contents(path) is not { } files) continue;
             for (int i = 0; i < mods.Count; i++)

@@ -12,7 +12,7 @@ public sealed partial class WidgetModel : ObservableObject
     private readonly GameHub _hub;
     private readonly Action _hide, _openApp;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGame), nameof(Name), nameof(BackText))] public partial GameModel? Game { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGame), nameof(Name), nameof(BackText), nameof(OnPerformance), nameof(OnTrophies))] public partial GameModel? Game { get; private set; }
     [ObservableProperty] public partial string Toast { get; private set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(OnPerformance), nameof(OnTrophies))] public partial int Tab { get; private set; }
     public bool HasGame => Game is not null;
@@ -39,8 +39,6 @@ public sealed partial class WidgetModel : ObservableObject
         Toast = "";
         if (_hub.Active is not { } active) Game = null;
         else Game = new(_hub, active, m => Toast = m);
-        OnPropertyChanged(nameof(OnPerformance));
-        OnPropertyChanged(nameof(OnTrophies));
         if (Tab == 1) _ = Game?.Trophies.Load();
     }
 

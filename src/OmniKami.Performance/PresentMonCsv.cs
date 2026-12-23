@@ -13,6 +13,7 @@ public readonly record struct Frame(
 public sealed class PresentMonCsv
 {
     private readonly int _app, _pid, _frame, _cpu, _gpu, _type, _needed;
+    private string _name = ""; // the same one again and again
 
     private PresentMonCsv(string[] header)
     {
@@ -32,16 +33,35 @@ public sealed class PresentMonCsv
 
     public static PresentMonCsv FromHeader(string line) => new(line.TrimStart('\uFEFF').TrimEnd().Split(','));
 
-    /// <summary>Returns null for rows that cannot be used: truncated, or a first frame with no duration.</summary>
-    public Frame? Parse(string line)
+    /// <summary>
+    /// Returns null for rows that cannot be used: truncated, or a first frame with no duration. This runs for
+    /// every frame of every program, so it looks at the row in place instead of cutting it into strings.
+    /// </summary>
+    /// <param name="process">The only one that matters, if any: rows from others are left at once.</param>
+    public Frame? Parse(string line, int? process = null)
     {
-        var c = line.TrimEnd().Split(',');
-        if (c.Length < _needed || !int.TryParse(c[_pid], out var pid)) return null;
-        if (Number(c[_frame]) is not { } ms || ms <= 0) return null;
-        return new Frame(c[_app], pid, ms, Number(c[_cpu]) ?? 0, Number(c[_gpu]) ?? 0,
-            _type >= 0 && c[_type] is not ("Application" or "NA" or ""));
+        var rest = line.AsSpan().TrimEnd();
+        ReadOnlySpan<char> app = default, type = default;
+        int pid = 0;
+        double? ms = null, cpu = null, gpu = null;
+        for (int i = 0; i < _needed; i++)
+        {
+            int comma = rest.IndexOf(',');
+            if (comma < 0 && i < _needed - 1) return null; // cut short
+            var cell = comma < 0 ? rest : rest[..comma];
+            if (i == _app) app = cell;
+            else if (i == _pid) { if (!int.TryParse(cell, out pid) || process is { } only && pid != only) return null; }
+            else if (i == _frame) ms = Number(cell);
+            else if (i == _cpu) cpu = Number(cell);
+            else if (i == _gpu) gpu = Number(cell);
+            else if (i == _type) type = cell;
+            rest = rest[(comma + 1)..];
+        }
+        if (ms is not > 0) return null;
+        if (!app.SequenceEqual(_name)) _name = app.ToString();
+        return new Frame(_name, pid, ms.Value, cpu ?? 0, gpu ?? 0, _type >= 0 && type is not ("Application" or "NA" or ""));
     }
 
-    private static double? Number(string s) =>
+    private static double? Number(ReadOnlySpan<char> s) =>
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) ? v : null;
 }

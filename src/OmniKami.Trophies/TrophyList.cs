@@ -22,11 +22,7 @@ public sealed class TrophyList(GameProfile game, string folder, TrophyProgress? 
     public TrophyProgress Progress { get; } = progress ?? new(ProgressPath(folder, game.Id));
     public static string ProgressPath(string folder, string gameId) => Path.Combine(folder, $"{gameId}.progress.json");
 
-    public void LoadSaved()
-    {
-        try { if (File.Exists(_saved)) _trophies = JsonSerializer.Deserialize<Trophy[]>(File.ReadAllText(_saved)) ?? []; }
-        catch (JsonException) { } // Steam will give it again.
-    }
+    public void LoadSaved() => _trophies = SafeFile.Read<Trophy[]>(_saved) ?? _trophies;
 
     /// <summary>Returns false if Steam could not be reached or sent nothing useful. The saved list stays.</summary>
     public async Task<bool> Refresh(SteamTrophies steam, CancellationToken stop = default)
@@ -37,11 +33,7 @@ public sealed class TrophyList(GameProfile game, string folder, TrophyProgress? 
             var fresh = await steam.Fetch(app, "spanish", stop);
             if (fresh.Count == 0) return false;
             _trophies = fresh;
-            try
-            {
-                Directory.CreateDirectory(folder);
-                File.WriteAllText(_saved, JsonSerializer.Serialize(fresh));
-            }
+            try { SafeFile.Write(_saved, fresh); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // it is only for the next time without a connection
             return true;
         }

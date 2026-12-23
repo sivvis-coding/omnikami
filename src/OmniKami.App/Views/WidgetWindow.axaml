@@ -6,9 +6,7 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto">
       <!-- The three stripes, folded down the side. -->
       <Grid ColumnDefinitions="*,Auto" Margin="22,16,0,0">
-        <StackPanel Spacing="5">
-          <TextBlock Classes="big" FontSize="25" Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
+        <TextBlock Classes="big" FontSize="25" Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
         <StackPanel Grid.Column="1" Spacing="5" Margin="14,6,0,0" VerticalAlignment="Top">
           <Border Width="70" Height="8" Background="{x:Static v:Palette.Vermilion}" />
           <Border Width="54" Height="8" Background="{x:Static v:Palette.Mustard}" HorizontalAlignment="Right" />
@@ -22,9 +20,7 @@
 
       <ScrollViewer Grid.Row="2" Padding="22,8,18,12">
         <Panel>
-          <StackPanel Spacing="16" IsVisible="{Binding !HasGame}">
-            <TextBlock Text="Abre un juego y vuelve a llamarme: mantén Vista y Menú a la vez." />
-          </StackPanel>
+          <TextBlock Text="Abre un juego y vuelve a llamarme: mantén Vista y Menú a la vez." IsVisible="{Binding !HasGame}" />
 
           <Panel IsVisible="{Binding OnPerformance}"><StackPanel Spacing="14" DataContext="{Binding Game.Performance}" x:DataType="m:PerformanceModel">
             <Border Classes="bezel" IsVisible="{Binding HasNumbers}">
@@ -38,20 +34,20 @@
             </Border>
             <StackPanel Spacing="3"><TextBlock Classes="title" Text="{Binding Headline}" /><TextBlock Text="{Binding Detail}" /></StackPanel>
             <Grid ColumnDefinitions="*,*,*,2*" ColumnSpacing="14">
-              <Button Content="30" HorizontalAlignment="Stretch" Padding="4" Classes.chosen="{Binding Is30}" Command="{Binding PickCommand}" CommandParameter="30" />
-              <Button Content="40" HorizontalAlignment="Stretch" Padding="4" Grid.Column="1" Classes.chosen="{Binding Is40}" Command="{Binding PickCommand}" CommandParameter="40" />
-              <Button Content="60" HorizontalAlignment="Stretch" Padding="4" Grid.Column="2" Classes.chosen="{Binding Is60}" Command="{Binding PickCommand}" CommandParameter="60" />
-              <Button Content="Sin límite" HorizontalAlignment="Stretch" Padding="4" Grid.Column="3" Classes.chosen="{Binding IsFree}" Command="{Binding PickCommand}" CommandParameter="free" />
+              <Button Content="30" Classes="fill" Classes.chosen="{Binding Is30}" Command="{Binding PickCommand}" CommandParameter="30" />
+              <Button Content="40" Classes="fill" Grid.Column="1" Classes.chosen="{Binding Is40}" Command="{Binding PickCommand}" CommandParameter="40" />
+              <Button Content="60" Classes="fill" Grid.Column="2" Classes.chosen="{Binding Is60}" Command="{Binding PickCommand}" CommandParameter="60" />
+              <Button Content="Sin límite" Classes="fill" Grid.Column="3" Classes.chosen="{Binding IsFree}" Command="{Binding PickCommand}" CommandParameter="free" />
             </Grid>
             <Grid ColumnDefinitions="*,*,*,2*" ColumnSpacing="14">
-              <Button Content="−" HorizontalAlignment="Stretch" Padding="4" Command="{Binding StepCommand}" CommandParameter="-5" AutomationProperties.Name="Cinco menos" />
-              <Button Content="{Binding Custom}" HorizontalAlignment="Stretch" Padding="4" Grid.Column="1" Classes.chosen="{Binding IsCustom}" Command="{Binding PickCommand}" CommandParameter="custom" />
-              <Button Content="+" HorizontalAlignment="Stretch" Padding="4" Grid.Column="2" Command="{Binding StepCommand}" CommandParameter="5" AutomationProperties.Name="Cinco más" />
-              <Button Content="{Binding AutoShort}" HorizontalAlignment="Stretch" Padding="4" Grid.Column="3" Classes.chosen="{Binding Auto}" Command="{Binding ToggleAutoCommand}" />
+              <Button Content="−" Classes="fill" Command="{Binding StepCommand}" CommandParameter="-5" AutomationProperties.Name="Cinco menos" />
+              <Button Content="{Binding Custom}" Classes="fill" Grid.Column="1" Classes.chosen="{Binding IsCustom}" Command="{Binding PickCommand}" CommandParameter="custom" />
+              <Button Content="+" Classes="fill" Grid.Column="2" Command="{Binding StepCommand}" CommandParameter="5" AutomationProperties.Name="Cinco más" />
+              <Button Content="{Binding AutoShort}" Classes="fill" Grid.Column="3" Classes.chosen="{Binding Auto}" Command="{Binding ToggleAutoCommand}" />
             </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
-              <Button Content="Se ve borroso" HorizontalAlignment="Stretch" Padding="4" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
-              <Button Content="Va a tirones" HorizontalAlignment="Stretch" Padding="4" Grid.Column="1" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
+              <Button Content="Se ve borroso" Classes="fill" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
+              <Button Content="Va a tirones" Classes="fill" Grid.Column="1" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
             </Grid>
             <ItemsControl ItemsSource="{Binding AdviceInGame}">
               <ItemsControl.ItemTemplate>
@@ -101,7 +97,7 @@
         </Panel>
       </ScrollViewer>
 
-      <Border Grid.Row="3" Background="{x:Static v:Palette.Ink}" BorderBrush="{x:Static v:Palette.Mustard}" BorderThickness="0,4,0,0" Padding="18,12,18,14">
+      <Border Grid.Row="3" Classes="footer" Padding="18,12,18,14">
         <StackPanel Spacing="10">
           <TextBlock Foreground="White" Classes="strong" Text="{Binding Toast}" IsVisible="{Binding Toast, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <StackPanel Orientation="Horizontal" Spacing="14">

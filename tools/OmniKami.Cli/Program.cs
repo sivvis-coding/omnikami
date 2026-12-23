@@ -1,7 +1,5 @@
-using System.Text.Json;
 using OmniKami.Cli;
 using OmniKami.Games;
-using OmniKami.Trophies;
 using OmniKami.Windows;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -65,8 +63,7 @@ static int ShowStatus()
 {
     var steam = SteamLibrary.Installed();
     var catalog = GameCatalog.Load(GameFolder.InDirectory(NewGame.GamesFolder()));
-    var known = catalog.Games.Select(g => new KnownGame(g, steam.FirstOrDefault(s => s.AppId == g.SteamAppId)?.Folder))
-        .Concat(steam.Where(s => catalog.Games.All(g => g.SteamAppId != s.AppId)).Select(s => new KnownGame(GameProfile.Generic(s.Name, "", s.AppId), s.Folder, s.Build))).ToArray();
+    var known = KnownGame.From(catalog.Games, steam).ToArray();
     using var amd = Adlx.TryOpen(out _);
     var m = Machine.Now(amd?.Read() ?? new(), amd?.GpuName ?? "", [], null);
     Console.WriteLine($"""

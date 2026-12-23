@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using System.Text.Json;
+using OmniKami.Games;
 
 namespace OmniKami.Mods;
 
@@ -9,7 +9,7 @@ public sealed record InstalledFile(string Path, string Sha256, bool ReplacedOrig
 /// <param name="Complete">False while copying. If it stays so, the machine died half way.</param>
 public sealed record InstalledMod(
     string Id, string Name, DateTimeOffset Installed, IReadOnlyList<InstalledFile> Files, string? ModId = null, IReadOnlyList<string>? Skipped = null, bool Complete = true);
-public sealed class ModException(string message) : Exception(message);
+public sealed class ModException(string message) : PlayerException(message);
 
 /// <summary>
 /// Copies a mod into the game folder and can take it out again. Every file it replaces is saved
@@ -17,11 +17,9 @@ public sealed class ModException(string message) : Exception(message);
 /// </summary>
 /// <param name="gameDir">Folder of the game's executable.</param>
 /// <param name="store">Private folder for records and saved originals.</param>
-public sealed class ModInstaller(string gameDir, string store)
+/// <param name="gameIsOpen">Asked right before touching the game.</param>
+public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameIsOpen = null)
 {
-    // Mods are libraries and data. A program inside one is an installer or worse, and would run with the player's permissions.
-    private static readonly string[] Programs = [".exe", ".bat", ".cmd", ".ps1", ".msi", ".scr", ".com", ".vbs", ".lnk", ".reg", ".sh", ".pif", ".hta", ".wsf", ".cpl", ".msc", ".url"];
-
     private readonly string _game = Path.GetFullPath(gameDir);
 
     public IReadOnlyList<InstalledMod> Installed() => [.. Records("mod.json").OfType<InstalledMod>().OrderBy(m => m.Installed)];
@@ -34,33 +32,25 @@ public sealed class ModInstaller(string gameDir, string store)
 
     private static InstalledMod? Read(string record)
     {
-        try
-        {
-            // The folder says which one it is, whatever the record claims.
-            return JsonSerializer.Deserialize<InstalledMod>(File.ReadAllText(record)) is { Files: not null, Name: not null } m
-                ? m with { Id = Path.GetFileName(Path.GetDirectoryName(record))! } : null;
-        }
-        catch (JsonException) { return null; }
+        // The folder says which one it is, whatever the record claims.
+        return SafeFile.Read<InstalledMod>(record) is { Files: not null, Name: not null } m ? m with { Id = Path.GetFileName(Path.GetDirectoryName(record))! } : null;
     }
 
-    private void Write(InstalledMod mod, string file = "mod.json")
-    {
-        var path = Path.Combine(store, mod.Id, file);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path + ".new", JsonSerializer.Serialize(mod));
-        File.Move(path + ".new", path, overwrite: true);
-    }
+    private void Write(InstalledMod mod, string file = "mod.json") => SafeFile.Write(Path.Combine(store, mod.Id, file), mod);
+
+    private void NotWhilePlaying() { if (gameIsOpen?.Invoke() == true) throw new ModException("Cierra el juego primero."); }
 
     /// <param name="unpacked">Folder with the mod already extracted.</param>
     /// <param name="into">Subfolder of the game where it goes; empty for next to the executable.</param>
     /// <param name="rename">Files that change name: from the one in the download to the one in the game.</param>
     public InstalledMod Install(string name, string unpacked, string into = "", IReadOnlyDictionary<string, string>? rename = null, string? modId = null)
     {
+        NotWhilePlaying();
         if (!Directory.Exists(_game)) throw new ModException("No encuentro la carpeta del juego.");
         var root = ContentRoot(unpacked);
         var all = Files(root).Select(f => (Source: f, Target: Plain(Path.Combine(into, Renamed(Path.GetRelativePath(root, f), rename))))).ToArray();
-        var files = all.Where(f => !IsProgram(f.Target)).ToArray();
-        var skipped = all.Where(f => IsProgram(f.Target)).Select(f => f.Target).ToArray();
+        var files = all.Where(f => !SafePath.IsProgram(f.Target)).ToArray();
+        var skipped = all.Where(f => SafePath.IsProgram(f.Target)).Select(f => f.Target).ToArray();
         if (files.Length == 0)
             throw new ModException(skipped.Length > 0 ? "Este archivo es un instalador, no un mod. No ejecuto programas." : "El archivo no trae ningún fichero.");
 
@@ -96,10 +86,13 @@ public sealed class ModInstaller(string gameDir, string store)
     }
 
     /// <summary>Returns files left in place because something else, such as a game update, changed them.</summary>
-    public IReadOnlyList<string> Uninstall(string id) =>
-        Installed().FirstOrDefault(m => m.Id == id) is { } mod
-            // One that was never finished has files cut in half, which look as if somebody had changed them.
-            ? Undo(mod, force: !mod.Complete) : throw new ModException("Ese mod ya no está.");
+    public IReadOnlyList<string> Uninstall(string id)
+    {
+        NotWhilePlaying();
+        var mod = Installed().FirstOrDefault(m => m.Id == id) ?? throw new ModException("Ese mod ya no está.");
+        // One that was never finished has files cut in half, which look as if somebody had changed them.
+        return Undo(mod, force: !mod.Complete);
+    }
 
     private IReadOnlyList<string> Undo(InstalledMod mod, bool force)
     {
@@ -147,18 +140,12 @@ public sealed class ModInstaller(string gameDir, string store)
         }
     }
 
-    private string Inside(string relative)
-    {
-        var full = Path.GetFullPath(Path.Combine(_game, relative));
-        return full.StartsWith(_game + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            ? full : throw new ModException($"El mod intenta salir de la carpeta del juego ({relative}).");
-    }
+    private string Inside(string relative) =>
+        SafePath.Inside(_game, relative) ?? throw new ModException($"El mod intenta salir de la carpeta del juego ({relative}).");
 
     // The name that Windows will really use, so that "x.exe." or "a/./b" cannot pass for something else.
     private string Plain(string relative) =>
         relative.Contains(':') ? throw new ModException($"El mod trae un nombre no permitido ({relative}).") : Path.GetRelativePath(_game, Inside(relative)).TrimEnd('.', ' ');
-
-    private static bool IsProgram(string path) => Programs.Contains(Path.GetExtension(path).ToLowerInvariant());
 
     private static string Renamed(string path, IReadOnlyDictionary<string, string>? rename) =>
         rename?.FirstOrDefault(r => SamePath(r.Key, path)).Value ?? path;

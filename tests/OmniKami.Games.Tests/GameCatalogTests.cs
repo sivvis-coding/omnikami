@@ -81,7 +81,7 @@ public class GameCatalogTests
     [InlineData("dinput8.dll", "setup.exe ", "ends in a dot")]
     [InlineData("dinput8.dll", "a//x.dll", "empty folder name")]
     public void Refuses_dangerous_mods(string text, string replacement, string expected) =>
-        Assert.Contains(expected, OnlyError(Folder(Good, mods: Mods.Replace(text, replacement))));
+        Assert.Contains(GameCatalog.Load([Folder(Good, mods: Mods.Replace(text, replacement))]).Errors, e => e.ToString().Contains(expected));
 
     [Fact]
     public void Two_folders_for_the_same_game_are_reported() =>

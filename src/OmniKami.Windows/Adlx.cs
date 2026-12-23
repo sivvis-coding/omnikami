@@ -68,13 +68,21 @@ public sealed unsafe class Adlx : IAmdDriver
             Afmf: ReadOne("AFMF", _afmf, null));
     }
 
+    public Setting? ReadCap()
+    {
+        try { return Ask(_cap, 6); }
+        catch (DriverException) { return null; }
+    }
+
+    private static Setting? Ask(nint o, int? valueSlot) =>
+        o == 0 || !Flag(o, 3) ? null : new(Flag(o, 4), valueSlot is { } v ? Int(o, v) : 0);
+
     // One option the driver refuses to report must not hide the others.
     private Setting? ReadOne(string name, nint o, int? valueSlot)
     {
         try
         {
-            if (o == 0 || !Flag(o, 3)) return null;
-            return new(Flag(o, 4), valueSlot is { } v ? Int(o, v) : 0);
+            return Ask(o, valueSlot);
         }
         catch (DriverException e)
         {

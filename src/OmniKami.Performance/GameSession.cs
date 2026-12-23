@@ -36,9 +36,9 @@ public sealed class GameSession
     public LiveState State { get; private set; }
 
     /// <param name="driver">Null when there is no AMD driver: it still measures and advises.</param>
-    public GameSession(string game, GamePlan plan, DriverGuard? driver, SessionLog log, Func<Conditions> conditions, int refreshHz = 120, DateTimeOffset? start = null)
+    public GameSession(string game, GamePlan plan, DriverGuard? driver, SessionLog log, Func<Conditions> conditions, int refreshHz = 120)
     {
-        (_game, _plan, _driver, _log, _conditions, _refreshHz, _start) = (game, plan, driver, log, conditions, refreshHz, start ?? DateTimeOffset.Now);
+        (_game, _plan, _driver, _log, _conditions, _refreshHz, _start) = (game, plan, driver, log, conditions, refreshHz, DateTimeOffset.Now);
         _keeper = new(plan.Target, refreshHz);
         State = new(FrameStats.Empty, plan, _keeper.Cap, "");
     }
@@ -120,7 +120,7 @@ public sealed class GameSession
     {
         if (fps is { } f) return new(true, f);
         // "No limit" also means lifting a limit that was already there.
-        return _driver?.Read().Cap is { } now ? now with { On = false } : null;
+        return _driver?.ReadCap() is { } now ? now with { On = false } : null;
     }
 
     // Two programs setting the same limit would fight for ever. The other one wins, and the player is told.
@@ -129,7 +129,9 @@ public sealed class GameSession
         if (_driver is null || _handsOff) return;
         try
         {
-            if (_driver.Read().Cap is not { } now || CapFor(_keeper.Cap) is not { } ours || now.SameEffect(ours)) return;
+            if (_driver.ReadCap() is not { } now) return;
+            var ours = _keeper.Cap is { } fps ? new Setting(true, fps) : now with { On = false };
+            if (now.SameEffect(ours)) return;
             _handsOff = true;
             _message = "Otro programa ha cambiado el límite de FPS, quizá Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.";
         }

@@ -15,7 +15,7 @@ public sealed record GameTile(KnownGame Game, bool Open, bool Installed)
 
 public sealed record ProgramTile(Program Program)
 {
-    public string Name => Path.GetFileNameWithoutExtension(Program.Path.Replace('\\', '/'));
+    public string Name => Path.GetFileNameWithoutExtension(GameWatcher.FileName(Program.Path));
     public string Where => Program.Path;
 }
 
@@ -58,7 +58,7 @@ public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : 
     private void ToggleStart()
     {
         try { hub.Handheld.StartsWithWindows = !hub.Handheld.StartsWithWindows; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { Problems = $"Windows no me deja cambiarlo. Detalle técnico: {e.Message}"; }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
         OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(Starts));
     }
@@ -82,7 +82,7 @@ public sealed partial class GameModel : ObservableObject
     public GameModel(GameHub hub, KnownGame game, Action<string> say)
     {
         Game = game;
-        Performance = new(hub, game, say, _ => Tab = 1);
+        Performance = new(hub, game, say, () => Tab = 1);
         Mods = new(hub, game, say, Performance.Refresh);
         Trophies = new(hub, game, say);
     }
@@ -100,7 +100,6 @@ public sealed partial class GameModel : ObservableObject
 public sealed partial class MainModel : ObservableObject
 {
     private readonly GameHub _hub;
-    private readonly Action<Action> _onScreen;
 
     public LibraryModel Library { get; }
     [ObservableProperty] public partial ObservableObject Screen { get; private set; }
@@ -109,15 +108,27 @@ public sealed partial class MainModel : ObservableObject
     /// <param name="onScreen">Runs something on the thread of the screen: the hub speaks from others.</param>
     public MainModel(GameHub hub, Action<Action> onScreen)
     {
-        (_hub, _onScreen) = (hub, onScreen);
+        _hub = hub;
         Library = new(hub, Open);
         Library.Refresh();
         Screen = Library;
-        hub.ActiveChanged += () => _onScreen(ActiveChanged);
-        hub.Live += s => _onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
-        hub.Marked += id => _onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
-        hub.Message += m => _onScreen(() => Say(m));
+        hub.ActiveChanged += () => onScreen(ActiveChanged);
+        hub.Live += s => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
+        hub.Marked += id => onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
+        hub.Message += m => onScreen(() => Say(m));
     }
+
+    /// <summary>Hidden by the clock it does nothing: a game that is starting needs the machine for itself.</summary>
+    public bool Shown
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (value) ActiveChanged();
+        }
+    } = true;
 
     public void Say(string message) => Toast = message;
     [RelayCommand] private void CloseToast() => Toast = "";
@@ -126,6 +137,7 @@ public sealed partial class MainModel : ObservableObject
 
     private void ActiveChanged()
     {
+        if (!Shown) return;
         Library.Refresh();
         // Opening a game takes you to it; closing it leaves you there, to read how it went.
         if (_hub.Active is { } active && (Screen as GameModel)?.Game.Profile.Id != active.Profile.Id) Open(active);

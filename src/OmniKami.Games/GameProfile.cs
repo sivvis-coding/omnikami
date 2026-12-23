@@ -45,12 +45,15 @@ public sealed record GameProfile
 
     /// <summary>Where the settings file can be, best guess first.</summary>
     /// <param name="exe">Program that was seen running, if any.</param>
-    public IEnumerable<string> SettingsPaths(string? exe) => Settings is null ? [] :
-        OtherVersions.Where(v => v.SettingsPath is not null)
-            .OrderByDescending(v => v.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)).Select(v => v.SettingsPath!)
-            // The main one goes first unless another version was seen running.
-            .ToList() is var others && OtherVersions.Any(v => v.SettingsPath is not null && v.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))
-                ? [.. others, Settings.Path] : [Settings.Path, .. others];
+    public IEnumerable<string> SettingsPaths(string? exe)
+    {
+        if (Settings is null) return [];
+        bool Seen(OtherVersion v) => v.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase);
+        var others = OtherVersions.Where(v => v.SettingsPath is not null).OrderByDescending(Seen).ToArray();
+        var paths = others.Select(v => v.SettingsPath!);
+        // The main one goes first unless another version was seen running.
+        return others.Any(Seen) ? [.. paths, Settings.Path] : [Settings.Path, .. paths];
+    }
 
     public static GameProfile Generic(string name, string exe, int? steamAppId) => new()
     {

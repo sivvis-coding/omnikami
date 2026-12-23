@@ -5,18 +5,19 @@ namespace OmniKami.Performance;
 /// pause or that the player switched to something else: what came before it is thrown away, because
 /// judging the game by it would lower the frame rate for no reason.
 /// </summary>
-public sealed class FrameWindows(double seconds = 5, double gapMs = 700)
+public sealed class FrameWindows
 {
+    private const double WindowMs = 5000, GapMs = 700;
     private List<Frame> _frames = [];
     private double _ms;
 
     /// <summary>Returns a complete window when this frame finishes one.</summary>
     public IReadOnlyList<Frame>? Add(Frame frame)
     {
-        if (frame.FrameMs >= gapMs) { Clear(); return null; }
+        if (frame.FrameMs >= GapMs) { Clear(); return null; }
         _frames.Add(frame);
         if (!frame.Generated) _ms += frame.FrameMs;
-        if (_ms < seconds * 1000) return null;
+        if (_ms < WindowMs) return null;
         var done = _frames;
         Clear();
         return done;

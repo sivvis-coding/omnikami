@@ -59,7 +59,6 @@ public abstract class PadWindow : Window
     {
         bool writing = FocusManager?.GetFocusedElement() is TextBox;
         if (e.Key == Key.Escape) e.Handled = Back();
-        else if (writing && e.Key is Key.Up or Key.Down) { } // XY navigation takes it out of the box
         else if (!writing && e.Key is Key.Q or Key.PageUp) { MoveTab(-1); e.Handled = true; }
         else if (!writing && e.Key is Key.E or Key.PageDown) { MoveTab(1); e.Handled = true; }
     }

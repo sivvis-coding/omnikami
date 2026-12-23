@@ -50,7 +50,9 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
 - **Values** go exactly as the game writes them in its file, from lowest to highest, always as text.
 - OmniKami only changes keys that already exist in the player's file. It never adds new ones.
 - **Keys** in an INI are `Section/Key`, and the last slash separates them: `/Script/MyGame.MySettings/bUseVSync` is right. Values packed inside another one, like `(bBlur=False,Grain=0)`, cannot be reached: explain those in a recipe instead.
-- `%GAME%` is the folder of the exe. `..` is not allowed.
+- `%GAME%` is the folder of the exe. `..` is not allowed, nor are empty folder names or ones that end in a dot or a space.
+- **Values** can only have letters, digits, spaces and `. _ + -`, because they are written into the file as they are. The app shows the player which file each piece of advice changes.
+- Leave out what you do not know. `null` is refused.
 - **Other stores:** if the Xbox app or Epic version has another program or another settings file, list it in `otherVersions`. Unreal games from the Xbox app usually end in `-WinGDK-Shipping.exe` and keep their settings in `Config/WinGDK`.
 - **What cannot be turned off** goes in `alwaysHas`. A game that always scales or always sharpens its image needs `["upscaler"]` or `["sharpness"]` there, so that OmniKami does not do it twice.
 - **Recipes** are ordered: put first what helps most and costs least. A step can set options (`set`), point to a mod (`mod`) or just explain (neither of them).

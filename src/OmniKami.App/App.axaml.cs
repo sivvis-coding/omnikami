@@ -25,7 +25,7 @@ public sealed class App : Application
         {
             var hub = new GameHub(Demo ? DemoHandheld.Sample() : new WindowsHandheld());
             Action<Action> onScreen = a => Dispatcher.UIThread.Post(a);
-            var model = new MainModel(hub, onScreen);
+            var model = new MainModel(hub, onScreen) { Shown = !Background };
             var window = new MainWindow { DataContext = model };
             var widget = new WidgetWindow();
             widget.DataContext = new WidgetModel(hub, onScreen, widget.Leave, Open);
@@ -53,7 +53,7 @@ public sealed class App : Application
             void Open() { window.Show(); window.WindowState = WindowState.Maximized; window.Activate(); }
             // Whatever ends the app, the driver goes back to how it was.
             desktop.Exit += (_, _) => hub.Dispose();
-            AppDomain.CurrentDomain.UnhandledException += (_, e) => { Log(e.ExceptionObject); hub.Dispose(); };
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => { Log(hub.Handheld.DataFolder, e.ExceptionObject); hub.Dispose(); };
         }
         base.OnFrameworkInitializationCompleted();
 
@@ -64,15 +64,14 @@ public sealed class App : Application
             return item;
         }
 
-        static void Log(object error)
+        static void Log(string folder, object error)
         {
             try
             {
-                var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniKami", "error.txt");
-                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllText(file, $"{DateTime.Now:u}\n{error}");
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder, "error.txt"), $"{DateTime.Now:u}\n{error}");
             }
-            catch (IOException) { }
+            catch (Exception e) when (Trouble.Expected(e)) { }
         }
     }
 }

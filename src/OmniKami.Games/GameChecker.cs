@@ -8,7 +8,6 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
 {
     private static readonly string[] Roots = ["%LOCALAPPDATA%/", "%APPDATA%/", "%DOCUMENTS%/", "%GAME%/"];
     private static readonly string[] SettingsExtensions = [".xml", ".ini", ".json", ".cfg"];
-    private static readonly string[] Programs = [".exe", ".bat", ".cmd", ".ps1", ".msi", ".scr", ".com", ".vbs", ".lnk", ".pif", ".hta", ".wsf", ".cpl", ".msc", ".url"];
 
     public void Check(GameCatalog.GameFile game, IReadOnlyList<ModInfo> mods, IReadOnlyDictionary<string, TrophyGuide> trophies)
     {
@@ -102,7 +101,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         {
             Unless(!Path.IsPathRooted(f) && !f.Contains(':') && !f.Split('/', '\\').Contains(".."), file, field, $"'{f}' must stay inside the game folder.");
             Unless(f.Length == 0 || f.TrimEnd('/', '\\').Split('/', '\\').All(Ordinary), file, field, $"'{f}' has an empty folder name, or one that ends in a dot or a space.");
-            Unless(!Programs.Contains(Path.GetExtension(f).ToLowerInvariant()), file, $"{field}.files", $"'{f}' is a program, and those are never installed.");
+            Unless(!SafePath.IsProgram(f), file, $"{field}.files", $"'{f}' is a program, and those are never installed.");
         }
         foreach (var to in m.Rename?.Values ?? [])
             Unless(m.Files.Contains(to), file, $"{field}.rename", $"'{to}' must also be in 'files'.");
@@ -122,8 +121,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         }
     }
 
-    // Windows drops dots and spaces at the end of a name, so "a.exe." would become a program after being checked.
-    private static bool Ordinary(string name) => name.Length > 0 && name[^1] is not ('.' or ' ') && !name.Any(char.IsControl) || name == "..";
+    private static bool Ordinary(string name) => SafePath.IsOrdinary(name) || name == ".."; // that one has its own message
 
     private static bool IsXmlName(string name)
     {

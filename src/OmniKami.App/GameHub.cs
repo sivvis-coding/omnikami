@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Reflection;
-using System.Text.Json;
 using OmniKami.Games;
 using OmniKami.Mods;
 using OmniKami.Performance;
@@ -54,7 +53,7 @@ public sealed class GameHub : IDisposable
         _builtIn = builtIn ?? BuiltInGames();
         Log = new(Path.Combine(handheld.DataFolder, "sessions.jsonl"));
         _savedPath = Path.Combine(handheld.DataFolder, "games.json");
-        _saved = ReadSaved();
+        _saved = SafeFile.Read<Dictionary<string, SavedGame>>(_savedPath) ?? [];
         // If the last time ended badly, the driver is still as that game wanted it.
         TryRestoreDriver();
         Reload();
@@ -77,21 +76,16 @@ public sealed class GameHub : IDisposable
     public void Reload()
     {
         var catalog = GameCatalog.Load(_builtIn, GameFolder.InDirectory(Path.Combine(Handheld.DataFolder, "games")));
-        var steam = Handheld.SteamGames();
-        var tailored = catalog.Games.Select(g => (Game: g, Steam: steam.FirstOrDefault(s => s.AppId == g.SteamAppId)))
-            .Select(g => new KnownGame(g.Game, g.Steam?.Folder, g.Steam?.Build));
-        var others = steam.Where(s => catalog.Games.All(g => g.SteamAppId != s.AppId))
-            .Select(s => new KnownGame(GameProfile.Generic(s.Name, "", s.AppId), s.Folder, s.Build));
         var added = _saved.Where(s => s.Value is { AddedName: not null, ExePath: not null })
-            .Select(s => new KnownGame(GameProfile.Generic(s.Value.AddedName!, Path.GetFileName(s.Value.ExePath!.Replace('\\', '/')), null), Folder(s.Value.ExePath!)));
-        (Games, Errors) = ([.. tailored, .. others, .. added], catalog.Errors);
+            .Select(s => new KnownGame(GameProfile.Generic(s.Value.AddedName!, GameWatcher.FileName(s.Value.ExePath!), null), Folder(s.Value.ExePath!)));
+        (Games, Errors) = ([.. KnownGame.From(catalog.Games, Handheld.SteamGames()), .. added], catalog.Errors);
     }
 
     /// <summary>Adds a program that is running as a game.</summary>
     public KnownGame Add(Program program)
     {
-        var name = Path.GetFileNameWithoutExtension(program.Path.Replace('\\', '/'));
-        var id = GameProfile.Generic(name, program.Path.Replace('\\', '/'), null).Id;
+        var name = Path.GetFileNameWithoutExtension(GameWatcher.FileName(program.Path));
+        var id = GameProfile.Slug(name);
         Save(id, new(Saved(id).Plan, program.Path, name));
         Reload();
         return Games.First(g => g.Profile.Id == id);
@@ -104,9 +98,7 @@ public sealed class GameHub : IDisposable
         lock (_lock)
         {
             _saved[id] = game;
-            Directory.CreateDirectory(Handheld.DataFolder);
-            File.WriteAllText(_savedPath + ".new", JsonSerializer.Serialize(_saved));
-            File.Move(_savedPath + ".new", _savedPath, overwrite: true);
+            SafeFile.Write(_savedPath, _saved);
         }
     }
 
@@ -115,6 +107,21 @@ public sealed class GameHub : IDisposable
     {
         Save(game.Profile.Id, Saved(game.Profile.Id) with { Plan = plan });
         if (Active?.Profile.Id == game.Profile.Id) Session?.SetPlan(plan);
+    }
+
+    public bool CanUndo(KnownGame game) =>
+        SettingsOf(game)?.CanRestore == true || Saved(game.Profile.Id).Plan.Driver is not null || Active is null && Handheld.Driver?.Changed == true;
+
+    /// <summary>Everything changed for this game goes back to how it was, except its mods and the chosen FPS.</summary>
+    /// <returns>False if the driver still has something to put back.</returns>
+    public bool Undo(KnownGame game)
+    {
+        SettingsOf(game)?.Restore();
+        // While another game is open, what the driver has is for that one.
+        bool ours = Active is null || Active.Profile.Id == game.Profile.Id;
+        bool all = !ours || Handheld.Driver?.Restore() != false;
+        SetPlan(game, Saved(game.Profile.Id).Plan with { Driver = null });
+        return all;
     }
 
     // --- what each game has at hand ---
@@ -133,14 +140,14 @@ public sealed class GameHub : IDisposable
     }
 
     public ModInstaller? ModsOf(KnownGame game) =>
-        ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id)) : null;
+        ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id), () => IsOpen(game)) : null;
 
     /// <summary>Null when the game folder does not say where its options are.</summary>
     public GameSettings? SettingsOf(KnownGame game)
     {
         if (game.Profile.Settings is not { } s) return null;
         var program = ProgramFolder(game);
-        var paths = game.Profile.SettingsPaths(Path.GetFileName(Saved(game.Profile.Id).ExePath?.Replace('\\', '/')))
+        var paths = game.Profile.SettingsPaths(Saved(game.Profile.Id).ExePath is { } seen ? GameWatcher.FileName(seen) : null)
             .Select(p => Handheld.Resolve(p, program)).OfType<string>().ToArray();
         var path = paths.FirstOrDefault(File.Exists) ?? paths.FirstOrDefault();
         return path is null ? null : new(s, path, Path.Combine(Handheld.DataFolder, "settings", game.Profile.Id), () => IsOpen(game));
@@ -180,6 +187,7 @@ public sealed class GameHub : IDisposable
     public void Tick()
     {
         KnownGame? opened = null, closed = null;
+        var programs = Active is null ? Handheld.Programs() : []; // slow, so nobody waits for it
         lock (_lock)
         {
             if (Active is { } game)
@@ -189,7 +197,7 @@ public sealed class GameHub : IDisposable
                 else if (!front) Session?.Away();
                 else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
             }
-            else if (GameWatcher.Find(Games, Handheld.Programs()) is { } found)
+            else if (GameWatcher.Find(Games, programs) is { } found)
             {
                 opened = found.Game;
                 Begin(found);
@@ -222,10 +230,10 @@ public sealed class GameHub : IDisposable
     {
         if (Session is not { } session || _measuring is not null || Handheld.Permission() != Permission.Granted) return;
         try { _measuring = Handheld.Measure(_process, session.Add, why => MeasuringStopped(session, why)); }
-        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        catch (Exception e) when (Trouble.Expected(e))
         {
             _measureFailures++;
-            Message?.Invoke($"No puedo medir. Detalle técnico: {e.Message}");
+            Message?.Invoke($"No puedo medir. {Trouble.Text(e)}");
         }
     }
 
@@ -255,12 +263,6 @@ public sealed class GameHub : IDisposable
     {
         try { if (Handheld.Driver?.Changed == true) Handheld.Driver.Restore(); }
         catch (Exception e) when (Trouble.Expected(e)) { } // it will be tried again after the next game
-    }
-
-    private Dictionary<string, SavedGame> ReadSaved()
-    {
-        try { return File.Exists(_savedPath) ? JsonSerializer.Deserialize<Dictionary<string, SavedGame>>(File.ReadAllText(_savedPath)) ?? [] : []; }
-        catch (JsonException) { return []; }
     }
 
     private static string Folder(string path) => Path.GetDirectoryName(path)!;

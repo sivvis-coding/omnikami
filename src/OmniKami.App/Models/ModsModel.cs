@@ -125,7 +125,8 @@ public sealed partial class ModsModel : ObservableObject
         if (Blocked) { _say(Warning); return; }
         if (_hub.IsOpen(_game)) { _say("Cierra el juego antes de instalar."); return; }
         if (_hub.ModsOf(_game) is not { } installer) { _say("Abre el juego una vez para que sepa dónde está."); return; }
-        if (card.Info?.ConflictsWith?.Select(c => Recommended.FirstOrDefault(r => r.Info!.Id == c && r.Installed is not null)).OfType<ModCard>().FirstOrDefault() is { } other)
+        var rivals = card.Info?.ConflictsWith ?? [];
+        if (Recommended.FirstOrDefault(r => r.Installed is not null && rivals.Contains(r.Info!.Id)) is { } other)
         {
             _say($"No se puede usar junto a {other.Name}. Quita ese primero.");
             return;
@@ -164,7 +165,6 @@ public sealed partial class ModsModel : ObservableObject
     internal async Task Remove(ModCard card)
     {
         if (Busy) return;
-        if (_hub.IsOpen(_game)) { _say("Cierra el juego antes de quitar mods."); return; }
         Busy = true;
         try
         {

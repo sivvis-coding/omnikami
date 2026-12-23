@@ -13,7 +13,7 @@ public class FrameTests
         var lines = File.ReadAllLines("fixtures/presentmon-2.6-presentbench.csv");
         Assert.True(PresentMonCsv.IsHeader(lines[0]));
         var csv = PresentMonCsv.FromHeader(lines[0]);
-        var frames = lines.Skip(1).Select(csv.Parse).OfType<Frame>().Where(f => f.App == "PresentBench.exe").ToArray();
+        var frames = lines.Skip(1).Select(l => csv.Parse(l)).OfType<Frame>().Where(f => f.App == "PresentBench.exe").ToArray();
 
         Assert.True(frames.Length > 250);
         Assert.Equal(24892, frames[0].ProcessId);

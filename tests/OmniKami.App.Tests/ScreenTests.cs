@@ -343,6 +343,18 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public void Hidden_by_the_clock_it_waits_and_catches_up_when_shown()
+    {
+        using var s = new Stage().Show();
+        s.Window!.Hide();
+        s.StartGame("Full");
+        Assert.IsType<LibraryModel>(s.Main.Screen);
+        s.Window.Show();
+        s.Settle();
+        Assert.Equal("Full", s.Game.Name);
+    }
+
+    [AvaloniaFact]
     public void Measuring_starts_again_if_it_stops_but_not_for_ever()
     {
         using var s = new Stage();

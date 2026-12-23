@@ -8,7 +8,7 @@ namespace OmniKami.Performance;
 /// </summary>
 public sealed record Advice(
     string Title, string Why, IReadOnlyDictionary<Option, string>? Set = null, DriverState? Driver = null,
-    string? ModId = null, string? Source = null, bool Tested = false);
+    string? ModId = null, bool Tested = false);
 
 /// <param name="Settings">The game's current options. Empty if unknown.</param>
 /// <param name="Target">FPS the player wants; null means as many as possible.</param>
@@ -59,7 +59,7 @@ public static class Advisor
         foreach (var mod in s.Game.Mods.Where(m => s.Mods.Contains(m.Id) && m.Needs is not null))
         {
             var wrong = mod.Needs!.Where(n => s.Settings.TryGetValue(n.Key, out var now) && now != n.Value).ToDictionary();
-            if (wrong.Count > 0) yield return new($"Ajusta el juego para {mod.Name}", "Este mod solo funciona bien con estos ajustes.", Set: wrong, Source: mod.Source);
+            if (wrong.Count > 0) yield return new($"Ajusta el juego para {mod.Name}", "Este mod solo funciona bien con estos ajustes.", Set: wrong);
             if (afmf && NoGeneration(mod)) yield return new("Apaga AFMF", $"{mod.Name} no funciona con fotogramas generados.", Driver: new(Afmf: new(false, 0)));
         }
     }
@@ -95,17 +95,17 @@ public static class Advisor
             if (step.Mod is { } mod)
             {
                 if (s.Mods.Contains(mod)) continue;
-                yield return new(step.Title, step.Why, ModId: mod, Source: step.Source, Tested: step.Tested);
+                yield return new(step.Title, step.Why, ModId: mod, Tested: step.Tested);
                 continue;
             }
-            if (step.Set is null) { yield return new(step.Title, step.Why, Source: step.Source, Tested: step.Tested); continue; }
+            if (step.Set is null) { yield return new(step.Title, step.Why, Tested: step.Tested); continue; }
 
             // Leave out what is already so. If the options are unknown, show the whole step.
             var set = step.Set.Where(c => !s.Settings.TryGetValue(c.Key, out var now) || now != c.Value).ToDictionary();
             foreach (var held in HeldByMods(s)) set.Remove(held);
             if (s.Driver.Ris is { On: true }) set.Remove(Option.Sharpness);
             if (s.Stats.Limit == Performance.Limit.Cpu && set.Any(c => LowersResolution(c.Key, c.Value, s))) continue;
-            if (set.Count > 0) yield return new(step.Title, step.Why, Set: set, Source: step.Source, Tested: step.Tested);
+            if (set.Count > 0) yield return new(step.Title, step.Why, Set: set, Tested: step.Tested);
         }
     }
 

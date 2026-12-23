@@ -39,7 +39,7 @@ public sealed partial class PerformanceModel : ObservableObject
     private readonly GameHub _hub;
     private readonly KnownGame _game;
     private readonly Action<string> _say;
-    private readonly Action<string> _showMod;
+    private readonly Action _showMods;
     private FrameStats _stats = FrameStats.Empty;
 
     [ObservableProperty] public partial string Headline { get; private set; } = "";
@@ -62,9 +62,9 @@ public sealed partial class PerformanceModel : ObservableObject
     /// <summary>For the widget: first what can be done without closing the game.</summary>
     public IReadOnlyList<AdviceCard> AdviceInGame => [.. Advice.OrderByDescending(a => a.InGame)];
 
-    public PerformanceModel(GameHub hub, KnownGame game, Action<string> say, Action<string> showMod)
+    public PerformanceModel(GameHub hub, KnownGame game, Action<string> say, Action showMods)
     {
-        (_hub, _game, _say, _showMod) = (hub, game, say, showMod);
+        (_hub, _game, _say, _showMods) = (hub, game, say, showMods);
         if (Plan.Target is { } t && !Presets.Contains(t)) Custom = t;
         Refresh();
     }
@@ -121,18 +121,11 @@ public sealed partial class PerformanceModel : ObservableObject
     {
         try
         {
-            _hub.SettingsOf(_game)?.Restore();
-            // While another game is open, what the driver has is for that one.
-            if (DriverIsOurs) _hub.Handheld.Driver?.Restore();
-            bool all = _hub.Active is not null || _hub.Handheld.Driver?.Changed != true;
-            _hub.SetPlan(_game, Plan with { Driver = null });
-            _say(all ? "Todo vuelve a estar como antes." : "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego.");
+            _say(_hub.Undo(_game) ? "Todo vuelve a estar como antes." : "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego.");
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }
-
-    private bool DriverIsOurs => _hub.Active is null || Session is not null;
 
     private void Change(GamePlan plan)
     {
@@ -156,7 +149,7 @@ public sealed partial class PerformanceModel : ObservableObject
                 _hub.SetPlan(_game, Plan with { Driver = driver.Or(Plan.Driver ?? new()) });
                 _say(Session is null ? "Guardado. Se activará al abrir el juego y se quitará al cerrarlo." : "Hecho. Se quitará al cerrar el juego.");
             }
-            else if (card.Advice.ModId is { } mod) _showMod(mod);
+            else if (card.Advice.ModId is not null) _showMods();
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
@@ -173,13 +166,12 @@ public sealed partial class PerformanceModel : ObservableObject
 
     public void Refresh()
     {
-        var history = _hub.Log.Read(_game.Profile.Id);
         if (Session is { } s)
         {
             _stats = s.Overall;
             Describe(s.State);
         }
-        else if (history.Count > 0)
+        else if (_hub.Log.Read(_game.Profile.Id) is { Count: > 0 } history)
         {
             _stats = history[^1].Stats;
             var verdict = Diagnosis.Explain(history[^1], history);
@@ -201,8 +193,7 @@ public sealed partial class PerformanceModel : ObservableObject
             ? "Permiso concedido. Cierra la sesión de Windows y vuelve a entrar para empezar a medir."
             : "Para medir los FPS, Windows pide un permiso una sola vez. Te añade al grupo «Usuarios del registro de rendimiento», nada más.";
         ShowAdvice();
-        foreach (var p in new[] { nameof(Is30), nameof(Is40), nameof(Is60), nameof(IsCustom), nameof(IsFree), nameof(Auto), nameof(AutoText), nameof(AutoShort), nameof(AdviceInGame), nameof(IsBlurry), nameof(IsStutter) })
-            OnPropertyChanged(p);
+        OnPropertyChanged(string.Empty); // everything that comes from the plan
     }
 
     private void ShowAdvice()
@@ -217,12 +208,12 @@ public sealed partial class PerformanceModel : ObservableObject
             now = settings?.Read() ?? now;
             mods = [.. _hub.ModsOf(_game)?.Installed().Select(m => m.ModId).OfType<string>() ?? []];
             driver = _hub.Handheld.Driver?.Read() ?? new();
+            CanUndo = _hub.CanUndo(_game);
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
 
         // With the game closed, judge by how the driver will be once it opens.
         if (Session is null && Plan.Driver is { } planned) driver = planned.Or(driver);
-        CanUndo = settings?.CanRestore == true || Plan.Driver is not null || _hub.Active is null && _hub.Handheld.Driver?.Changed == true;
 
         Advice.Clear();
         foreach (var a in Advisor.Advise(new(_game.Profile, _stats, driver, now, Plan.Target, _hub.Handheld.Helpers(), mods), Symptom))

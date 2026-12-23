@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using OmniKami.Games;
 using OmniKami.Performance;
 
 namespace OmniKami.Windows;
@@ -89,7 +90,7 @@ public sealed class FrameCapture : IDisposable
         var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (Convert.ToHexString(SHA256.HashData(file)) == Sha256) return file;
         file.Dispose();
-        throw new InvalidOperationException("PresentMon no es el original. No lo ejecuto.");
+        throw new PlayerException("PresentMon no es el original. No lo ejecuto.");
     }
 
     private static string Hash(string path)
@@ -107,6 +108,6 @@ public sealed class FrameReader(int gameProcess)
     public Frame? Line(string line)
     {
         if (PresentMonCsv.IsHeader(line)) { _csv = PresentMonCsv.FromHeader(line); return null; }
-        return _csv?.Parse(line) is { } f && f.ProcessId == gameProcess ? f : null;
+        return _csv?.Parse(line, gameProcess);
     }
 }

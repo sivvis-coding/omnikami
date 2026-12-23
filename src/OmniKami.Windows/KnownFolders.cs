@@ -1,3 +1,5 @@
+using OmniKami.Games;
+
 namespace OmniKami.Windows;
 
 /// <summary>Turns the paths written in game folders into real ones.</summary>
@@ -19,9 +21,7 @@ public static class KnownFolders
         };
         if (string.IsNullOrEmpty(real)) return null;
         // GameChecker refuses strange paths already. This is the second lock: whatever is written, it cannot get out.
-        var inside = Path.TrimEndingDirectorySeparator(Path.GetFullPath(real)) + Path.DirectorySeparatorChar;
-        var full = Path.GetFullPath(Path.Combine(real, rest));
-        return full.StartsWith(inside, StringComparison.OrdinalIgnoreCase) ? full : null;
+        return SafePath.Inside(real, rest);
     }
 
     public static string Downloads() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");

@@ -5,9 +5,17 @@ using OmniKami.Games;
 namespace OmniKami.Windows;
 
 /// <param name="Folder">Where the game is installed, when known.</param>
-public sealed record KnownGame(GameProfile Profile, string? Folder = null, string? Build = null);
+public sealed record KnownGame(GameProfile Profile, string? Folder = null, string? Build = null)
+{
+    /// <summary>The ones with a folder in games/, and everything else that Steam has installed.</summary>
+    public static IEnumerable<KnownGame> From(IReadOnlyList<GameProfile> profiles, IReadOnlyList<InstalledGame> steam) =>
+        profiles.Select(g => (Game: g, Steam: steam.FirstOrDefault(s => s.AppId == g.SteamAppId)))
+            .Select(g => new KnownGame(g.Game, g.Steam?.Folder, g.Steam?.Build))
+            .Concat(steam.Where(s => profiles.All(g => g.SteamAppId != s.AppId))
+                .Select(s => new KnownGame(GameProfile.Generic(s.Name, "", s.AppId), s.Folder, s.Build)));
+}
 public sealed record Program(int Id, string Path, long Memory, bool HasWindow, bool InFront);
-public sealed record RunningGame(KnownGame Game, int ProcessId, string ExePath, bool InFront);
+public sealed record RunningGame(KnownGame Game, int ProcessId, string ExePath);
 
 /// <summary>Notices which game is open and whether the player is looking at it.</summary>
 public static unsafe partial class GameWatcher
@@ -21,32 +29,59 @@ public static unsafe partial class GameWatcher
     /// install folder: the one in front, or the one using most memory, which rules out helpers.
     /// </summary>
     public static RunningGame? Find(IReadOnlyList<KnownGame> games, IReadOnlyList<Program> programs) =>
-        (from game in games
-         from p in programs
-         let name = System.IO.Path.GetFileName(p.Path.Replace('\\', '/'))
-         where game.Profile.Exe.Length > 0
-             ? game.Profile.Exes.Contains(name, StringComparer.OrdinalIgnoreCase)
-             : game.Folder is { } folder && Under(p.Path, folder) && !NotTheGame.Any(n => name.Contains(n, StringComparison.OrdinalIgnoreCase))
-         orderby p.InFront descending, p.HasWindow descending, p.Memory descending
-         select new RunningGame(game, p.Id, p.Path, p.InFront)).FirstOrDefault();
+        Find(games, [.. programs.Select(p => (p, Slashes(p.Path), FileName(p.Path)))]); // once per program, not once per game too
 
-    private static bool Under(string path, string folder) =>
-        path.Replace('\\', '/').StartsWith(folder.Replace('\\', '/').TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
+    private static RunningGame? Find(IReadOnlyList<KnownGame> games, (Program Program, string Path, string Name)[] running) =>
+        (from game in games
+         let folder = game.Folder is { } f ? Slashes(f).TrimEnd('/') + "/" : null
+         from r in running
+         where game.Profile.Exe.Length > 0
+             ? game.Profile.Exes.Contains(r.Name, StringComparer.OrdinalIgnoreCase)
+             : folder is not null && r.Path.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && !NotTheGame.Any(n => r.Name.Contains(n, StringComparison.OrdinalIgnoreCase))
+         orderby r.Program.InFront descending, r.Program.HasWindow descending, r.Program.Memory descending
+         select new RunningGame(game, r.Program.Id, r.Program.Path)).FirstOrDefault();
+
+    /// <summary>The last part of a Windows path, also when the tests run on Linux.</summary>
+    public static string FileName(string path) => System.IO.Path.GetFileName(Slashes(path));
+    private static string Slashes(string path) => path.Replace('\\', '/');
 
     /// <summary>Everything running that has a path we may read. System programs are left out by Windows itself.</summary>
     public static IReadOnlyList<Program> Programs()
     {
         GetWindowThreadProcessId(GetForegroundWindow(), out uint front);
         var found = new List<Program>();
+        var windows = WithWindow();
         foreach (var p in Process.GetProcesses())
         {
             using (p)
             {
-                try { if (PathOf(p.Id) is { } path) found.Add(new(p.Id, path, p.WorkingSet64, p.MainWindowHandle != 0, p.Id == front)); }
+                try { if (PathOf(p.Id) is { } path) found.Add(new(p.Id, path, p.WorkingSet64, windows.Contains(p.Id), p.Id == front)); }
                 catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } // closed meanwhile
             }
         }
         return found;
+    }
+
+    // Process.MainWindowHandle goes through every window again for each process. Once is enough.
+    private static HashSet<int> WithWindow()
+    {
+        _seen = [];
+        EnumWindows(&See, 0);
+        return _seen;
+    }
+
+    [ThreadStatic] private static HashSet<int>? _seen;
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
+    private static int See(nint window, nint _)
+    {
+        const uint Owner = 4;
+        if (IsWindowVisible(window) && GetWindow(window, Owner) == 0)
+        {
+            GetWindowThreadProcessId(window, out uint process);
+            _seen!.Add((int)process);
+        }
+        return 1; // go on
     }
 
     /// <summary>Cheap check for while a game is open: whether it still is, and whether it is in front.</summary>
@@ -71,6 +106,9 @@ public static unsafe partial class GameWatcher
         finally { CloseHandle(h); }
     }
 
+    [LibraryImport("user32.dll")] private static partial int EnumWindows(delegate* unmanaged[Stdcall]<nint, nint, int> callback, nint parameter);
+    [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsWindowVisible(nint window);
+    [LibraryImport("user32.dll")] private static partial nint GetWindow(nint window, uint relation);
     [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")] private static partial uint GetWindowThreadProcessId(nint window, out uint process);
     [LibraryImport("kernel32.dll")] private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint id);

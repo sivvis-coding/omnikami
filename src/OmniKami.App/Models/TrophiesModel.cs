@@ -61,7 +61,7 @@ public sealed partial class TrophiesModel : ObservableObject
             if (!Write(p => p.Set(s.Id, p[s.Id] with { Note = value.Length > 0 ? value : null }))) return;
             // Not Show(): it would take the focus away while writing.
             Rows = [.. Rows.Select(r => r.Id == s.Id ? r with { View = r.View with { Mark = _list.Progress[r.Id] } } : r)];
-            SelectQuietly(s.Id);
+            Selected = Rows.First(r => r.Id == s.Id);
             _hub.TellMarked(_game);
         }
     }
@@ -158,6 +158,4 @@ public sealed partial class TrophiesModel : ObservableObject
         Nothing = Rows.Count > 0 ? "" : total == 0 ? Nothing : Filter == TrophyFilter.Missing ? "¡Los tienes todos!" : "No hay ninguno aquí.";
         OnPropertyChanged(string.Empty);
     }
-
-    private void SelectQuietly(string id) => Selected = Rows.First(r => r.Id == id);
 }

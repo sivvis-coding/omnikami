@@ -13,6 +13,12 @@ public partial class MainWindow : PadWindow
     protected override void ChangeTab(int by) => Model?.MoveTab(by);
     protected override bool Back() => Model?.Back() == true;
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && Model is { } model) model.Shown = IsVisible;
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
