@@ -1,0 +1,140 @@
+using System.Text.Json;
+using OmniKami.Games;
+
+namespace OmniKami.Games.Tests;
+
+public class GameCatalogTests
+{
+    private const string Good = """
+        { "id": "demo", "name": "Demo", "exe": "Demo.exe", "steamAppId": 10, "antiCheat": "none",
+          "settings": { "path": "%LOCALAPPDATA%/Demo/config.xml", "format": "xml",
+            "withEveryChange": { "preset": "CUSTOM" },
+            "options": {
+              "preset": { "key": "PRESET", "values": ["LOW", "CUSTOM"] },
+              "renderScaleMin": { "key": "MIN", "min": 25, "max": 100, "step": 5 },
+              "frameGeneration": { "key": "FG", "values": ["OFF", "FSR"], "off": "OFF" } } },
+          "recipes": { "blurry": [ { "title": "Sube el mínimo", "why": "Porque sí.", "set": { "renderScaleMin": "60" } } ] } }
+        """;
+    private const string Mods = """
+        { "mods": [ { "id": "smooth", "name": "Smooth", "what": "x", "url": "https://example.com", "files": ["dinput8.dll"], "needs": { "frameGeneration": "OFF" } } ] }
+        """;
+
+    private static GameFolder Folder(string game, string name = "demo", string? mods = null, string? trophies = null) => new(name, f => f switch
+    {
+        "game.json" => game, "mods.json" => mods, "trophies.json" => trophies, _ => null,
+    });
+    private static string OnlyError(GameFolder f) => Assert.Single(GameCatalog.Load([f]).Errors).ToString();
+
+    [Fact]
+    public void Reads_a_complete_folder()
+    {
+        var c = GameCatalog.Load([Folder(Good, mods: Mods, trophies: """{ "trophies": { "A1": { "how": "Gana.", "missable": true } } }""")]);
+        Assert.Empty(c.Errors);
+        var g = Assert.Single(c.Games);
+        Assert.Equal("MIN", g.Settings!.Options[Option.RenderScaleMin].Key);
+        Assert.Equal("60", g.Recipes[Symptom.Blurry][0].Set![Option.RenderScaleMin]);
+        Assert.True(g.Trophies["A1"].Missable);
+    }
+
+    [Fact]
+    public void A_broken_folder_does_not_hide_the_others()
+    {
+        var c = GameCatalog.Load([Folder("{ nope", "bad"), Folder(Good)]);
+        Assert.Equal("demo", Assert.Single(c.Games).Id);
+        Assert.Contains("not valid JSON near line 1", Assert.Single(c.Errors).Problem);
+    }
+
+    [Theory]
+    [InlineData("\"antiCheat\"", "\"antiCheet\"", "'antiCheet' is not a known field")]
+    [InlineData("\"none\"", "\"nope\"", "not one of the accepted ones")]
+    [InlineData("\"exe\": \"Demo.exe\", ", "", "missing: 'exe'")]
+    [InlineData("Demo.exe", "bin/Demo.exe", "without folders")]
+    [InlineData("\"id\": \"demo\"", "\"id\": \"other\"", "name of the folder")]
+    [InlineData("%LOCALAPPDATA%/Demo/", "C:/Users/me/", "must start with")]
+    [InlineData("/Demo/config.xml", "/../config.xml", "cannot contain '..'")]
+    [InlineData("config.xml", "SAVEDATA.BIN", "Saved games are off limits")]
+    [InlineData("\"60\"", "\"61\"", "'61' is not one of the accepted values")]
+    [InlineData("{ \"renderScaleMin\": \"60\"", "{ \"shadows\": \"LOW\"", "not mapped")]
+    [InlineData(", \"off\": \"OFF\"", "", "two at once")]
+    public void Says_what_is_wrong_and_how_to_fix_it(string text, string replacement, string expected)
+    {
+        var c = GameCatalog.Load([Folder(Good.Replace(text, replacement))]);
+        Assert.Empty(c.Games);
+        Assert.Contains(c.Errors, e => e.ToString().Contains(expected));
+    }
+
+    [Theory]
+    [InlineData("https://example.com", "http://example.com", "https link")]
+    [InlineData("https://example.com", "javascript:alert(1)", "https link")]
+    [InlineData("dinput8.dll", "../dinput8.dll", "inside the game folder")]
+    [InlineData("dinput8.dll", "C:/Windows/a.dll", "inside the game folder")]
+    [InlineData("dinput8.dll", "setup.exe", "is a program")]
+    public void Refuses_dangerous_mods(string text, string replacement, string expected) =>
+        Assert.Contains(expected, OnlyError(Folder(Good, mods: Mods.Replace(text, replacement))));
+
+    [Fact]
+    public void Two_folders_for_the_same_game_are_reported() =>
+        Assert.Contains("already covers this game", OnlyErrorOf(Folder(Good), Folder(Good.Replace("\"id\": \"demo\"", "\"id\": \"demo2\""), "demo2")));
+    private static string OnlyErrorOf(params GameFolder[] f) => Assert.Single(GameCatalog.Load(f).Errors).ToString();
+
+    [Fact]
+    public void A_local_folder_replaces_the_built_in_one()
+    {
+        var c = GameCatalog.Load([Folder(Good)], [Folder(Good.Replace("\"name\": \"Demo\"", "\"name\": \"Mine\""))]);
+        Assert.Empty(c.Errors);
+        Assert.Equal("Mine", Assert.Single(c.Games).Name);
+    }
+
+    [Theory]
+    [InlineData("Game Name: Edition.exe", null, "game-name-edition")]
+    [InlineData("x.exe", 42, "steam-42")]
+    public void Any_game_works_without_a_folder(string exe, int? app, string id)
+    {
+        var g = GameProfile.Generic("X", exe, app);
+        Assert.Equal(id, g.Id);
+        Assert.False(g.Tailored);
+    }
+
+    // --- the real folders and their schemas ---
+
+    private static string Root()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(d!.FullName, "OmniKami.slnx"))) d = d.Parent;
+        return d.FullName;
+    }
+
+    [Fact]
+    public void Every_game_in_the_repository_is_valid()
+    {
+        var folders = GameFolder.InDirectory(Path.Combine(Root(), "games")).ToArray();
+        var c = GameCatalog.Load(folders);
+        Assert.Empty(c.Errors);
+        Assert.Equal(folders.Length, c.Games.Count);
+        Assert.All(folders, f => Assert.True(f.Read("README.md") is not null, $"{f.Name} has no README.md with its sources."));
+    }
+
+    [Theory]
+    [InlineData("game", typeof(SettingsFile), "/properties/settings")]
+    [InlineData("game", typeof(OptionMap), "/$defs/option")]
+    [InlineData("game", typeof(RecipeStep), "/$defs/step")]
+    [InlineData("game", typeof(When), "/$defs/step/properties/when")]
+    [InlineData("mods", typeof(ModInfo), "/properties/mods/items")]
+    [InlineData("trophies", typeof(TrophyGuide), "/properties/trophies/additionalProperties")]
+    public void Schemas_list_the_same_fields_as_the_code(string schema, Type type, string at)
+    {
+        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "schemas", $"{schema}.schema.json")));
+        var node = at.Split('/', StringSplitOptions.RemoveEmptyEntries).Aggregate(json.RootElement, (n, p) => n.GetProperty(p));
+        Assert.Equal(type.GetProperties().Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name)).Order(),
+            node.GetProperty("properties").EnumerateObject().Select(p => p.Name).Order());
+    }
+
+    [Fact]
+    public void The_schema_explains_every_option()
+    {
+        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "schemas", "game.schema.json")));
+        var options = json.RootElement.GetProperty("properties").GetProperty("settings").GetProperty("properties").GetProperty("options").GetProperty("properties");
+        Assert.Equal(Enum.GetNames<Option>().Select(JsonNamingPolicy.CamelCase.ConvertName).Order(), options.EnumerateObject().Select(p => p.Name).Order());
+        Assert.All(options.EnumerateObject(), p => Assert.NotEmpty(p.Value.GetProperty("description").GetString()!));
+    }
+}

@@ -24,8 +24,15 @@ Each module has a short `README.md` with what it offers and what it must not do.
 - Text the player sees is in Spanish. Code, comments and docs are in English.
 - No tokens, keys or passwords, ever. The app does not need any.
 
+## Adding a game
+
+Follow [`docs/add-a-game.md`](docs/add-a-game.md). It is data only: do not touch `src/`.
+
 ## Commands
 
 ```
-dotnet test
+dotnet test                                                   # everything
+dotnet test tests/OmniKami.Games.Tests                        # one module
+dotnet run --project tools/OmniKami.Cli -- new-game <app-id>  # start a game folder
+dotnet run --project tools/OmniKami.Cli -- check-game <id>    # check it
 ```

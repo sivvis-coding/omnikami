@@ -1,0 +1,372 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "nioh-3",
+  "name": "Nioh 3",
+  "exe": "Nioh3.exe",
+  "steamAppId": 3681010,
+  "antiCheat": "unknown",
+  "settings": {
+    "path": "%LOCALAPPDATA%/KoeiTecmo/NIOH3/config.xml",
+    "format": "xml",
+    "withEveryChange": {
+      "preset": "CUSTOM"
+    },
+    "options": {
+      "preset": {
+        "key": "PRESET",
+        "values": [
+          "CUSTOM",
+          "LIGHTEST_PERFORMANCE",
+          "LIGHT_PERFORMANCE",
+          "STANDARD",
+          "HIGH_QUALITY",
+          "HIGHEST_QUALITY"
+        ]
+      },
+      "displayMode": {
+        "key": "DISP_MODE",
+        "values": [
+          "WINDOWED",
+          "BORDERLESS"
+        ]
+      },
+      "vsync": {
+        "key": "VSYNC",
+        "values": [
+          "OFF",
+          "ON"
+        ],
+        "on": "ON",
+        "off": "OFF"
+      },
+      "hdr": {
+        "key": "HDR",
+        "values": [
+          "OFF",
+          "ON"
+        ],
+        "on": "ON",
+        "off": "OFF"
+      },
+      "frameCap": {
+        "key": "REN_FPS",
+        "values": [
+          "30",
+          "60",
+          "120"
+        ]
+      },
+      "dynamicFps": {
+        "key": "DYNAMIC_FPS",
+        "values": [
+          "OFF",
+          "ON"
+        ],
+        "on": "ON",
+        "off": "OFF"
+      },
+      "frameGeneration": {
+        "key": "FRAME_GENERATION",
+        "values": [
+          "OFF",
+          "DLSS",
+          "FSR",
+          "XeSS"
+        ],
+        "off": "OFF"
+      },
+      "upscaler": {
+        "key": "RESOLUTION_SCALING",
+        "values": [
+          "OFF",
+          "DLSS",
+          "FSR",
+          "XESS"
+        ],
+        "off": "OFF"
+      },
+      "sharpness": {
+        "key": "FSR_SHARPNESS",
+        "values": [
+          "0.0",
+          "0.1",
+          "0.2",
+          "0.3",
+          "0.4",
+          "0.5",
+          "0.6",
+          "0.7",
+          "0.8",
+          "0.9",
+          "1.0"
+        ]
+      },
+      "renderScale": {
+        "key": "REN_RAT",
+        "min": 25,
+        "max": 100,
+        "step": 5
+      },
+      "dynamicResolution": {
+        "key": "DYNAMIC_RESOLUTION",
+        "values": [
+          "OFF",
+          "30FPS",
+          "45FPS",
+          "60FPS",
+          "75FPS",
+          "90FPS",
+          "105FPS",
+          "120FPS"
+        ],
+        "off": "OFF"
+      },
+      "renderScaleMin": {
+        "key": "DYNAMIC_RENDER_RATIO_MIN",
+        "min": 25,
+        "max": 100,
+        "step": 5
+      },
+      "renderScaleMax": {
+        "key": "DYNAMIC_RENDER_RATIO_MAX",
+        "min": 25,
+        "max": 100,
+        "step": 5
+      },
+      "globalIllumination": {
+        "key": "GI",
+        "values": [
+          "LIGHTEST",
+          "LIGHT",
+          "STANDARD",
+          "HIGH",
+          "VERY_HIGH",
+          "HIGHEST"
+        ]
+      },
+      "ambientOcclusion": {
+        "key": "AMBIENT_OCCLUSION",
+        "values": [
+          "OFF",
+          "LIGHTEST",
+          "LIGHT",
+          "STANDARD",
+          "HIGH",
+          "HIGHEST"
+        ],
+        "off": "OFF"
+      },
+      "shadows": {
+        "key": "SHADOW_QUAL",
+        "values": [
+          "LIGHTEST",
+          "LIGHT",
+          "STANDARD",
+          "HIGH",
+          "HIGHEST"
+        ]
+      },
+      "reflections": {
+        "key": "SSR",
+        "values": [
+          "OFF",
+          "LIGHTEST",
+          "LIGHT",
+          "STANDARD",
+          "HIGH",
+          "HIGHEST"
+        ],
+        "off": "OFF"
+      },
+      "volumetrics": {
+        "key": "VOLUMETRIC",
+        "values": [
+          "LIGHTEST",
+          "LIGHT",
+          "STANDARD",
+          "HIGH"
+        ]
+      },
+      "effects": {
+        "key": "VISUAL_EFFECT",
+        "values": [
+          "LIMITED",
+          "NORMAL"
+        ]
+      },
+      "textures": {
+        "key": "MODEL_TEX_QUAL",
+        "values": [
+          "LIGHTEST",
+          "LIGHT",
+          "STANDARD",
+          "HIGH",
+          "HIGHEST"
+        ]
+      },
+      "drawDistance": {
+        "key": "MODEL_DRAW",
+        "values": [
+          "FEW",
+          "NORMAL",
+          "MANY"
+        ]
+      },
+      "animationDistance": {
+        "key": "MOTION_QUALITY",
+        "values": [
+          "LIGHT",
+          "STANDARD",
+          "HIGH"
+        ]
+      },
+      "vegetation": {
+        "key": "GRASS_DENSITY",
+        "values": [
+          "LOWEST",
+          "LOW",
+          "NORMAL",
+          "HIGH"
+        ]
+      },
+      "terrain": {
+        "key": "LANDSCAPE_QUALITY",
+        "values": [
+          "LIGHTEST",
+          "LIGHT",
+          "NORMAL",
+          "HIGH",
+          "ULTRA"
+        ]
+      },
+      "motionBlur": {
+        "key": "MOTION_BLUR",
+        "values": [
+          "OFF",
+          "LIGHTEST",
+          "LIGHT",
+          "STANDARD",
+          "HIGH",
+          "HIGHEST"
+        ],
+        "off": "OFF"
+      },
+      "depthOfField": {
+        "key": "DEPTH_OF_FIELD",
+        "values": [
+          "OFF",
+          "ON"
+        ],
+        "on": "ON",
+        "off": "OFF"
+      },
+      "chromaticAberration": {
+        "key": "CHROMATIC_ABERRATION",
+        "values": [
+          "OFF",
+          "ON"
+        ],
+        "on": "ON",
+        "off": "OFF"
+      },
+      "filmGrain": {
+        "key": "NOISE_FILTER",
+        "values": [
+          "OFF",
+          "ON"
+        ],
+        "on": "ON",
+        "off": "OFF"
+      }
+    }
+  },
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Sube la resolución mínima",
+        "why": "El juego baja la resolución por su cuenta para ganar FPS, y puede llegar al 25 %. Con un mínimo del 60 % deja de verse borroso.",
+        "set": {
+          "upscaler": "FSR",
+          "renderScaleMin": "60",
+          "renderScaleMax": "100"
+        },
+        "source": "https://www.rpgsite.net/feature/19502-nioh-3-steam-deck-full-game-recommended-settings-rog-ally-ps5-performance"
+      },
+      {
+        "title": "Baja la iluminación global",
+        "why": "Es lo que más le cuesta a la gráfica. Al bajarla queda margen para mantener más resolución.",
+        "set": {
+          "globalIllumination": "LIGHT",
+          "volumetrics": "LIGHT"
+        },
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://wccftech.com/how-to/nioh-3-pc-graphics-tuning-guide-how-to-get-the-best-experience-on-pc/"
+      },
+      {
+        "title": "Quita los desenfoques",
+        "why": "Desenfoque de movimiento, de fondo, bordes de color y grano ablandan la imagen, y en una pantalla de 7 pulgadas se nota más.",
+        "set": {
+          "motionBlur": "OFF",
+          "depthOfField": "OFF",
+          "chromaticAberration": "OFF",
+          "filmGrain": "OFF"
+        },
+        "source": "https://github.com/AhmxdNYC/Nioh-3-Engine/blob/HEAD/research/settings.md"
+      },
+      {
+        "title": "Añade un poco de nitidez",
+        "why": "La nitidez de FSR recupera detalle casi gratis. Si la usas, deja RIS apagado para no pasarte.",
+        "set": {
+          "sharpness": "0.5"
+        },
+        "source": "https://github.com/AhmxdNYC/Nioh-3-Engine/blob/HEAD/research/settings.md"
+      },
+      {
+        "title": "Prueba OptiScaler",
+        "why": "Cambia el escalador del juego por uno más moderno. Es lo que más puede mejorar la imagen, pero también lo más delicado: déjalo para el final.",
+        "mod": "optiscaler",
+        "source": "https://github.com/optiscaler/OptiScaler/wiki/Nioh-3"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Instala nioh3fps",
+        "why": "El juego calcula a 120 pasos por segundo. Por debajo de 120 FPS unos fotogramas avanzan más que otros y se nota al girar la cámara. Este mod lo iguala.",
+        "mod": "nioh3fps",
+        "source": "https://github.com/yogesh1239/nioh3fps"
+      },
+      {
+        "title": "Descarga al procesador",
+        "why": "Dibujar menos objetos lejanos y animar menos a los enemigos del fondo es lo que más alivia al procesador.",
+        "set": {
+          "drawDistance": "NORMAL",
+          "animationDistance": "STANDARD"
+        },
+        "when": {
+          "limitedBy": "cpu"
+        },
+        "source": "https://github.com/AhmxdNYC/Nioh-3-Engine/blob/HEAD/research/settings.md"
+      },
+      {
+        "title": "Descarga a la gráfica",
+        "why": "Con la gráfica al límite cualquier combate provoca un tirón. Iluminación, oclusión y reflejos son lo más caro.",
+        "set": {
+          "globalIllumination": "LIGHT",
+          "ambientOcclusion": "LIGHT",
+          "reflections": "LIGHT"
+        },
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://wccftech.com/how-to/nioh-3-pc-graphics-tuning-guide-how-to-get-the-best-experience-on-pc/"
+      },
+      {
+        "title": "Dale una vuelta a la zona",
+        "why": "Parte de los parones salen la primera vez que aparece cada efecto, porque el juego lo está preparando. No se repiten después.",
+        "source": "https://github.com/AhmxdNYC/Nioh-3-Engine/blob/HEAD/docs/WHY_NIOH_RUNS_BADLY.md"
+      }
+    ]
+  }
+}

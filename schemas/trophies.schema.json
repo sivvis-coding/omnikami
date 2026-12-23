@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OmniKami trophies",
+  "description": "games/<id>/trophies.json. 'omnikami new-game' writes the list. Names, descriptions and percentages come from Steam: here goes only what Steam does not say.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "trophies"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "trophies": {
+      "type": "object",
+      "description": "By Steam's internal name, such as ACH_001.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Official English name, only to make this file readable."
+          },
+          "how": {
+            "type": "string",
+            "description": "How to get it, in Spanish, in your own words, one to three sentences. Do not copy guides."
+          },
+          "when": {
+            "type": "string",
+            "description": "When to go for it, in Spanish, a few words. Example: 'Después de terminar el juego'."
+          },
+          "missable": {
+            "type": "boolean",
+            "description": "Whether it can be missed for good. Leave out unless a source says so."
+          },
+          "source": {
+            "type": "string",
+            "description": "Page that supports it.",
+            "format": "uri",
+            "pattern": "^https://"
+          }
+        }
+      }
+    }
+  }
+}

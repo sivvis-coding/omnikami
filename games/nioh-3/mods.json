@@ -1,0 +1,61 @@
+{
+  "$schema": "../../schemas/mods.schema.json",
+  "mods": [
+    {
+      "id": "nioh3fps",
+      "name": "nioh3fps",
+      "what": "Movimiento uniforme por debajo de 120 FPS: menos tirones al girar la cámara.",
+      "url": "https://github.com/yogesh1239/nioh3fps/releases",
+      "files": [
+        "dinput8.dll",
+        "nioh3fps.ini"
+      ],
+      "testedWith": "3.00.01",
+      "risk": "Tiene fallos conocidos en las venas espirituales. Se apaga solo en las partidas en línea, según su autor.",
+      "afterInstall": "Al empezar a jugar aparece «nioh3fps ON» arriba a la derecha. Con F10 lo enciendes y apagas para comparar.",
+      "needs": {
+        "frameGeneration": "OFF"
+      },
+      "conflictsWith": [
+        "nioh3fix"
+      ],
+      "source": "https://github.com/yogesh1239/nioh3fps"
+    },
+    {
+      "id": "nioh3fix",
+      "name": "Nioh3Fix",
+      "what": "Permite otras resoluciones y ajustar a qué distancia se ve el detalle.",
+      "url": "https://codeberg.org/Lyall/Nioh3Fix/releases",
+      "files": [
+        "dinput8.dll",
+        "Nioh3Fix.asi",
+        "Nioh3Fix.ini"
+      ],
+      "testedWith": "2.00.02",
+      "risk": "Se hizo para una versión anterior del juego. Con la 3.00 está sin confirmar.",
+      "afterInstall": "Se configura en el fichero Nioh3Fix.ini de la carpeta del juego.",
+      "conflictsWith": [
+        "nioh3fps"
+      ]
+    },
+    {
+      "id": "optiscaler",
+      "name": "OptiScaler",
+      "what": "Cambia el escalador del juego por versiones más nuevas de FSR o XeSS, para una imagen más definida.",
+      "url": "https://github.com/optiscaler/OptiScaler/releases",
+      "files": [
+        "dxgi.dll",
+        "OptiScaler.ini"
+      ],
+      "rename": {
+        "OptiScaler.dll": "dxgi.dll"
+      },
+      "risk": "Probado en Nioh 3 con otra gráfica, no con la de esta consola. Con la entrada DLSS el juego se cierra al arrancar.",
+      "afterInstall": "En el juego elige XeSS como escalador. El menú de OptiScaler se abre con la tecla Insert.",
+      "needs": {
+        "upscaler": "XESS"
+      },
+      "source": "https://github.com/optiscaler/OptiScaler/wiki/Nioh-3"
+    }
+  ]
+}

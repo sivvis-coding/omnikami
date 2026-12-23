@@ -1,0 +1,392 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OmniKami game",
+  "description": "games/<id>/game.json. If you do not know something, leave the field out. Never guess.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "exe"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "description": "Name of the folder: lowercase letters, digits and dashes.",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "description": "Name of the game as in the store."
+    },
+    "exe": {
+      "type": "string",
+      "description": "File name of the running game, without folders. Task Manager › Details shows it. Not the launcher.",
+      "pattern": "^[^/\\\\]+\\.[eE][xX][eE]$"
+    },
+    "steamAppId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number in the Steam store address. Leave out if the game is not on Steam."
+    },
+    "antiCheat": {
+      "enum": [
+        "unknown",
+        "none",
+        "present"
+      ],
+      "default": "unknown",
+      "description": "'present' blocks mods, because they can get the player banned. Use 'none' only with a source that says so."
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "format",
+        "options"
+      ],
+      "description": "Where the game keeps its graphics options. Leave out if it does not use a text file.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Settings file. Must start with %LOCALAPPDATA%, %APPDATA%, %DOCUMENTS% or %GAME% (the folder of the exe). Forward slashes.",
+          "pattern": "^%(LOCALAPPDATA|APPDATA|DOCUMENTS|GAME)%/"
+        },
+        "format": {
+          "enum": [
+            "xml",
+            "ini",
+            "json"
+          ],
+          "description": "Format of the file, whatever its extension."
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Maps the common names to the names this game uses. Only the ones the game has.",
+          "properties": {
+            "preset": {
+              "$ref": "#/$defs/option",
+              "description": "Global quality preset. Usually has a 'custom' value that must be set when anything else changes (see withEveryChange)."
+            },
+            "displayMode": {
+              "$ref": "#/$defs/option",
+              "description": "Windowed, borderless or exclusive full screen."
+            },
+            "vsync": {
+              "$ref": "#/$defs/option",
+              "description": "Vertical sync."
+            },
+            "hdr": {
+              "$ref": "#/$defs/option",
+              "description": "High dynamic range output."
+            },
+            "frameCap": {
+              "$ref": "#/$defs/option",
+              "description": "The game's own frame rate limit. List the values as the game writes them."
+            },
+            "dynamicFps": {
+              "$ref": "#/$defs/option",
+              "description": "Lets the game run at a variable rate while keeping the right speed. Matters in games that go into slow motion when they miss their target."
+            },
+            "frameGeneration": {
+              "$ref": "#/$defs/option",
+              "description": "Generated frames (FSR, DLSS, XeSS). 'off' is required."
+            },
+            "upscaler": {
+              "$ref": "#/$defs/option",
+              "description": "Upscaling method (FSR, DLSS, XeSS, TSR…). 'off' is required."
+            },
+            "upscalerQuality": {
+              "$ref": "#/$defs/option",
+              "description": "Upscaler mode: quality, balanced, performance…"
+            },
+            "sharpness": {
+              "$ref": "#/$defs/option",
+              "description": "Sharpening applied by the game or its upscaler."
+            },
+            "renderScale": {
+              "$ref": "#/$defs/option",
+              "description": "Internal resolution as a percentage of the output."
+            },
+            "dynamicResolution": {
+              "$ref": "#/$defs/option",
+              "description": "Lowers the internal resolution by itself to hold a frame rate."
+            },
+            "renderScaleMin": {
+              "$ref": "#/$defs/option",
+              "description": "Lowest internal resolution that dynamic resolution may use. Too low is a common cause of a blurry image."
+            },
+            "renderScaleMax": {
+              "$ref": "#/$defs/option",
+              "description": "Highest internal resolution that dynamic resolution may use."
+            },
+            "globalIllumination": {
+              "$ref": "#/$defs/option",
+              "description": "Indirect light. Often the most expensive option."
+            },
+            "ambientOcclusion": {
+              "$ref": "#/$defs/option",
+              "description": "Soft contact shadows."
+            },
+            "shadows": {
+              "$ref": "#/$defs/option",
+              "description": "Shadow quality."
+            },
+            "reflections": {
+              "$ref": "#/$defs/option",
+              "description": "Screen-space or ray-traced reflections."
+            },
+            "volumetrics": {
+              "$ref": "#/$defs/option",
+              "description": "Fog, clouds and light shafts."
+            },
+            "effects": {
+              "$ref": "#/$defs/option",
+              "description": "Particles and visual effects."
+            },
+            "textures": {
+              "$ref": "#/$defs/option",
+              "description": "Texture quality. Costs memory, hardly any speed."
+            },
+            "drawDistance": {
+              "$ref": "#/$defs/option",
+              "description": "How many objects are drawn and how far. Mostly costs CPU."
+            },
+            "animationDistance": {
+              "$ref": "#/$defs/option",
+              "description": "How far characters keep moving at full rate. Costs CPU."
+            },
+            "vegetation": {
+              "$ref": "#/$defs/option",
+              "description": "Grass and foliage density."
+            },
+            "terrain": {
+              "$ref": "#/$defs/option",
+              "description": "Ground detail and tessellation."
+            },
+            "motionBlur": {
+              "$ref": "#/$defs/option",
+              "description": "Blur when the camera or characters move."
+            },
+            "depthOfField": {
+              "$ref": "#/$defs/option",
+              "description": "Blur of what is out of focus."
+            },
+            "chromaticAberration": {
+              "$ref": "#/$defs/option",
+              "description": "Coloured fringes at the edges of the screen. Softens the image."
+            },
+            "filmGrain": {
+              "$ref": "#/$defs/option",
+              "description": "Noise over the image."
+            }
+          }
+        },
+        "withEveryChange": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "preset",
+              "displayMode",
+              "vsync",
+              "hdr",
+              "frameCap",
+              "dynamicFps",
+              "frameGeneration",
+              "upscaler",
+              "upscalerQuality",
+              "sharpness",
+              "renderScale",
+              "dynamicResolution",
+              "renderScaleMin",
+              "renderScaleMax",
+              "globalIllumination",
+              "ambientOcclusion",
+              "shadows",
+              "reflections",
+              "volumetrics",
+              "effects",
+              "textures",
+              "drawDistance",
+              "animationDistance",
+              "vegetation",
+              "terrain",
+              "motionBlur",
+              "depthOfField",
+              "chromaticAberration",
+              "filmGrain"
+            ]
+          },
+          "description": "Options to set whenever any other changes. Typically the preset, to 'custom'."
+        }
+      }
+    },
+    "recipes": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What to do about each symptom, in the order the player should try it. Cheapest and most effective first.",
+      "properties": {
+        "blurry": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "description": "The image is soft or smeared."
+        },
+        "stutter": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "description": "Hitches or uneven motion, even with good FPS."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "description": "Either 'values', or 'min' and 'max'.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Where it is in the file. xml: element name, or 'Parent/Name', or 'Parent/@attribute'. ini: 'Section/Key'. json: 'a/b/c'."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Accepted values, exactly as the game writes them, from lowest to highest."
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "on": {
+          "type": "string",
+          "description": "The value that means 'on', for switches."
+        },
+        "off": {
+          "type": "string",
+          "description": "The value that means 'off'."
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "why"
+      ],
+      "description": "One change. With 'set' the app applies it, with 'mod' it points to mods.json, with neither it is an instruction.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What to do, in Spanish, a few words. Example: 'Sube la resolución mínima'."
+        },
+        "why": {
+          "type": "string",
+          "description": "Why it helps, in Spanish, one or two plain sentences."
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "preset",
+              "displayMode",
+              "vsync",
+              "hdr",
+              "frameCap",
+              "dynamicFps",
+              "frameGeneration",
+              "upscaler",
+              "upscalerQuality",
+              "sharpness",
+              "renderScale",
+              "dynamicResolution",
+              "renderScaleMin",
+              "renderScaleMax",
+              "globalIllumination",
+              "ambientOcclusion",
+              "shadows",
+              "reflections",
+              "volumetrics",
+              "effects",
+              "textures",
+              "drawDistance",
+              "animationDistance",
+              "vegetation",
+              "terrain",
+              "motionBlur",
+              "depthOfField",
+              "chromaticAberration",
+              "filmGrain"
+            ]
+          },
+          "description": "Options and the value to give them."
+        },
+        "mod": {
+          "type": "string",
+          "description": "Id of a mod in mods.json."
+        },
+        "when": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Show it only if all of these are true.",
+          "properties": {
+            "limitedBy": {
+              "enum": [
+                "gpu",
+                "cpu"
+              ],
+              "description": "What holds the game back."
+            },
+            "realFpsAtLeast": {
+              "type": "number",
+              "description": "FPS the game really renders, without generated frames."
+            },
+            "realFpsBelow": {
+              "type": "number",
+              "description": "FPS the game really renders, without generated frames."
+            }
+          }
+        },
+        "source": {
+          "type": "string",
+          "description": "Page that supports it.",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "tested": {
+          "type": "boolean",
+          "default": false,
+          "description": "True only if somebody confirmed it on the ROG Xbox Ally X."
+        }
+      }
+    }
+  }
+}

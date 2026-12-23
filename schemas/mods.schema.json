@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OmniKami mods",
+  "description": "games/<id>/mods.json. OmniKami never downloads mods: it opens the page and installs what the player downloads.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mods"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "mods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "what",
+          "url",
+          "files"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Lowercase letters, digits and dashes.",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the mod."
+          },
+          "what": {
+            "type": "string",
+            "description": "What it improves, in Spanish, one sentence."
+          },
+          "url": {
+            "type": "string",
+            "description": "Page where the player downloads it. The author's own page.",
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "Main files it adds, with their final names, relative to where it is installed. Used to recognise the download and to detect clashes. No programs."
+          },
+          "rename": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Files that change name when installed: {\"name in the download\": \"name in the game\"}. The new name must be in 'files'."
+          },
+          "into": {
+            "type": "string",
+            "description": "Subfolder of the game where it goes. Leave out for next to the exe."
+          },
+          "testedWith": {
+            "type": "string",
+            "description": "Game version it is known to work with."
+          },
+          "risk": {
+            "type": "string",
+            "description": "What can go wrong, in Spanish."
+          },
+          "afterInstall": {
+            "type": "string",
+            "description": "What the player must do afterwards, in Spanish."
+          },
+          "needs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "preset",
+                "displayMode",
+                "vsync",
+                "hdr",
+                "frameCap",
+                "dynamicFps",
+                "frameGeneration",
+                "upscaler",
+                "upscalerQuality",
+                "sharpness",
+                "renderScale",
+                "dynamicResolution",
+                "renderScaleMin",
+                "renderScaleMax",
+                "globalIllumination",
+                "ambientOcclusion",
+                "shadows",
+                "reflections",
+                "volumetrics",
+                "effects",
+                "textures",
+                "drawDistance",
+                "animationDistance",
+                "vegetation",
+                "terrain",
+                "motionBlur",
+                "depthOfField",
+                "chromaticAberration",
+                "filmGrain"
+              ]
+            },
+            "description": "Options that must have this value while the mod is installed."
+          },
+          "conflictsWith": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of mods in this file that cannot be installed at the same time."
+          },
+          "source": {
+            "type": "string",
+            "description": "Page that supports what is said here, if it is not the url.",
+            "format": "uri",
+            "pattern": "^https://"
+          }
+        }
+      }
+    }
+  }
+}
