@@ -18,11 +18,16 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public string? Archive { get; init; }
     public ModInfo? Info { get; init; }
     public InstalledMod? Installed { get; init; }
+    /// <summary>The player put it there without this app.</summary>
+    public bool ByHand { get; init; }
+    public bool Present => Installed is not null || ByHand;
 
-    public bool CanOpen => Url is not null && Installed is null;
+    public bool CanOpen => Url is not null && !Present;
     public bool CanInstall => Archive is not null && Installed is null;
     public bool CanRemove => Installed is not null;
-    public string State => Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo." : Installed is not null ? "Instalado" : Archive is not null ? "Descargado, listo para instalar" : "Descárgalo desde su página y vuelve aquí";
+    public string State => ByHand && Installed is null
+        ? CanInstall ? "Ya lo tienes, puesto a mano. Si instalas el que has descargado, al quitarlo volverá el tuyo." : "Puesto a mano. Lo tengo en cuenta, pero no lo quito: no sé qué había antes."
+        : Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo." : Installed is not null ? "Instalado" : Archive is not null ? "Descargado, listo para instalar" : "Descárgalo desde su página y vuelve aquí";
     [ObservableProperty] public partial string InstallText { get; set; } = "Instalar";
 
     [RelayCommand] private void Open() => owner.Open(this);
@@ -38,6 +43,7 @@ public sealed partial class ModsModel : ObservableObject
     private readonly Action _changed;
     private string? _confirmed;
     private int _reading;
+    private IReadOnlyList<string> _unknown = [];
 
     public ObservableCollection<ModCard> Recommended { get; } = [];
     public ObservableCollection<ModCard> Others { get; } = [];
@@ -54,25 +60,26 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>True while it looks through the disk.</summary>
     public bool Reading { get; private set; }
 
-    private sealed record Findings(string? AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<string?> Downloads, IReadOnlyList<string> Archives, string? Problem);
+    private sealed record Findings(string? AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> ByHand, IReadOnlyList<string?> Downloads, IReadOnlyList<string> Archives, string? Problem);
 
     // Everything slow, away from the screen: a big game and a full downloads folder take a while.
     private Findings Look()
     {
         string? antiCheat = null, problem = null;
         IReadOnlyList<InstalledMod> installed = [];
+        IReadOnlyList<FoundMod> byHand = [];
         int damaged = 0;
         var downloads = new string?[_game.Profile.Mods.Count];
         string[] archives = [];
         try
         {
             antiCheat = (_game.Folder ?? _hub.ProgramFolder(_game)) is { } folder ? AntiCheatScan.Find(folder) : null;
-            if (_hub.ModsOf(_game) is { } installer) (installed, damaged) = (installer.Installed(), installer.Damaged);
+            if (_hub.ModsOf(_game) is { } installer) (installed, damaged, byHand) = (installer.Installed(), installer.Damaged, installer.ByHand(_game.Profile.Mods));
             downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
             archives = [.. DownloadFinder.Archives(_hub.Handheld.Downloads)];
         }
         catch (Exception e) when (Trouble.Expected(e)) { problem = Trouble.Text(e); }
-        return new(antiCheat, installed, damaged, downloads, archives, problem);
+        return new(antiCheat, installed, damaged, byHand, downloads, archives, problem);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)] // otherwise its button would lose the focus while it works
@@ -102,10 +109,17 @@ public sealed partial class ModsModel : ObservableObject
                 Name = mod.Name, What = mod.What, Url = mod.Url, Archive = archive, Info = mod,
                 Risk = string.Join(" ", new[] { mod.TestedWith is { } v ? $"Probado con la versión {v}." : null, mod.Risk }.OfType<string>()),
                 Installed = installed.FirstOrDefault(i => i.ModId == mod.Id),
+                ByHand = seen.ByHand.Any(m => m.ModId == mod.Id),
             });
         }
         foreach (var i in installed.Where(i => _game.Profile.Mods.All(m => m.Id != i.ModId)))
             Others.Add(new(this) { Name = i.Name, What = $"{i.Files.Count} ficheros, instalado el {i.Installed:d}", Installed = i });
+        _unknown = seen.ByHand.FirstOrDefault(m => m.ModId is null)?.Files ?? [];
+        if (_unknown.Count > 0)
+        {
+            var names = _unknown.Select(Path.GetFileName).ToArray();
+            Others.Add(new(this) { Name = "Otros mods", What = string.Join(", ", names.Take(6)) + (names.Length > 6 ? $" y {names.Length - 6} más" : ""), ByHand = true });
+        }
         foreach (var a in seen.Archives.Where(a => !used.Contains(a)).Take(8))
             Others.Add(new(this) { Name = Path.GetFileNameWithoutExtension(a), What = $"Descargado el {File.GetLastWriteTime(a):d}", Archive = a });
         HasRecommended = Recommended.Count > 0;
@@ -126,9 +140,16 @@ public sealed partial class ModsModel : ObservableObject
         if (_hub.IsOpen(_game)) { _say("Cierra el juego antes de instalar."); return; }
         if (_hub.ModsOf(_game) is not { } installer) { _say("Abre el juego una vez para que sepa dónde está."); return; }
         var rivals = card.Info?.ConflictsWith ?? [];
-        if (Recommended.FirstOrDefault(r => r.Installed is not null && rivals.Contains(r.Info!.Id)) is { } other)
+        if (Recommended.FirstOrDefault(r => r.Present && rivals.Contains(r.Info!.Id)) is { } other)
         {
             _say($"No se puede usar junto a {other.Name}. Quita ese primero.");
+            return;
+        }
+        var taken = card.Info?.Files.FirstOrDefault(f => _unknown.Contains(Path.Combine(card.Info.Into ?? "", f), StringComparer.OrdinalIgnoreCase));
+        if (taken is not null && _confirmed != card.Archive)
+        {
+            (_confirmed, card.InstallText) = (card.Archive, "Sí, instalar");
+            _say($"Ya hay un {taken} de otro mod que pusiste a mano, y solo cabe uno. Pulsa otra vez para cambiarlo: si luego quitas este, volverá el tuyo.");
             return;
         }
         // Unknown archives, and games that may have anti-cheat, need a second press.

@@ -16,6 +16,8 @@ public interface IHandheld : IDisposable
 
     IReadOnlyList<InstalledGame> SteamGames();
     IReadOnlyList<Program> Programs();
+    /// <summary>The picture of a Steam game, or null.</summary>
+    Task<byte[]?> Picture(int appId);
     (bool Open, bool InFront) Look(int process);
     IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped);
     Conditions Now(IReadOnlyList<string> mods, string? gameBuild);
@@ -30,15 +32,17 @@ public interface IHandheld : IDisposable
 
 public sealed class WindowsHandheld : IHandheld
 {
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 20_000_000 };
     private readonly Adlx? _amd = Adlx.TryOpen(out _);
     private readonly MeasurePermission _permission;
+    private readonly SteamPictures _pictures;
 
     public WindowsHandheld()
     {
         DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniKami");
         Driver = _amd is null ? null : new(_amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(_http);
+        _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
         _permission = new(Path.Combine(DataFolder, "permission-granted"));
     }
 
@@ -49,6 +53,7 @@ public sealed class WindowsHandheld : IHandheld
 
     public IReadOnlyList<InstalledGame> SteamGames() => SteamLibrary.Installed();
     public IReadOnlyList<Program> Programs() => GameWatcher.Programs();
+    public Task<byte[]?> Picture(int appId) => _pictures.Find(appId);
     public (bool Open, bool InFront) Look(int process) => GameWatcher.Look(process);
     public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped) =>
         FrameCapture.Start(process, Path.Combine(DataFolder, "bin"), frame, stopped);

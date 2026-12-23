@@ -1,15 +1,33 @@
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OmniKami.Windows;
 
 namespace OmniKami.App.Models;
 
-public sealed record GameTile(KnownGame Game, bool Open, bool Installed)
+/// <param name="picture">Gets its picture. Only called once the tile is on the screen.</param>
+public sealed partial class GameTile(KnownGame game, bool open, bool installed, Func<KnownGame, Task<Bitmap?>> picture) : ObservableObject
 {
+    public KnownGame Game => game;
+    public bool Open => open;
+    public bool Installed => installed;
     public string Name => Game.Profile.Name;
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
     // Always the same colour for the same game.
     public Avalonia.Media.IBrush Colour => (Name.Sum(c => c) % 3) switch { 0 => Views.Palette.Vermilion, 1 => Views.Palette.Teal, _ => Views.Palette.Ink };
+    /// <summary>Null until it arrives, and for games that have none: then the initial stays.</summary>
+    public Bitmap? Picture
+    {
+        get
+        {
+            if (!_asked) { _asked = true; _ = Ask(); }
+            return field;
+        }
+        private set => SetProperty(ref field, value);
+    }
+    private bool _asked;
+    private async Task Ask() => Picture = await picture(game);
+
     public string State => Open ? "Abierto ahora" : !Installed ? "No instalado" : Game.Profile.Tailored ? "Con ficha propia" : "";
 }
 
@@ -28,12 +46,30 @@ public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : 
 
     public void Refresh()
     {
-        Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null))
+        Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null, Picture))
             .OrderByDescending(t => t.Open).ThenByDescending(t => t.Installed).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
         Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
     }
 
     [RelayCommand] private void Open(GameTile tile) => open(tile.Game);
+
+    // Kept because the tiles are made again each time a game opens or closes.
+    private readonly Dictionary<int, Bitmap> _pictures = [];
+
+    private async Task<Bitmap?> Picture(KnownGame game)
+    {
+        if (game.Profile.SteamAppId is not { } id) return null;
+        if (_pictures.TryGetValue(id, out var kept)) return kept;
+        var picture = await Task.Run(async () =>
+        {
+            if (await hub.Handheld.Picture(id) is not { } file) return null;
+            // Twice the size of the tile at most: a long list of full ones would take memory from the game.
+            try { return Bitmap.DecodeToWidth(new MemoryStream(file), 430); }
+            catch (Exception) { return null; } // damaged: the initial will do
+        });
+        if (picture is not null) _pictures[id] = picture;
+        return picture;
+    }
 
     [RelayCommand]
     private void Choose()

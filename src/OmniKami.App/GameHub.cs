@@ -142,6 +142,10 @@ public sealed class GameHub : IDisposable
     public ModInstaller? ModsOf(KnownGame game) =>
         ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id), () => IsOpen(game)) : null;
 
+    /// <summary>Ids of the recommended mods that are in the game, whoever put them there.</summary>
+    public IReadOnlyList<string> ModIds(KnownGame game) => ModsOf(game) is not { } mods ? [] :
+        [.. mods.Installed().Select(m => m.ModId).Concat(mods.ByHand(game.Profile.Mods).Select(m => m.ModId)).OfType<string>().Distinct()];
+
     /// <summary>Null when the game folder does not say where its options are.</summary>
     public GameSettings? SettingsOf(KnownGame game)
     {
@@ -213,7 +217,9 @@ public sealed class GameHub : IDisposable
         try
         {
             Save(id, Saved(id) with { ExePath = running.ExePath });
-            mods = [.. ModsOf(running.Game)?.Installed().Select(m => m.Name) ?? []];
+            if (ModsOf(running.Game) is { } installer)
+                mods = [.. installer.Installed().Select(m => m.Name), .. installer.ByHand(running.Game.Profile.Mods)
+                    .SelectMany(m => running.Game.Profile.Mods.Where(k => k.Id == m.ModId).Select(k => k.Name).DefaultIfEmpty(string.Join(", ", m.Files.Select(Path.GetFileName))))];
         }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
         (Active, _process) = (running.Game, running.ProcessId);

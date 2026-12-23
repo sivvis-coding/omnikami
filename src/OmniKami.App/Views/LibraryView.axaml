@@ -10,20 +10,24 @@
           <TextBlock Classes="strong" Text="Elige un juego, o ábrelo y vendré a él." VerticalAlignment="Center" />
         </StackPanel>
       </StackPanel></Border>
-      <TextBlock Classes="note" Margin="32,0,0,0" Text="{Binding Problems}" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
     <ScrollViewer Grid.Row="2" Padding="20,10,20,14">
       <StackPanel Spacing="18">
+        <Border Classes="card" Margin="12,12,12,0" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Problems}" /></Border>
         <ItemsControl ItemsSource="{Binding Games}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Margin="12,12,0,0" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="m:GameTile">
-              <Button Classes="tile" Width="376" Height="112" Margin="0,0,20,20" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
-                <!-- A cartridge: grip on the left, label on the right. -->
-                <Grid ColumnDefinitions="64,*">
-                  <Border Background="{Binding Colour}" CornerRadius="3,0,0,3"><TextBlock Classes="big" FontSize="28" Foreground="White" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-                  <StackPanel Grid.Column="1" Spacing="3" Margin="16,0" VerticalAlignment="Center">
-                    <TextBlock Classes="title" Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+              <Button Classes="tile" Width="286" Height="222" Margin="0,0,18,18" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+                <!-- A box: its picture on top, or its initial if there is none, and a label below. -->
+                <Grid RowDefinitions="130,*">
+                  <Border Background="{Binding Colour}" CornerRadius="3,17,0,0" ClipToBounds="True"><Panel>
+                    <TextBlock Classes="big" FontSize="54" Foreground="White" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                  </Panel></Border>
+                  <Border Grid.Row="1" Height="2.5" VerticalAlignment="Top" Background="{x:Static v:Palette.Ink}" />
+                  <StackPanel Grid.Row="1" Spacing="2" Margin="14,4,14,0" VerticalAlignment="Center">
+                    <TextBlock Classes="strong" Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="note" Text="{Binding State}" IsVisible="{Binding State, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
                 </Grid>

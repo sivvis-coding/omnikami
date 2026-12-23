@@ -158,6 +158,50 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public async Task A_mod_put_by_hand_counts_and_is_not_removed()
+    {
+        using var s = new Stage();
+        File.WriteAllText(Path.Combine(s.GameFolder, "bin", "better.dll"), "mine");
+        File.WriteAllText(Path.Combine(s.GameFolder, "bin", "dxgi.dll"), "mine");
+        s.Show();
+        s.Press(Pad.A);
+        s.Game.Performance.FeelCommand.Execute("Blurry");
+        Assert.DoesNotContain(s.Game.Performance.Advice, a => a.Advice.ModId is not null); // it is already there
+        s.Press(Pad.RB);
+        var card = s.Game.Mods.Recommended.Single();
+        Assert.True(card.Present && !card.CanRemove && !card.CanInstall);
+        Assert.Contains("Puesto a mano", card.State);
+        Assert.Contains("dxgi.dll", s.Game.Mods.Others.Single().What);
+        s.Shot("11-mods-by-hand");
+
+        s.Download("better-1.zip", "better.dll");
+        await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
+        await s.Game.Mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        await s.Game.Mods.Recommended.Single().RemoveCommand.ExecuteAsync(null);
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(s.GameFolder, "bin", "better.dll")));
+    }
+
+    [AvaloniaFact]
+    public void Games_show_their_picture_or_their_initial()
+    {
+        using var s = new Stage();
+        var draw = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(460, 215), new Vector(96, 96));
+        using var file = new MemoryStream();
+        draw.Save(file, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        int asked = 0;
+        s.Handheld.Pictures = id => { Interlocked.Increment(ref asked); return Task.FromResult(id == 1 ? file.ToArray() : id == 2 ? "damaged"u8.ToArray() : null); };
+        s.Show();
+        var tile = s.Main.Library.Games.Single(g => g.Name == "Full");
+        for (int i = 0; i < 500 && (tile.Picture is null || asked < 2); i++) { Thread.Sleep(5); s.Settle(); }
+        Assert.NotNull(tile.Picture);
+        s.StartGame("Plain"); // makes the tiles again
+        s.Press(Pad.B);
+        s.Settle();
+        Assert.Null(s.Main.Library.Games.Single(g => g.Name == "Plain").Picture);
+        Assert.Same(tile.Picture, s.Main.Library.Games.Single(g => g.Name == "Full").Picture);
+    }
+
+    [AvaloniaFact]
     public async Task Mods_wait_for_the_game_to_close_and_unknown_ones_ask_twice()
     {
         using var s = new Stage().Show();

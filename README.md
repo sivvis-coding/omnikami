@@ -21,7 +21,7 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 **性能 Performance.** Pick 30, 40, 60, any other number or no limit. OmniKami measures the frames while you play. If the game cannot hold your choice, it settles on one it can really keep, and climbs back when things improve. Tell it what bothers you, *it looks blurry* or *it stutters*, and it answers with what to change and why: the game's own settings, RIS, RSR, AFMF, OptiScaler or Lossless Scaling. What it can change itself is one button away.
 
-**改造 Mods.** Download a mod from its page and OmniKami finds it, checks it and installs it. Removing it leaves the game as it was. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
+**改造 Mods.** Download a mod from its page and OmniKami finds it, checks it and installs it. Removing it leaves the game as it was. The ones you had put by hand are noticed too, and never removed. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 
@@ -37,7 +37,7 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 
 - The original is written to disk **before** the driver, a settings file or a game folder is touched. If the app or the machine dies, it is put back the next time.
 - The driver goes back to how it was when the game closes.
-- Nothing leaves your machine. The only request is to Steam's public trophy list, without saying who you are.
+- Nothing leaves your machine. It only asks Steam for public things, without saying who you are: the trophy list, and the picture of a game when Steam has not saved it here.
 
 ## Try it
 

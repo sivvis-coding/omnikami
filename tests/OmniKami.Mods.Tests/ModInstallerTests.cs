@@ -175,4 +175,56 @@ public class ModInstallerTests
         File.CreateSymbolicLink(Path.Combine(Unpacked("m"), "a.dll"), "/etc/hostname");
         Assert.Throws<ModException>(() => _mods.Install("x", Unpacked("m")));
     }
+
+    private static OmniKami.Games.ModInfo Known(string id, string? into, params string[] files) => new(id, id, "x", "https://example.com", files, Into: into);
+
+    [Fact]
+    public void Notices_mods_put_by_hand()
+    {
+        Write("game/dinput8.dll", "x");
+        Write("game/Smooth.ini", "x");
+        Write("game/plugins/tool.cfg", "x");
+        Write("game/dxgi.dll", "x");
+        Write("game/other.asi", "x");
+        var found = _mods.ByHand([Known("smooth", null, "dinput8.dll", "smooth.ini"), Known("tool", "plugins", "tool.cfg"), Known("absent", null, "dxgi.dll", "absent.ini"), Known("door", null, "dxgi.dll")]);
+        // Two files named alike but for their case are two files on Linux, where the tests may run.
+        if (OperatingSystem.IsWindows()) Assert.Contains(found, m => m.ModId == "smooth");
+        Assert.Contains(found, m => m.ModId == "tool");
+        Assert.DoesNotContain(found, m => m.ModId is "absent" or "door"); // the door alone does not say who came in
+        var rest = found.Single(m => m.ModId is null).Files;
+        Assert.Contains("dxgi.dll", rest);
+        Assert.Contains("other.asi", rest);
+    }
+
+    [Fact]
+    public void Its_own_mods_are_not_taken_for_somebody_elses()
+    {
+        Write("m/dinput8.dll", "x");
+        Write("m/smooth.ini", "x");
+        var known = Known("smooth", null, "dinput8.dll", "smooth.ini");
+        Assert.Empty(_mods.ByHand([known]));
+        _mods.Install("Smooth", Unpacked("m"), modId: "smooth");
+        Assert.Empty(_mods.ByHand([known]));
+    }
+
+    [Fact]
+    public void Notices_the_mods_folder_of_an_Unreal_game()
+    {
+        Write("ue/P/Binaries/Win64/P.exe", "game");
+        Write("ue/P/Content/Paks/pakchunk0.pak", "game");
+        var mods = new ModInstaller(Path.Combine(_root, "ue/P/Binaries/Win64"), Path.Combine(_root, "store"));
+        Assert.Empty(mods.ByHand([]));
+        Write("ue/P/Content/Paks/~mods/sub/Sharp_P.pak", "x");
+        Assert.Equal("Sharp_P.pak", Path.GetFileName(Assert.Single(Assert.Single(mods.ByHand([])).Files)));
+    }
+
+    [Fact]
+    public void Installing_over_one_put_by_hand_gives_it_back()
+    {
+        Write("game/dinput8.dll", "mine");
+        Write("m/dinput8.dll", "new");
+        var before = Snapshot();
+        _mods.Uninstall(_mods.Install("Smooth", Unpacked("m")).Id);
+        Assert.Equal(before, Snapshot());
+    }
 }

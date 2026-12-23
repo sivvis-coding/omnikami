@@ -206,7 +206,7 @@ public sealed partial class PerformanceModel : ObservableObject
         {
             settings = _hub.SettingsOf(_game);
             now = settings?.Read() ?? now;
-            mods = [.. _hub.ModsOf(_game)?.Installed().Select(m => m.ModId).OfType<string>() ?? []];
+            mods = _hub.ModIds(_game);
             driver = _hub.Handheld.Driver?.Read() ?? new();
             CanUndo = _hub.CanUndo(_game);
         }

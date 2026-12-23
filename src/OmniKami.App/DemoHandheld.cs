@@ -48,6 +48,8 @@ public sealed class DemoHandheld : IHandheld
     public static DemoHandheld Sample()
     {
         var d = new DemoHandheld();
+        var pictures = new SteamPictures(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, Path.Combine(d.DataFolder, "pictures"), null);
+        d.Pictures = pictures.Find;
         var games = GameCatalog.Load(GameHub.BuiltInGames()).Games.Where(g => g.SteamAppId is not null).OrderByDescending(g => g.Mods.Count).ToArray();
         foreach (var g in games) d.Library.Add(new(g.SteamAppId!.Value, g.Name, Path.Combine(d.DataFolder, g.Id), null));
         d.Library.Add(new(1, "Otro juego", Path.Combine(d.DataFolder, "other"), null));
@@ -62,6 +64,8 @@ public sealed class DemoHandheld : IHandheld
 
     public IReadOnlyList<InstalledGame> SteamGames() => Library;
     public IReadOnlyList<Program> Programs() => Running;
+    public Func<int, Task<byte[]?>> Pictures { get; set; } = _ => Task.FromResult<byte[]?>(null);
+    public Task<byte[]?> Picture(int appId) => Pictures(appId);
     public (bool Open, bool InFront) Look(int process) => (Running.Any(p => p.Id == process), InFront);
     public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => new(false, "Mejor rendimiento", "demo", 1, false, 8000, Amd.State, [], mods, gameBuild);
     public IReadOnlyList<string> Helpers() => [];
