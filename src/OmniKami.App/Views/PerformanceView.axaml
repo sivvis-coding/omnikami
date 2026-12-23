@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:OmniKami.App.Models" x:Class="OmniKami.App.Views.PerformanceView" x:DataType="m:PerformanceModel">
+  <ScrollViewer Padding="6">
+    <StackPanel Spacing="16">
+      <Border Classes="card">
+        <StackPanel Spacing="4"><TextBlock Classes="big" Text="{Binding Headline}" /><TextBlock Text="{Binding Detail}" /></StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding AskPermission}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding PermissionText}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="main" Content="Dar permiso" Command="{Binding GrantCommand}" IsVisible="{Binding CanGrant}" Margin="18,0,0,0" />
+        </Grid>
+      </Border>
+      <StackPanel Spacing="10">
+        <TextBlock Classes="title" Text="¿A cuántos FPS lo quieres?" />
+        <WrapPanel>
+          <Button Content="30" Width="92" Margin="0,0,12,8" Classes.chosen="{Binding Is30}" Command="{Binding PickCommand}" CommandParameter="30" />
+          <Button Content="40" Width="92" Margin="0,0,12,8" Classes.chosen="{Binding Is40}" Command="{Binding PickCommand}" CommandParameter="40" />
+          <Button Content="60" Width="92" Margin="0,0,12,8" Classes.chosen="{Binding Is60}" Command="{Binding PickCommand}" CommandParameter="60" />
+          <Button Content="−" Width="58" Margin="0,0,4,8" Command="{Binding StepCommand}" CommandParameter="-5" AutomationProperties.Name="Cinco menos" />
+          <Button Content="{Binding Custom}" Width="92" Margin="0,0,4,8" Classes.chosen="{Binding IsCustom}" Command="{Binding PickCommand}" CommandParameter="custom" />
+          <Button Content="+" Width="58" Margin="0,0,12,8" Command="{Binding StepCommand}" CommandParameter="5" AutomationProperties.Name="Cinco más" />
+          <Button Content="Sin límite" Margin="0,0,12,8" Classes.chosen="{Binding IsFree}" Command="{Binding PickCommand}" CommandParameter="free" />
+          <Button Content="{Binding AutoText}" Margin="0,0,0,8" Classes.chosen="{Binding Auto}" Command="{Binding ToggleAutoCommand}" />
+        </WrapPanel>
+        <TextBlock Classes="note" Text="Con el ajuste automático, si el juego no aguanta lo que has elegido bajo a 40 o a 30 para que vaya estable, y vuelvo a subir cuando pueda." />
+      </StackPanel>
+      <StackPanel Spacing="10">
+        <TextBlock Classes="title" Text="¿Qué le notas?" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Content="Se ve borroso" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
+          <Button Content="Va a tirones" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
+          <Button Content="Deshacer todo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+        </StackPanel>
+        <TextBlock Classes="soft" Text="Nada que recomendar por ahora. Dime qué le notas, o juega un rato." IsVisible="{Binding NothingToAdvise}" />
+        <ItemsControl ItemsSource="{Binding Advice}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="m:AdviceCard">
+              <Border Classes="card" Margin="0,0,0,12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="3">
+                    <TextBlock Classes="title" Text="{Binding Title}" /><TextBlock Text="{Binding Why}" /><TextBlock Classes="note" Text="{Binding Trust}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="main" Content="{Binding Action}" IsVisible="{Binding HasAction}" Command="{Binding ActCommand}" VerticalAlignment="Center" Margin="18,0,0,0" MinWidth="120" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

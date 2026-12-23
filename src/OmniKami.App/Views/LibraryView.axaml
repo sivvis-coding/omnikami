@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:OmniKami.App.Models" x:Class="OmniKami.App.Views.LibraryView" x:DataType="m:LibraryModel">
+  <Grid RowDefinitions="Auto,Auto,*">
+    <StackPanel Spacing="4" Margin="0,0,0,16">
+      <TextBlock Classes="big" Text="OmniKami" />
+      <TextBlock Classes="soft" Text="Elige un juego, o ábrelo y vendré a él." />
+      <TextBlock Classes="note" Text="{Binding Problems}" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="2" Padding="6">
+      <StackPanel Spacing="18">
+        <ItemsControl ItemsSource="{Binding Games}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="m:GameTile">
+              <Button Classes="tile" Width="370" MinHeight="92" Margin="0,0,14,14" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="title" Text="{Binding Name}" MaxLines="1" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                  <TextBlock Classes="note" Text="{Binding State}" IsVisible="{Binding State, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" HorizontalAlignment="Left" />
+        <StackPanel IsVisible="{Binding Choosing}" Spacing="10">
+          <TextBlock Text="Ten el juego abierto y elígelo aquí:" />
+          <ItemsControl ItemsSource="{Binding Programs}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="m:ProgramTile">
+                <Button Classes="tile" Margin="0,0,0,10" HorizontalAlignment="Stretch" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).AddCommand}" CommandParameter="{Binding}">
+                  <StackPanel><TextBlock Text="{Binding Name}" /><TextBlock Classes="note" Text="{Binding Where}" /></StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

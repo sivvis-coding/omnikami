@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.GameView" x:DataType="m:GameModel">
+  <Grid RowDefinitions="Auto,*">
+    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+      <TextBlock Classes="big" Text="{Binding Name}" MaxLines="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="6">
+        <Button Content="Rendimiento" Classes.chosen="{Binding Tab, Converter={x:Static v:Is.Zero}}" Click="Go" Tag="0" />
+        <Button Content="Mods" Classes.chosen="{Binding Tab, Converter={x:Static v:Is.One}}" Click="Go" Tag="1" />
+        <Button Content="Trofeos" Classes.chosen="{Binding Tab, Converter={x:Static v:Is.Two}}" Click="Go" Tag="2" />
+      </StackPanel>
+    </Grid>
+    <v:PerformanceView Grid.Row="1" DataContext="{Binding Performance}" IsVisible="{Binding $parent[UserControl].((m:GameModel)DataContext).Tab, Converter={x:Static v:Is.Zero}}" />
+    <v:ModsView Grid.Row="1" DataContext="{Binding Mods}" IsVisible="{Binding $parent[UserControl].((m:GameModel)DataContext).Tab, Converter={x:Static v:Is.One}}" />
+    <v:TrophiesView Grid.Row="1" DataContext="{Binding Trophies}" IsVisible="{Binding $parent[UserControl].((m:GameModel)DataContext).Tab, Converter={x:Static v:Is.Two}}" />
+  </Grid>
+</UserControl>

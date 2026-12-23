@@ -47,7 +47,7 @@ public sealed unsafe class Adlx : IAmdDriver
             if (!Ok(r) || system == 0) { problem = $"ADLX no arranca (código {r})."; return null; }
             return new Adlx(system);
         }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or AdlxException)
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or DriverException)
         {
             problem = e is DllNotFoundException ? "No hay driver de AMD con ADLX." : e.Message;
             return null;
@@ -76,7 +76,7 @@ public sealed unsafe class Adlx : IAmdDriver
             if (o == 0 || !Flag(o, 3)) return null;
             return new(Flag(o, 4), valueSlot is { } v ? Int(o, v) : 0);
         }
-        catch (AdlxException e)
+        catch (DriverException e)
         {
             _problems.Add($"{name}: {e.Message}");
             return null;
@@ -94,30 +94,22 @@ public sealed unsafe class Adlx : IAmdDriver
     public void Write(DriverState wanted)
     {
         var now = Read();
-        if (wanted.Cap is { } c && now.Cap is { } c0 && c != c0)
-        {
-            // Turn it on first: the driver may refuse a value while the option is off.
-            if (c.On != c0.On) SetFlag(_cap, 7, c.On, "activar el límite de FPS");
-            if (c.On && c.Value != c0.Value)
-            {
-                var (min, max) = CapRange();
-                if (c.Value < min || c.Value > max)
-                    throw new AdlxException($"El driver solo admite límites entre {min} y {max} FPS.");
-                SetInt(_cap, 8, c.Value, "fijar los FPS");
-            }
-        }
-        if (wanted.Rsr is { } r && now.Rsr is { } r0 && r != r0)
-        {
-            if (r.On != r0.On) SetFlag(_rsr, 5, r.On, "cambiar RSR");
-            if (r.On && r.Value != r0.Value) SetInt(_rsr, 8, r.Value, "cambiar la nitidez de RSR");
-        }
-        if (wanted.Ris is { } s && now.Ris is { } s0 && s != s0)
-        {
-            if (s.On != s0.On) SetFlag(_ris, 7, s.On, "cambiar RIS");
-            if (s.On && s.Value != s0.Value) SetInt(_ris, 8, s.Value, "cambiar la nitidez de RIS");
-        }
-        if (wanted.Afmf is { } a && now.Afmf is { } a0 && a.On != a0.On)
-            SetFlag(_afmf, 5, a.On, "cambiar AFMF");
+        if (wanted.Cap is { On: true } cap && now.Cap is not null && CapRange() is var (min, max) && (cap.Value < min || cap.Value > max))
+            throw new DriverException($"El driver solo admite límites entre {min} y {max} FPS.");
+        WriteOne(_cap, 7, 8, wanted.Cap, now.Cap, "el límite de FPS");
+        WriteOne(_rsr, 5, 8, wanted.Rsr, now.Rsr, "RSR");
+        WriteOne(_ris, 7, 8, wanted.Ris, now.Ris, "RIS");
+        WriteOne(_afmf, 5, null, wanted.Afmf, now.Afmf, "AFMF");
+    }
+
+    // The driver may refuse a value while the option is off, so: on, value, and off last.
+    private static void WriteOne(nint o, int flagSlot, int? valueSlot, Setting? wanted, Setting? now, string name)
+    {
+        if (wanted is not { } w || now is not { } n || w == n) return;
+        bool changeValue = valueSlot is not null && w.Value != n.Value && (w.On || n.On);
+        if (w.On && !n.On) SetFlag(o, flagSlot, true, $"activar {name}");
+        if (changeValue) SetInt(o, valueSlot!.Value, w.Value, $"ajustar {name}");
+        if (!w.On && n.On) SetFlag(o, flagSlot, false, $"desactivar {name}");
     }
 
     public void Dispose()
@@ -138,13 +130,13 @@ public sealed unsafe class Adlx : IAmdDriver
 
     private static void Check(int r, string what)
     {
-        if (!Ok(r)) throw new AdlxException($"El driver de AMD no deja {what} (código {r}).");
+        if (!Ok(r)) throw new DriverException($"El driver de AMD no deja {what} (código {r}).");
     }
 
     private nint Own(nint o) { if (o != 0) _owned.Add(o); return o; }
 
     private static nint Get(nint o, int slot) =>
-        TryGet(o, slot) is var p and not 0 ? p : throw new AdlxException($"El driver de AMD no responde (función {slot}).");
+        TryGet(o, slot) is var p and not 0 ? p : throw new DriverException($"El driver de AMD no responde (función {slot}).");
 
     private static nint TryGet(nint o, int slot)
     {
@@ -199,5 +191,3 @@ public sealed unsafe class Adlx : IAmdDriver
     private static void SetInt(nint o, int slot, int v, string what) =>
         Check(((delegate* unmanaged[Stdcall]<nint, int, int>)Slot(o, slot))(o, v), what);
 }
-
-public sealed class AdlxException(string message) : Exception(message);

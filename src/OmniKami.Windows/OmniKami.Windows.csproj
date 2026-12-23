@@ -5,6 +5,7 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OmniKami.Windows.Tests" />
     <EmbeddedResource Include="PresentMon/PresentMon.exe" LogicalName="PresentMon.exe" />
     <ProjectReference Include="../OmniKami.Games/OmniKami.Games.csproj" />
     <ProjectReference Include="../OmniKami.Performance/OmniKami.Performance.csproj" />

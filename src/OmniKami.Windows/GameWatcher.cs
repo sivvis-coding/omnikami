@@ -49,6 +49,13 @@ public static unsafe partial class GameWatcher
         return found;
     }
 
+    /// <summary>Cheap check for while a game is open: whether it still is, and whether it is in front.</summary>
+    public static (bool Open, bool InFront) Look(int process)
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out uint front);
+        return (PathOf(process) is not null, front == process);
+    }
+
     // Unlike Process.MainModule, this works for games started as administrator or guarded by anti-cheat.
     private static string? PathOf(int id)
     {

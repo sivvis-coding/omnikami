@@ -74,6 +74,7 @@ static int ShowStatus()
         Running:    {GameWatcher.Find(known)?.Game.Profile.Name ?? "no game"}, among {GameWatcher.Programs().Count} programs
         Measuring:  {new MeasurePermission(Path.Combine(Path.GetTempPath(), "omnikami-permission")).State()}
         Power:      {(m.OnBattery ? "battery" : "plugged in")}, {m.PowerMode}
+        Screen:     {Machine.RefreshHz()} Hz
         Since boot: {m.HoursSinceBoot} h, {(m.SleptSinceBoot ? "has slept" : "has not slept")}
         Memory:     {m.FreeMemoryMb} MB free
         GPU driver: {m.GpuDriver}

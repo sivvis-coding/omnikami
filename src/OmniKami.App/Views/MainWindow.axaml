@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:OmniKami.App.Models" x:Class="OmniKami.App.Views.MainWindow" x:DataType="m:MainModel"
+        Title="OmniKami" Width="1280" Height="720" MinWidth="900" MinHeight="560" WindowState="Maximized"
+        XYFocus.NavigationModes="Enabled">
+  <Grid RowDefinitions="*,Auto">
+    <ContentControl Content="{Binding Screen}" Margin="32,22,32,10" />
+    <Border Grid.Row="1" Background="{StaticResource Ink}" Padding="32,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Name="Toast" Text="{Binding Toast}" Foreground="White" VerticalAlignment="Center" MaxLines="3" />
+        <TextBlock Grid.Column="1" Text="A elegir   ·   B volver   ·   LB / RB pestañas" Foreground="White" VerticalAlignment="Center" Margin="24,0,0,0" FontSize="16" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

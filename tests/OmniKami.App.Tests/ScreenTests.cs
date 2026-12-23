@@ -1,0 +1,273 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using OmniKami.App.Models;
+using OmniKami.Trophies;
+using OmniKami.Windows;
+
+namespace OmniKami.App.Tests;
+
+public class ScreenTests
+{
+    [AvaloniaFact]
+    public void From_the_library_to_40_FPS_with_only_the_gamepad()
+    {
+        using var s = new Stage().Show();
+        Assert.IsType<Button>(s.Focused);
+        s.Shot("1-library");
+        s.Press(Pad.A);
+        Assert.Equal("Full", s.Game.Name);
+        s.Game.Performance.PickCommand.Execute("60");
+        Focus(s, "30");
+        s.Press(Pad.Right, Pad.A);
+        Assert.True(s.Game.Performance.Is40);
+        Assert.Equal(40, s.Hub.Saved("full").Plan.Target);
+        s.Shot("2-performance");
+        s.Press(Pad.B, Pad.Right, Pad.A);
+        Assert.Equal("Plain", s.Game.Name);
+        s.Press(Pad.B, Pad.A);
+        Assert.Equal("Plain", s.Game.Name); // back to where you were
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0), InlineData(1), InlineData(2)]
+    public void Every_button_can_be_reached_with_the_directional_pad(int tab)
+    {
+        using var s = new Stage();
+        s.Handheld.Allowed = Permission.Missing;
+        s.Download("better-1.zip", "better.dll");
+        s.Download("other.zip", "b.txt");
+        s.Show();
+        s.Press(Pad.A);
+        s.Game.Performance.FeelCommand.Execute("Blurry");
+        s.Game.Tab = tab;
+        s.Settle();
+
+        var all = Reachable(s);
+        Assert.True(all.Count > 5);
+        var seen = new HashSet<InputElement>();
+        var todo = new Stack<InputElement>([s.Focused!]);
+        while (todo.TryPop(out var at))
+        {
+            if (!seen.Add(at)) continue;
+            foreach (var way in new[] { Pad.Up, Pad.Down, Pad.Left, Pad.Right })
+            {
+                if (tab == 2) s.Game.Trophies.Selected = s.Game.Trophies.Rows[0]; // moving along the list changes the other half
+                s.Settle();
+                at.Focus();
+                s.Press(way);
+                if (s.Focused is { } next) todo.Push(next);
+            }
+        }
+        Assert.Empty(all.Where(b => !seen.Contains(b)).Select(Name));
+    }
+
+    [AvaloniaFact]
+    public void The_shoulder_buttons_change_tab_and_go_round()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.A, Pad.RB);
+        Assert.Equal(1, s.Game.Tab);
+        s.Press(Pad.LB, Pad.LB);
+        Assert.Equal(2, s.Game.Tab);
+        s.Press(Pad.RB);
+        Assert.Equal(0, s.Game.Tab);
+    }
+
+    [AvaloniaFact]
+    public void Opening_a_game_goes_to_it_and_shows_how_it_runs()
+    {
+        using var s = new Stage().Show();
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60));
+        s.StartGame("Full");
+        Assert.Equal("Full", s.Game.Name);
+        Assert.Equal("Midiendo…", s.Game.Performance.Headline);
+        foreach (var f in s.Handheld.Play(22)) s.Hub.Session!.Add(f);
+        s.Settle();
+        Assert.Contains("límite 40", s.Game.Performance.Headline);
+        foreach (var f in s.Handheld.Play(6)) s.Hub.Session!.Add(f);
+        s.Settle();
+        Assert.StartsWith("No aguanta 60", s.Game.Performance.Detail);
+        s.Shot("3-playing");
+        foreach (var f in s.Handheld.Play(150)) s.Hub.Session!.Add(f);
+        s.CloseGame();
+        Assert.StartsWith("Última partida: 4", s.Game.Performance.Headline);
+        Assert.False(s.Handheld.Amd.State.Cap!.Value.On);
+    }
+
+    [AvaloniaFact]
+    public void A_symptom_brings_advice_that_can_be_applied_and_undone()
+    {
+        using var s = new Stage().Show();
+        var original = File.ReadAllText(s.SettingsPath);
+        s.Press(Pad.A);
+        s.Game.Performance.FeelCommand.Execute("Blurry");
+        s.Settle();
+        s.Shot("4-advice");
+        var card = s.Game.Performance.Advice.First(a => a.Advice.Set is not null);
+        Assert.Equal("Sube la resolución mínima", card.Title);
+        card.ActCommand.Execute(null);
+        Assert.Contains("Scale=67", File.ReadAllText(s.SettingsPath));
+        Assert.DoesNotContain(s.Game.Performance.Advice, a => a.Title == card.Title);
+
+        var driver = s.Game.Performance.Advice.First(a => a.Advice.Driver is not null);
+        driver.ActCommand.Execute(null);
+        Assert.NotNull(s.Hub.Saved("full").Plan.Driver);
+
+        Assert.True(s.Game.Performance.CanUndo);
+        s.Game.Performance.UndoCommand.Execute(null);
+        Assert.Equal(original, File.ReadAllText(s.SettingsPath));
+        Assert.Null(s.Hub.Saved("full").Plan.Driver);
+        Assert.False(s.Game.Performance.CanUndo);
+    }
+
+    [AvaloniaFact]
+    public async Task A_downloaded_mod_is_found_installed_and_removed()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.A, Pad.RB);
+        var card = s.Game.Mods.Recommended.Single();
+        Assert.True(card.CanOpen && !card.CanInstall);
+        card.OpenCommand.Execute(null);
+        Assert.Equal(["https://example.com/better"], s.Handheld.Opened);
+
+        s.Download("better-1.zip", "better.dll", "setup.exe");
+        s.Game.Mods.RefreshCommand.Execute(null);
+        card = s.Game.Mods.Recommended.Single();
+        s.Shot("5-mods");
+        await card.InstallCommand.ExecuteAsync(null);
+        var file = Path.Combine(s.GameFolder, "bin", "better.dll");
+        Assert.True(File.Exists(file));
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "setup.exe")));
+        Assert.Contains("1 programa", s.Main.Toast);
+        Assert.Empty(Directory.GetDirectories(Path.Combine(s.Handheld.DataFolder, "unpack")));
+
+        s.Game.Mods.Recommended.Single().RemoveCommand.Execute(null);
+        Assert.False(File.Exists(file));
+    }
+
+    [AvaloniaFact]
+    public async Task Mods_wait_for_the_game_to_close_and_unknown_ones_ask_twice()
+    {
+        using var s = new Stage().Show();
+        s.Download("mystery.zip", "x.pak");
+        s.Press(Pad.A, Pad.RB);
+        s.Handheld.Running.Add(new(9, Path.Combine(s.GameFolder, "bin", "Full.exe"), 1, true, true)); // not noticed yet by the hub
+        var card = s.Game.Mods.Others.Single();
+        await card.InstallCommand.ExecuteAsync(null);
+        Assert.Contains("Cierra el juego", s.Main.Toast);
+        s.Handheld.Running.Clear();
+        await card.InstallCommand.ExecuteAsync(null);
+        Assert.Contains("¿Seguro", s.Main.Toast);
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
+        await card.InstallCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
+    }
+
+    [AvaloniaFact]
+    public async Task No_mods_in_games_with_anti_cheat()
+    {
+        using var s = new Stage();
+        Directory.CreateDirectory(Path.Combine(s.GameFolder, "EasyAntiCheat"));
+        s.Download("better-1.zip", "better.dll");
+        s.Show();
+        s.Press(Pad.A, Pad.RB);
+        await s.Game.Mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        Assert.Contains("No instalo mods", s.Main.Toast);
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "better.dll")));
+    }
+
+    [AvaloniaFact]
+    public void Trophies_are_marked_counted_and_revealed()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.A, Pad.LB);
+        var t = s.Game.Trophies;
+        Assert.Equal("0 de 3", t.Score);
+        Assert.Equal("Primer jefe", t.Selected!.Name);
+        Assert.Equal("Pega fuerte.", t.How);
+        s.Shot("6-trophies");
+        t.ToggleDoneCommand.Execute(null);
+        Assert.Equal("1 de 3", t.Score);
+        Assert.DoesNotContain(t.Rows, r => r.Id == "A");
+
+        t.Selected = t.Rows.First(r => r.Id == "C");
+        Assert.DoesNotContain("muere", t.Description);
+        t.RevealCommand.Execute(null);
+        Assert.Contains("muere", t.Description);
+
+        t.Selected = t.Rows.First(r => r.Id == "B");
+        for (int i = 0; i < 10; i++) t.CountCommand.Execute("1");
+        Assert.Equal("2 de 3", t.Score);
+        t.PickCommand.Execute("Done");
+        Assert.Equal(["A", "B"], t.Rows.Select(r => r.Id).Order());
+        t.Selected = t.Rows.First(r => r.Id == "A");
+        t.Note = "fácil";
+        Assert.Equal("fácil", t.Note);
+    }
+
+    [AvaloniaFact]
+    public void From_a_trophy_A_goes_to_its_guide_and_the_notes_can_be_left()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.A, Pad.LB, Pad.Down);
+        Assert.IsType<ListBoxItem>(s.Focused);
+        s.Press(Pad.A);
+        Assert.Equal("Ya lo tengo", (s.Focused as Button)?.Content);
+        s.Window!.GetVisualDescendants().OfType<TextBox>().Single(t => t.IsEffectivelyVisible).Focus();
+        s.Press(Pad.Up);
+        Assert.IsType<Button>(s.Focused);
+    }
+
+    [AvaloniaFact]
+    public void Without_a_connection_the_trophies_seen_before_are_still_there()
+    {
+        using var s = new Stage { Online = false }.Show();
+        s.Press(Pad.A, Pad.LB);
+        Assert.Contains("Steam no responde", s.Game.Trophies.Nothing);
+        s.Online = true;
+        s.Press(Pad.LB, Pad.RB);
+        Assert.Equal("0 de 3", s.Game.Trophies.Score);
+        s.Online = false;
+        s.Press(Pad.B, Pad.B, Pad.A, Pad.LB);
+        Assert.Equal("0 de 3", s.Game.Trophies.Score);
+        Assert.Equal(3, s.Game.Trophies.Rows.Count);
+    }
+
+    [AvaloniaFact]
+    public void Any_program_can_be_added_as_a_game()
+    {
+        using var s = new Stage().Show();
+        s.Handheld.Running.Add(new(50, "/games/Other Game/other.exe", 9, true, true));
+        s.Main.Library.ChooseCommand.Execute(null);
+        s.Settle();
+        s.Main.Library.AddCommand.Execute(s.Main.Library.Programs.Single());
+        Assert.Equal("other", s.Game.Name);
+        s.Hub.Tick();
+        Assert.Equal("other", s.Hub.Active!.Profile.Name);
+    }
+
+    [AvaloniaFact]
+    public void Small_and_large_screens_show_everything_inside()
+    {
+        foreach (var (w, h) in new[] { (900, 560), (1920, 1080) })
+        {
+            using var s = new Stage().Show(w, h);
+            s.Press(Pad.A);
+            for (int tab = 0; tab < 3; tab++, s.Press(Pad.RB))
+                foreach (var b in s.Window!.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Bounds.Width > 0))
+                {
+                    var right = b.TranslatePoint(new(b.Bounds.Width, 0), s.Window!)!.Value.X;
+                    Assert.True(right <= w, $"{Name(b)} se sale en {w}×{h}, pestaña {tab}");
+                }
+        }
+    }
+
+    private static List<InputElement> Reachable(Stage s) =>
+        [.. s.Window!.GetVisualDescendants().OfType<InputElement>().Where(c => c is Button { TemplatedParent: null } or ListBoxItem or TextBox && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })];
+    private static string Name(InputElement e) => (e as ContentControl)?.Content?.ToString() ?? e.GetType().Name;
+    private static void Focus(Stage s, string content) =>
+        s.Window!.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == content).Focus();
+}

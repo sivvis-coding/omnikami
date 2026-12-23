@@ -35,6 +35,22 @@ public sealed record FrameStats(
             Classify(fps, cap, gpu, cpu));
     }
 
+    /// <summary>
+    /// Joins windows of play. The usual window counts, not the average one: a few minutes in a heavy
+    /// area should not describe the whole session.
+    /// </summary>
+    public static FrameStats Combine(IReadOnlyCollection<FrameStats> windows)
+    {
+        var w = windows.Where(s => s.Frames > 0).ToArray();
+        if (w.Length == 0) return Empty;
+        double seconds = w.Sum(s => s.Seconds);
+        double Usual(Func<FrameStats, double> of) => Percentile([.. w.Select(of).Order()], .5);
+        return new(w.Sum(s => s.Frames), seconds, w.Sum(s => s.Frames) / seconds, Usual(s => s.Low1Fps),
+            w.Sum(s => s.StuttersPerMinute * s.Seconds) / seconds, Usual(s => s.GpuShare), Usual(s => s.CpuShare),
+            Usual(s => s.CapableFps), w.Average(s => s.GeneratedShare),
+            w.GroupBy(s => s.Limit).MaxBy(g => g.Count())!.Key);
+    }
+
     private static Limit Classify(double fps, double? cap, double gpu, double cpu)
     {
         if (cap is { } c && fps >= c * .96) return Limit.Cap;

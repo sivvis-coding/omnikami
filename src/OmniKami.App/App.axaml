@@ -1,0 +1,55 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views"
+             x:Class="OmniKami.App.App" RequestedThemeVariant="Light">
+  <Application.Resources>
+    <SolidColorBrush x:Key="Paper" Color="#FBF4E6" />
+    <SolidColorBrush x:Key="Card" Color="#FFFDF8" />
+    <SolidColorBrush x:Key="Line" Color="#CDBFA4" />
+    <SolidColorBrush x:Key="Ink" Color="#1E1812" />
+    <SolidColorBrush x:Key="Soft" Color="#4A3F33" />
+    <SolidColorBrush x:Key="Torii" Color="#A32A16" />
+    <SolidColorBrush x:Key="Moss" Color="#2F5D33" />
+  </Application.Resources>
+  <Application.DataTemplates>
+    <DataTemplate DataType="m:LibraryModel"><v:LibraryView /></DataTemplate>
+    <DataTemplate DataType="m:GameModel"><v:GameView /></DataTemplate>
+  </Application.DataTemplates>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window"><Setter Property="Background" Value="{StaticResource Paper}" /><Setter Property="FontSize" Value="18" /></Style>
+    <Style Selector="TextBlock"><Setter Property="Foreground" Value="{StaticResource Ink}" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style Selector="TextBlock.big"><Setter Property="FontSize" Value="32" /><Setter Property="FontWeight" Value="Bold" /></Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="21" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.soft"><Setter Property="Foreground" Value="{StaticResource Soft}" /></Style>
+    <Style Selector="TextBlock.note"><Setter Property="FontSize" Value="16" /><Setter Property="Foreground" Value="{StaticResource Soft}" /></Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{StaticResource Card}" /><Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1.5" /><Setter Property="CornerRadius" Value="10" /><Setter Property="Padding" Value="18,14" />
+    </Style>
+
+    <Style Selector="Button">
+      <Setter Property="FontSize" Value="18" /><Setter Property="Padding" Value="20,11" /><Setter Property="CornerRadius" Value="8" />
+      <Setter Property="MinHeight" Value="50" /><Setter Property="Background" Value="{StaticResource Card}" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" /><Setter Property="BorderBrush" Value="{StaticResource Line}" /><Setter Property="BorderThickness" Value="2" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <!-- What is chosen is filled; where the gamepad is has a thick frame. They never look alike. -->
+    <Style Selector="Button.chosen /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Torii}" /><Setter Property="Foreground" Value="White" /><Setter Property="BorderBrush" Value="{StaticResource Torii}" />
+    </Style>
+    <Style Selector="Button.chosen TextBlock"><Setter Property="Foreground" Value="White" /></Style>
+    <Style Selector="Button.main /template/ ContentPresenter"><Setter Property="Background" Value="{StaticResource Moss}" /><Setter Property="Foreground" Value="White" /><Setter Property="BorderBrush" Value="{StaticResource Moss}" /></Style>
+    <Style Selector="Button.main TextBlock"><Setter Property="Foreground" Value="White" /></Style>
+    <Style Selector="Button.tile"><Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="Padding" Value="20,16" /></Style>
+    <Style Selector="Button:focus /template/ ContentPresenter"><Setter Property="ClipToBounds" Value="False" /><Setter Property="BoxShadow" Value="0 0 0 4 #1E1812" /></Style>
+    <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.55" /></Style>
+    <Style Selector=":is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
+
+    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,11" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Margin" Value="6,4" /><Setter Property="ClipToBounds" Value="False" /></Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="#EBDCBD" /></Style>
+    <Style Selector="ListBoxItem:focus /template/ ContentPresenter"><Setter Property="BoxShadow" Value="0 0 0 4 #1E1812" /></Style>
+    <Style Selector="TextBox"><Setter Property="FontSize" Value="18" /><Setter Property="MinHeight" Value="50" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Foreground" Value="{StaticResource Ink}" /></Style>
+  </Application.Styles>
+</Application>

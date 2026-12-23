@@ -75,7 +75,7 @@ public static class ModArchive
     {
         try
         {
-            using var a = ArchiveFactory.Open(archive);
+            using var a = ArchiveFactory.OpenArchive(archive);
             return use(a);
         }
         catch (Exception e) when (e is SharpCompressException or InvalidOperationException or InvalidDataException or EndOfStreamException or NotSupportedException or ArgumentException or IndexOutOfRangeException)

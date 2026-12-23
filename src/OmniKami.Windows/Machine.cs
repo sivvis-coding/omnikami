@@ -36,6 +36,17 @@ public static partial class Machine
         return running.Length > 0 ? [Helper.LosslessScaling] : [];
     }
 
+    /// <summary>Refresh rate of the main screen right now. The handheld can lower it to save battery.</summary>
+    public static unsafe int RefreshHz()
+    {
+        // DEVMODEW: 220 bytes, with its own size at 68 and the frequency at 184.
+        var mode = stackalloc byte[220];
+        new Span<byte>(mode, 220).Clear();
+        *(ushort*)(mode + 68) = 220;
+        const int Current = -1;
+        return EnumDisplaySettingsW(null, Current, mode) && *(uint*)(mode + 184) is > 1 and <= 500 and var hz ? (int)hz : 120;
+    }
+
     private static string PowerMode() => PowerGetEffectiveOverlayScheme(out var id) != 0 ? "?" : id.ToString() switch
     {
         "961cc777-2547-4f9d-8174-7d86181b8a7a" => "Mejor eficiencia",
@@ -63,5 +74,6 @@ public static partial class Machine
     [LibraryImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool GlobalMemoryStatusEx(ref MemoryStatus s);
     [LibraryImport("kernelbase.dll")] private static partial void QueryInterruptTime(out ulong t);
     [LibraryImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool QueryUnbiasedInterruptTime(out ulong t);
+    [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static unsafe partial bool EnumDisplaySettingsW(char* device, int mode, byte* settings);
     [LibraryImport("powrprof.dll")] private static partial uint PowerGetEffectiveOverlayScheme(out Guid id);
 }

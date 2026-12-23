@@ -1,0 +1,132 @@
+using System.IO.Compression;
+using System.Net;
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using OmniKami.App.Models;
+using OmniKami.App.Views;
+using OmniKami.Games;
+using OmniKami.Windows;
+
+[assembly: AvaloniaTestApplication(typeof(OmniKami.App.Tests.TestApp))]
+
+namespace OmniKami.App.Tests;
+
+public static class TestApp
+{
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+}
+
+/// <summary>A pretend handheld with one game that has everything and another with nothing, and the real window.</summary>
+public sealed class Stage : IDisposable
+{
+    public const string Trophies = """
+        {"response":{"achievements":[
+          {"internal_name":"A","localized_name":"Primer jefe","localized_desc":"Derrota a un jefe.","hidden":false,"player_percent_unlocked":"80.5"},
+          {"internal_name":"B","localized_name":"Coleccionista","localized_desc":"Reúne diez cosas.","hidden":false,"player_percent_unlocked":"20","max_progress_int":10},
+          {"internal_name":"C","localized_name":"El final","localized_desc":"Alguien muere.","hidden":true,"player_percent_unlocked":"40"}]}}
+        """;
+
+    private sealed class Steam(Stage s) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c) =>
+            s.Online ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(s.Reply) }) : throw new HttpRequestException("offline");
+    }
+
+    public bool Online = true;
+    public string Reply = Trophies;
+    public string Root { get; } = Directory.CreateTempSubdirectory("omnikami-test").FullName;
+    public DemoHandheld Handheld { get; }
+    public GameHub Hub { get; }
+    public MainWindow? Window { get; private set; }
+    public MainModel Main => (MainModel)Window!.DataContext!;
+    public GameModel Game => (GameModel)Main.Screen;
+    public string GameFolder => Path.Combine(Root, "steam", "Full");
+    public string SettingsPath => Path.Combine(Root, "data", "pretend", "LOCALAPPDATA/Full/config.ini");
+
+    public Stage(IEnumerable<GameFolder>? games = null)
+    {
+        Handheld = new(Path.Combine(Root, "data"), new Steam(this));
+        foreach (var (id, name) in new[] { (1, "Full"), (2, "Plain") })
+        {
+            var folder = Path.Combine(Root, "steam", name);
+            Directory.CreateDirectory(Path.Combine(folder, "bin"));
+            File.WriteAllText(Path.Combine(folder, "bin", name + ".exe"), "");
+            Handheld.Library.Add(new(id, name, folder, "100"));
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, "[Video]\nBlur=1\nScale=25\n");
+        Hub = new(Handheld, games ?? [Full]);
+        if (games is null) Assert.Empty(Hub.Errors);
+    }
+
+    public static readonly GameFolder Full = new("full", file => file switch
+    {
+        "game.json" => """
+            {"id":"full","name":"Full","steamAppId":1,"exe":"Full.exe","antiCheat":"none",
+             "settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{
+                "motionBlur":{"key":"Video/Blur","values":["0","1"],"on":"1","off":"0"},"renderScaleMin":{"key":"Video/Scale","min":25,"max":100}}},
+             "recipes":{"blurry":[{"title":"Sube la resolución mínima","why":"Baja demasiado.","set":{"renderScaleMin":"67"},"source":"https://example.com"},
+                                  {"title":"Instala el mod","why":"Mejora.","mod":"better","source":"https://example.com"}]}}
+            """,
+        "mods.json" => """{"mods":[{"id":"better","name":"Better","what":"Se ve mejor.","url":"https://example.com/better","files":["better.dll"],"into":"","source":"https://example.com"}]}""",
+        "trophies.json" => """{"trophies":{"A":{"name":"First boss","how":"Pega fuerte.","when":"Al principio","missable":false,"source":"https://example.com"}}}""",
+        _ => null,
+    });
+
+    public void Download(string name, params string[] files)
+    {
+        using var zip = ZipFile.Open(Path.Combine(Handheld.Downloads, name), ZipArchiveMode.Create);
+        foreach (var f in files) { using var w = new StreamWriter(zip.CreateEntry(f).Open()); w.Write("mod"); }
+    }
+
+    public Stage Show(double width = 1280, double height = 720)
+    {
+        Window = new() { DataContext = new MainModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }), WindowState = Avalonia.Controls.WindowState.Normal, Width = width, Height = height };
+        Window.Show();
+        Settle();
+        return this;
+    }
+
+    public void StartGame(string name, int process = 7)
+    {
+        Handheld.Running.Add(new(process, Path.Combine(Root, "steam", name, "bin", name + ".exe"), 1, true, true));
+        Hub.Tick();
+        Settle();
+    }
+
+    public void CloseGame() { Handheld.Running.Clear(); Hub.Tick(); Settle(); }
+
+    public void Settle()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public void Press(params Pad[] buttons)
+    {
+        foreach (var b in buttons) { Window!.Press(b); Settle(); }
+    }
+
+    public InputElement? Focused => Window!.FocusManager!.GetFocusedElement() as InputElement;
+
+    /// <summary>Set OMNIKAMI_SHOTS to a folder to look at what the tests see.</summary>
+    public void Shot(string name)
+    {
+        if (Environment.GetEnvironmentVariable("OMNIKAMI_SHOTS") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        Settle();
+        Window!.CaptureRenderedFrame()!.Save(Path.Combine(folder, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+    }
+
+    public void Dispose()
+    {
+        Window?.Close();
+        Hub.Dispose();
+        Directory.Delete(Root, recursive: true);
+    }
+}
