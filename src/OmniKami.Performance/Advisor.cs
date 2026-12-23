@@ -1,0 +1,175 @@
+using OmniKami.Games;
+
+namespace OmniKami.Performance;
+
+/// <summary>
+/// One thing worth changing. With <see cref="Set"/> or <see cref="Driver"/> OmniKami can do it;
+/// with <see cref="ModId"/> it leads to the mod; with none of them it explains what to do.
+/// </summary>
+public sealed record Advice(
+    string Title, string Why, IReadOnlyDictionary<Option, string>? Set = null, DriverState? Driver = null,
+    string? ModId = null, string? Source = null, bool Tested = false);
+
+/// <param name="Settings">The game's current options. Empty if unknown.</param>
+/// <param name="Target">FPS the player wants; null means as many as possible.</param>
+/// <param name="Helpers">Other scaling programs that are open.</param>
+/// <param name="Mods">Ids of the installed mods.</param>
+public sealed record Situation(
+    GameProfile Game, FrameStats Stats, DriverState Driver, IReadOnlyDictionary<Option, string> Settings, int? Target,
+    IReadOnlyList<string> Helpers, IReadOnlyList<string> Mods);
+
+/// <summary>
+/// Decides what to recommend and in which order. The general rules live here and work for any game;
+/// what is specific to one comes from its folder. At most one upscaler, one sharpener and one frame
+/// generator are ever recommended at once.
+/// </summary>
+public static class Advisor
+{
+    /// <summary>Below this, generated frames look and feel worse than none.</summary>
+    public const int RealFpsForGeneration = 40;
+
+    public static IReadOnlyList<Advice> Advise(Situation s, Symptom? symptom)
+    {
+        var all = new List<Advice>();
+        all.AddRange(Clashes(s));
+        all.AddRange(Limit(s));
+        if (symptom is { } what)
+        {
+            all.AddRange(Recipe(s, what));
+            if (what == Symptom.Blurry) all.AddRange(Sharpen(s));
+        }
+        all.AddRange(MoreFps(s));
+        return all;
+    }
+
+    // --- things that fight each other: always first ---
+
+    private static IEnumerable<Advice> Clashes(Situation s)
+    {
+        bool lossless = s.Helpers.Contains(Helper.LosslessScaling), afmf = s.Driver.Afmf is { On: true }, own = IsOn(s, Option.FrameGeneration);
+        if (afmf && (own || lossless))
+            yield return new("Apaga AFMF", $"Ya genera fotogramas {(own ? "el propio juego" : "Lossless Scaling")}. Dos a la vez añaden retraso y fallos en la imagen.", Driver: new(Afmf: new(false, 0)));
+        else if (own && lossless)
+            yield return new("Cierra Lossless Scaling", "El juego ya genera fotogramas. Dos a la vez añaden retraso y fallos en la imagen.");
+        if (s.Driver.Rsr is { On: true } rsr && IsOn(s, Option.Upscaler))
+            yield return new("Apaga RSR", "El juego ya escala la imagen, y lo hace mejor. Escalarla dos veces la emborrona.", Driver: new(Rsr: rsr with { On = false }));
+        if (s.Driver.Ris is { On: true } ris && GameSharpens(s))
+            yield return new("Apaga RIS", "El juego ya añade nitidez. Con las dos aparecen bordes y grano.", Driver: new(Ris: ris with { On = false }));
+
+        foreach (var mod in s.Game.Mods.Where(m => s.Mods.Contains(m.Id) && m.Needs is not null))
+        {
+            var wrong = mod.Needs!.Where(n => s.Settings.TryGetValue(n.Key, out var now) && now != n.Value).ToDictionary();
+            if (wrong.Count > 0) yield return new($"Ajusta el juego para {mod.Name}", "Este mod solo funciona bien con estos ajustes.", Set: wrong, Source: mod.Source);
+            if (afmf && NoGeneration(mod)) yield return new("Apaga AFMF", $"{mod.Name} no funciona con fotogramas generados.", Driver: new(Afmf: new(false, 0)));
+        }
+    }
+
+    // --- the game's own limit must let the chosen one through ---
+
+    private static IEnumerable<Advice> Limit(Situation s)
+    {
+        if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameCap) is not { Values: { } values } || !s.Settings.TryGetValue(Option.FrameCap, out var now)) yield break;
+        var steps = values.Select(v => (Text: v, Fps: int.TryParse(v, out var n) ? n : int.MaxValue)).OrderBy(v => v.Fps).ToArray();
+        var wanted = s.Target is { } t && steps.Any(v => v.Fps >= t) ? steps.First(v => v.Fps >= t) : steps[^1];
+        var set = new Dictionary<Option, string>();
+        if (now != wanted.Text) set[Option.FrameCap] = wanted.Text;
+
+        // The driver will hold it below the game's own steps, and some games then run in slow motion.
+        bool between = s.Target is { } x && x != wanted.Fps;
+        if (between && s.Game.Settings.Options.GetValueOrDefault(Option.DynamicFps)?.On is { } on && s.Settings.TryGetValue(Option.DynamicFps, out var dyn) && dyn != on)
+            set[Option.DynamicFps] = on;
+        if (set.Count == 0) yield break;
+        yield return new(s.Target is { } f ? $"Prepara el juego para {f} FPS" : "Quita el límite del juego",
+            set.ContainsKey(Option.DynamicFps)
+                ? "El juego no ofrece ese número. Con su ajuste dinámico activado mantiene la velocidad correcta mientras el driver pone el límite."
+                : "El límite del propio juego no coincide con lo que has elegido.", Set: set);
+    }
+
+    // --- the game's own recipe ---
+
+    private static IEnumerable<Advice> Recipe(Situation s, Symptom symptom)
+    {
+        foreach (var step in s.Game.Recipes.GetValueOrDefault(symptom) ?? [])
+        {
+            if (!Applies(step.When, s.Stats)) continue;
+            if (step.Mod is { } mod)
+            {
+                if (s.Mods.Contains(mod)) continue;
+                yield return new(step.Title, step.Why, ModId: mod, Source: step.Source, Tested: step.Tested);
+                continue;
+            }
+            if (step.Set is null) { yield return new(step.Title, step.Why, Source: step.Source, Tested: step.Tested); continue; }
+
+            // Leave out what is already so. If the options are unknown, show the whole step.
+            var set = step.Set.Where(c => !s.Settings.TryGetValue(c.Key, out var now) || now != c.Value).ToDictionary();
+            foreach (var held in HeldByMods(s)) set.Remove(held);
+            if (s.Driver.Ris is { On: true }) set.Remove(Option.Sharpness);
+            if (s.Stats.Limit == Performance.Limit.Cpu && set.Any(c => LowersResolution(c.Key, c.Value, s))) continue;
+            if (set.Count > 0) yield return new(step.Title, step.Why, Set: set, Source: step.Source, Tested: step.Tested);
+        }
+    }
+
+    private static bool Applies(When? w, FrameStats stats) => w is null
+        || (w.LimitedBy is not { } by || stats.Limit == (by == LimitedBy.Gpu ? Performance.Limit.Gpu : Performance.Limit.Cpu))
+        && (w.RealFpsAtLeast is not { } min || stats.AvgFps >= min)
+        && (w.RealFpsBelow is not { } max || stats.Frames > 0 && stats.AvgFps < max);
+
+    // --- what the driver and other programs can add to any game ---
+
+    private static IEnumerable<Advice> Sharpen(Situation s)
+    {
+        bool offered = s.Game.Settings?.Options.ContainsKey(Option.Sharpness) == true; // the recipe takes care of it
+        if (!offered && s.Driver.Ris is { On: false })
+            yield return new("Activa RIS al 50 %", "Añade nitidez a la imagen ya terminada y casi no cuesta FPS. Si ves bordes blancos, bájalo.", Driver: new(Ris: new(true, 50)));
+    }
+
+    private static IEnumerable<Advice> MoreFps(Situation s)
+    {
+        if (s.Stats.Frames == 0) yield break;
+        double want = s.Target ?? 120;
+        bool lossless = s.Helpers.Contains(Helper.LosslessScaling);
+
+        // Scaling only helps when the GPU is the problem.
+        bool ownUpscaler = s.Game.Settings?.Options.ContainsKey(Option.Upscaler) == true;
+        if (s.Stats.Limit == Performance.Limit.Gpu && s.Stats.AvgFps < want * .95 && !ownUpscaler)
+        {
+            if (s.Driver.Rsr is { On: false } rsr)
+                yield return new("Prueba RSR con menos resolución", "Actívalo y pon el juego a 900p o 720p en pantalla completa: la consola lo amplía a 1080p. Si el juego tiene FSR, úsalo en su lugar, que se ve mejor.",
+                    Driver: new(Rsr: rsr with { On = true }));
+            else if (s.Driver.Rsr is null && !lossless)
+                yield return new("Prueba Lossless Scaling", "Pon el juego en ventana sin bordes a 900p y deja que lo amplíe con FSR. Es de pago, en Steam.");
+        }
+
+        bool generating = s.Driver.Afmf is { On: true } || lossless || IsOn(s, Option.FrameGeneration);
+        bool forbidden = s.Game.Mods.Any(m => s.Mods.Contains(m.Id) && NoGeneration(m));
+        if (generating || forbidden || s.Stats.AvgFps < RealFpsForGeneration || s.Target is { } t && t <= RealFpsForGeneration) yield break;
+        const string feel = "Se ve más fluido, pero no responde más rápido. Va bien si ya mantienes 40 FPS reales; en juegos de reflejos, prueba si te compensa.";
+        if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration) is { Values: { } kinds } && kinds.FirstOrDefault(k => k.Contains("FSR", StringComparison.OrdinalIgnoreCase)) is { } fsr
+            && s.Settings.ContainsKey(Option.FrameGeneration))
+            yield return new("Prueba la generación de fotogramas del juego", feel, Set: new Dictionary<Option, string> { [Option.FrameGeneration] = fsr });
+        else if (s.Driver.Afmf is { On: false })
+            yield return new("Prueba AFMF", feel, Driver: new(Afmf: new(true, 0)));
+        else if (s.Driver.Afmf is null)
+            yield return new("Prueba Lossless Scaling", feel + " Es de pago, en Steam.");
+    }
+
+    // --- helpers ---
+
+    private static bool IsOn(Situation s, Option option) =>
+        s.Settings.TryGetValue(option, out var now) && s.Game.Settings?.Options.GetValueOrDefault(option)?.Off is { } off && now != off;
+
+    private static bool GameSharpens(Situation s) =>
+        IsOn(s, Option.Upscaler) && s.Settings.TryGetValue(Option.Sharpness, out var v)
+        && double.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0;
+
+    private static bool NoGeneration(ModInfo mod) => mod.Needs?.ContainsKey(Option.FrameGeneration) == true;
+
+    private static IEnumerable<Option> HeldByMods(Situation s) =>
+        s.Game.Mods.Where(m => s.Mods.Contains(m.Id)).SelectMany(m => m.Needs?.Keys ?? []);
+
+    private static bool LowersResolution(Option option, string value, Situation s) =>
+        option is Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax
+        && s.Settings.TryGetValue(option, out var now)
+        && double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var to)
+        && double.TryParse(now, System.Globalization.CultureInfo.InvariantCulture, out var from) && to < from;
+}
