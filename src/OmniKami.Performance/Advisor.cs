@@ -47,8 +47,10 @@ public static class Advisor
     /// <returns>Why it should not be made, or null.</returns>
     public static string? Against(Situation now, Situation then)
     {
-        var already = Clashes(now).Select(c => c.Title).ToHashSet();
-        if (Clashes(then).FirstOrDefault(c => !already.Contains(c.Title)) is { } clash) return clash.Why;
+        // One by one: a mod may need several things of its game, and miss only some of them.
+        static IEnumerable<string> wrong(Advice clash) => clash.Set?.Keys.Select(option => $"{clash.Title}, {option}") ?? [clash.Title];
+        var already = Clashes(now).SelectMany(wrong).ToHashSet();
+        if (Clashes(then).FirstOrDefault(c => wrong(c).Except(already).Any()) is { } clash) return clash.Why;
         if (Generates(then) && !Generates(now))
         {
             if (now.Stats.Frames == 0) return "Para generar fotogramas tengo que saber a cuántos FPS va de verdad, y aún no lo he medido.";

@@ -15,7 +15,7 @@ public class ProposalTests
             [Option.Upscaler] = new("U", ["OFF", "FSR"], Off: "OFF"), [Option.Sharpness] = new("N", Min: 0, Max: 1, Step: .1),
             [Option.FrameGeneration] = new("G", ["OFF", "FSR"], On: "FSR", Off: "OFF"), [Option.Reflections] = new("X", ["OFF", "ON"]), [Option.MotionBlur] = new("B", ["0", "17"], Off: "0"),
         }),
-        Mods = [new("smooth", "Smooth", "x", "https://example.com", ["a.dll"], Needs: new Dictionary<Option, string> { [Option.FrameGeneration] = "OFF" })],
+        Mods = [new("smooth", "Smooth", "x", "https://example.com", ["a.dll"], Needs: new Dictionary<Option, string> { [Option.FrameGeneration] = "OFF", [Option.MotionBlur] = "0" })],
     };
     private static readonly GamePlan Plan = new(60);
     private static readonly Situation Now = new(Game, FrameStats.Empty with { Frames = 500, AvgFps = 48, Limit = Limit.Gpu }, Off, new Dictionary<Option, string>
@@ -92,7 +92,7 @@ public class ProposalTests
         Assert.Contains("El procesador", Refused(cpu, ("rsr", "sí")));
         Assert.NotNull(Read(cpu, ("renderScale", "100")));
         // What a mod needs is not to be touched.
-        Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("frameGeneration", "FSR")));
+        Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("frameGeneration", "FSR"))); // although it was already missing something else
         Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("afmf", "sí")));
     }
 
@@ -102,6 +102,8 @@ public class ProposalTests
         var both = Now with { Driver = Off with { Rsr = new(true, 80) }, Settings = new Dictionary<Option, string>(Now.Settings) { [Option.Upscaler] = "FSR" } };
         Assert.NotNull(Read(both, ("shadows", "Q_LOW")));
         Assert.NotNull(Read(both, ("rsr", "no")));
+        Assert.NotNull(Read(Now with { Mods = ["smooth"] }, ("shadows", "Q_LOW")));
+        Assert.NotNull(Read(Now with { Mods = ["smooth"] }, ("motionBlur", "0")));
     }
 
     [Fact]

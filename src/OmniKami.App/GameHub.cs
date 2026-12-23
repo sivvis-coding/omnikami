@@ -13,7 +13,12 @@ namespace OmniKami.App;
 /// <summary>What is remembered about a game between sessions.</summary>
 /// <param name="ExePath">Where its program was seen running.</param>
 /// <param name="AddedName">Set for games the player added by hand.</param>
-public sealed record SavedGame(GamePlan Plan, string? ExePath = null, string? AddedName = null);
+/// <param name="Before">The plan to go back to, if the limit is not the one that the player had picked by hand.</param>
+/// <param name="Restore">When it is closed, its own options go back to how they were,</param>
+/// <param name="Later">and then these are changed.</param>
+/// <param name="Trial">The last change, until the player knows whether it has helped.</param>
+public sealed record SavedGame(GamePlan Plan, string? ExePath = null, string? AddedName = null,
+    GamePlan? Before = null, bool Restore = false, IReadOnlyDictionary<Option, string>? Later = null, Trial? Trial = null);
 
 /// <summary>
 /// Joins the modules: knows the games, notices when one opens or closes and runs its session.
@@ -30,6 +35,7 @@ public sealed class GameHub : IDisposable
     private readonly ConcurrentQueue<string> _told = [];
     private IDisposable? _measuring;
     private int _process, _measureFailures;
+    private bool _waiting = true; // for its game to be closed, perhaps since the last time the app was open
 
     public IHandheld Handheld { get; }
     public SessionLog Log { get; }
@@ -118,26 +124,110 @@ public sealed class GameHub : IDisposable
         }
     }
 
-    /// <summary>Remembers the plan, and applies it at once if the game is open.</summary>
+    private GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
+
+    /// <summary>Remembers what the player has picked by hand, and applies it at once if the game is open.</summary>
     public void SetPlan(KnownGame game, GamePlan plan)
     {
-        Save(game.Profile.Id, Saved(game.Profile.Id) with { Plan = plan });
-        if (Active?.Profile.Id == game.Profile.Id) Session?.SetPlan(plan);
+        lock (_lock)
+        {
+            var saved = Saved(game.Profile.Id);
+            bool sameLimit = plan.Target == saved.Plan.Target && plan.Auto == saved.Plan.Auto;
+            // From here on nobody could tell what has helped.
+            Save(game.Profile.Id, saved with { Plan = plan, Before = sameLimit ? saved.Before : null, Trial = null });
+            SessionOf(game)?.SetPlan(plan);
+        }
     }
 
-    public bool CanUndo(KnownGame game) =>
-        SettingsOf(game)?.CanRestore == true || Saved(game.Profile.Id).Plan.Driver is not null || Active is null && Handheld.Driver?.Changed == true;
+    // --- changes that are agreed on ---
 
-    /// <summary>Everything changed for this game goes back to how it was, except its mods and the chosen FPS.</summary>
-    /// <returns>False if the driver still has something to put back.</returns>
-    public bool Undo(KnownGame game)
+    /// <summary>How a game is, counting what has been agreed on as done.</summary>
+    /// <param name="say">Gets what is wrong with whatever cannot be read. The rest is still worth knowing.</param>
+    public Situation SituationOf(KnownGame game, Action<string> say)
     {
-        SettingsOf(game)?.Restore();
-        // While another game is open, what the driver has is for that one.
-        bool ours = Active is null || Active.Profile.Id == game.Profile.Id;
-        bool all = !ours || Handheld.Driver?.Restore() != false;
-        SetPlan(game, Saved(game.Profile.Id).Plan with { Driver = null });
-        return all;
+        var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
+        var driver = Try(() => Handheld.Driver?.Read()) ?? new();
+        if (session is null && saved.Plan.Driver is { } planned) driver = planned.Or(driver); // how it will be once the game opens
+        var own = (Try(() => SettingsOf(game)?.Read(saved.Restore)) ?? new Dictionary<Option, string>()).With(saved.Later);
+        var stats = session?.Overall ?? (Log.Read(game.Profile.Id) is [.., var last] ? last.Stats : FrameStats.Empty);
+        return new(game.Profile, stats, driver, own, saved.Plan.Target, Handheld.Helpers(), Try(() => ModIds(game)) ?? []);
+
+        T? Try<T>(Func<T?> read) where T : class
+        {
+            try { return read(); }
+            catch (Exception e) when (Trouble.Expected(e)) { say(Trouble.Text(e)); return null; }
+        }
+    }
+
+    /// <summary>Makes the changes: at once what can be, and the rest when the game is closed.</summary>
+    /// <param name="now">What the player was looking at when they agreed.</param>
+    public void Carry(KnownGame game, Proposal proposal, Situation now)
+    {
+        lock (_lock)
+        {
+            var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
+            Save(game.Profile.Id, saved with
+            {
+                Plan = proposal.Plan,
+                Before = saved.Before ?? (proposal.Plan.Target == saved.Plan.Target ? null : saved.Plan),
+                Later = proposal.Set.Count == 0 ? saved.Later : (saved.Later ?? new Dictionary<Option, string>()).With(proposal.Set),
+                // If nobody has judged the last change yet, both are judged together.
+                Trial = Trial.Of(proposal, now, saved.Trial?.Before ?? session?.WithThisPlan ?? FrameStats.Empty),
+            });
+            if (proposal.Plan != saved.Plan) session?.SetPlan(proposal.Plan);
+            _waiting = true;
+        }
+    }
+
+    /// <summary>Whether the last change has helped. Null while there is not enough play to tell.</summary>
+    public Outcome? Judge(KnownGame game) =>
+        Saved(game.Profile.Id) is { Trial: { } trial, Later: null } && SessionOf(game) is { } session ? trial.Judge(session.WithThisPlan) : null;
+
+    /// <summary>The player is happy with the last change.</summary>
+    public void Keep(KnownGame game) { lock (_lock) Save(game.Profile.Id, Saved(game.Profile.Id) with { Trial = null }); }
+
+    public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null }
+        || !Saved(game.Profile.Id).Restore && SettingsOf(game)?.CanRestore == true || Active is null && Handheld.Driver?.Changed == true;
+
+    /// <summary>Everything changed for this game goes back to how it was, except its mods and the FPS picked by hand.</summary>
+    /// <returns>What to tell the player.</returns>
+    public string Undo(KnownGame game)
+    {
+        lock (_lock)
+        {
+            var (saved, settings) = (Saved(game.Profile.Id), SettingsOf(game));
+            bool later = settings?.CanRestore == true && IsOpen(game);
+            if (!later) settings?.Restore();
+            // While another game is open, what the driver has is for that one.
+            bool all = Active is not null && SessionOf(game) is null || Handheld.Driver?.Restore() != false;
+            var plan = (saved.Before ?? saved.Plan) with { Driver = null };
+            Save(game.Profile.Id, saved with { Plan = plan, Before = null, Restore = later, Later = null, Trial = null });
+            SessionOf(game)?.SetPlan(plan);
+            _waiting = true;
+            return !all ? "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego."
+                : later ? "Hecho. Los gráficos del propio juego vuelven a estar como antes en cuanto lo cierres." : "Todo vuelve a estar como antes.";
+        }
+    }
+
+    // What had to wait until its game was closed. If something goes wrong, it waits for the next one that is, or for the app to start again.
+    private void Finish()
+    {
+        _waiting = false;
+        foreach (var game in Games)
+        {
+            if (Saved(game.Profile.Id) is not { } saved || saved is { Restore: false, Later: null }) continue;
+            var (id, name) = (game.Profile.Id, game.Profile.Name);
+            try
+            {
+                if (SettingsOf(game) is not { } settings) throw new SettingsException("No encuentro dónde los guarda.");
+                if (saved.Restore) settings.Restore();
+                bool none = saved.Later is { } set && settings.Apply(set).Count == set.Count;
+                Save(id, saved with { Restore = false, Later = null, Trial = none || saved.Restore ? null : saved.Trial }); // with two things changed, nobody could tell
+                Tell(none ? $"Esta versión de {name} no tiene los ajustes que íbamos a cambiar."
+                    : saved.Later is null ? $"Los gráficos de {name} vuelven a estar como antes." : $"Ya he cambiado los gráficos de {name}. Lo verás la próxima vez que lo abras.");
+            }
+            catch (Exception e) when (Trouble.Expected(e)) { Tell($"No he podido cambiar los gráficos de {name}. {Trouble.Text(e)}"); }
+        }
     }
 
     /// <param name="facts">See <see cref="Facts.Now"/>.</param>
@@ -220,7 +310,11 @@ public sealed class GameHub : IDisposable
             if (Active is null)
             {
                 if (GameWatcher.Find(Games, programs) is { } found) Begin(found);
-                else changed = false;
+                else
+                {
+                    changed = false;
+                    if (_waiting) Finish();
+                }
             }
             else
             {
@@ -295,7 +389,7 @@ public sealed class GameHub : IDisposable
         _measuring = null;
         try { Session?.End(); }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"No he podido dejar el driver como estaba. {Trouble.Text(e)}"); }
-        (Active, Session) = (null, null);
+        (Active, Session, _waiting) = (null, null, true);
     }
 
     private void TryRestoreDriver()

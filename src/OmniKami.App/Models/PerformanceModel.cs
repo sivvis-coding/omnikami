@@ -34,7 +34,6 @@ public sealed partial class AdviceCard(Advice advice, Action<AdviceCard> act, st
 public sealed partial class PerformanceModel : ObservableObject
 {
     public static readonly int[] Presets = [30, 40, 60];
-    public const int MinTarget = 20, MaxTarget = 120;
 
     private readonly GameHub _hub;
     private readonly KnownGame _game;
@@ -92,7 +91,7 @@ public sealed partial class PerformanceModel : ObservableObject
     [RelayCommand]
     private void Step(string by)
     {
-        Custom = Math.Clamp(Custom + int.Parse(by), MinTarget, MaxTarget);
+        Custom = Math.Clamp(Custom + int.Parse(by), GamePlan.LowestTarget, GamePlan.HighestTarget);
         Change(Plan with { Target = Custom });
     }
 
@@ -118,10 +117,7 @@ public sealed partial class PerformanceModel : ObservableObject
     [RelayCommand]
     private void Undo()
     {
-        try
-        {
-            _say(_hub.Undo(_game) ? "Todo vuelve a estar como antes." : "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego.");
-        }
+        try { _say(_hub.Undo(_game)); }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }
@@ -197,26 +193,11 @@ public sealed partial class PerformanceModel : ObservableObject
 
     private void ShowAdvice()
     {
-        GameSettings? settings = null;
-        IReadOnlyDictionary<Option, string> now = new Dictionary<Option, string>();
-        IReadOnlyList<string> mods = [];
-        DriverState driver = new();
-        try
-        {
-            settings = _hub.SettingsOf(_game);
-            now = settings?.Read() ?? now;
-            mods = _hub.ModIds(_game);
-            driver = _hub.Handheld.Driver?.Read() ?? new();
-            CanUndo = _hub.CanUndo(_game);
-        }
+        string? file = null;
+        try { (CanUndo, file) = (_hub.CanUndo(_game), _hub.SettingsOf(_game)?.Where); }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
-
-        // With the game closed, judge by how the driver will be once it opens.
-        if (Session is null && Plan.Driver is { } planned) driver = planned.Or(driver);
-
         Advice.Clear();
-        foreach (var a in Advisor.Advise(new(_game.Profile, _stats, driver, now, Plan.Target, _hub.Handheld.Helpers(), mods), Symptom))
-            Advice.Add(new(a, Act, settings?.Where));
+        foreach (var a in Advisor.Advise(_hub.SituationOf(_game, _say), Symptom)) Advice.Add(new(a, Act, file));
         NothingToAdvise = Advice.Count == 0;
     }
 

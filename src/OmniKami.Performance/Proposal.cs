@@ -15,7 +15,7 @@ public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Opti
     internal Situation On(Situation now) => now with
     {
         Target = Plan.Target, Driver = Plan.Driver?.Or(now.Driver) ?? now.Driver,
-        Settings = now.Settings.Where(o => !Set.ContainsKey(o.Key)).Concat(Set).ToDictionary(),
+        Settings = now.Settings.With(Set),
     };
 }
 
@@ -130,6 +130,17 @@ public static class Proposals
             "HIGH" or "MANY" => "alto", "VERYHIGH" => "muy alto", "HIGHEST" or "ULTRA" => "máximo", "OFF" => "no", "ON" => "sí",
             _ => word,
         };
+    }
+}
+
+public static class Changing
+{
+    /// <summary>The same options with some of them changed.</summary>
+    public static Dictionary<Option, string> With(this IReadOnlyDictionary<Option, string> all, IReadOnlyDictionary<Option, string>? changes)
+    {
+        var result = new Dictionary<Option, string>(all);
+        foreach (var (option, value) in changes ?? new Dictionary<Option, string>()) result[option] = value;
+        return result;
     }
 }
 

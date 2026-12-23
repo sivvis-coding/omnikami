@@ -29,13 +29,17 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
     public bool CanRestore => File.Exists(_undo);
 
     /// <summary>The options that are in the file. Empty if the game has not created it yet.</summary>
-    public IReadOnlyDictionary<Option, string> Read()
+    /// <param name="restored">As they would be after <see cref="Restore"/>.</param>
+    public IReadOnlyDictionary<Option, string> Read(bool restored = false)
     {
         if (!Exists) return new Dictionary<Option, string>();
         var text = Load().Text;
         var found = new Dictionary<Option, string>();
         foreach (var (option, map) in file.Options)
             if (Find(text, map.Key) is { } spot) found[option] = spot.Value;
+        if (restored && SafeFile.Read<Undo>(_undo) is { } undo)
+            foreach (var (option, before) in undo.Before)
+                if (found.TryGetValue(option, out var now) && now == undo.After[option]) found[option] = before;
         return found;
     }
 
