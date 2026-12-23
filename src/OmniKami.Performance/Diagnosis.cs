@@ -53,7 +53,9 @@ public static class Diagnosis
         if (now.SleptSinceBoot && !then.SleptSinceBoot) c.Add("la consola ha estado suspendida desde el último arranque. Prueba a reiniciarla.");
         if (now.GpuDriver != then.GpuDriver) c.Add($"el driver de la gráfica ha cambiado ({then.GpuDriver} → {now.GpuDriver}).");
         if (now.GameBuild != then.GameBuild) c.Add("el juego se ha actualizado.");
-        foreach (var m in now.GameMods.Except(then.GameMods)) c.Add($"hay un mod nuevo: {m}.");
+        // Days from before anybody looked for the ones put by hand say nothing about them.
+        var byHand = then.ModsByHand is { } known ? (now.ModsByHand ?? []).Except(known) : [];
+        foreach (var m in now.GameMods.Except(then.GameMods).Concat(byHand)) c.Add($"hay un mod nuevo: {m}.");
         foreach (var h in now.Helpers.Except(then.Helpers)) c.Add($"está abierto {h}, y antes no.");
         if (now.FreeMemoryMb < 1500 && then.FreeMemoryMb >= 3000)
             c.Add($"queda poca memoria libre ({now.FreeMemoryMb / 1024.0:0.0} GB). Cierra otros programas.");

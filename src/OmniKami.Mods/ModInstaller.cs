@@ -41,21 +41,22 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     public IReadOnlyList<FoundMod> ByHand(IReadOnlyList<ModInfo> known)
     {
         if (!Directory.Exists(_game)) return [];
-        var ours = Paths("mod.json");
-        var leftBehind = Paths("removed.json");
+        var ours = Set(Files("mod.json").Select(f => f.Path));
         bool There(string path) => !Has(ours, path) && File.Exists(Path.Combine(_game, path));
+        // What stayed behind when a mod was removed had been changed. If it is as it came, the player has put it back.
+        var leftBehind = Set(Files("removed.json").Where(f => There(f.Path) && Hash(Path.Combine(_game, f.Path)) != f.Sha256).Select(f => f.Path));
 
+        // Its own files say which one it is, unless they only stayed behind.
+        var here = known.Select(mod => (Mod: mod, Files: mod.Files.Select(f => Plain(Path.Combine(mod.Into ?? "", f))).ToLookup(IsDoor)))
+            .Where(m => m.Files[false].Any() && m.Files[false].All(There) && !m.Files[false].All(f => Has(leftBehind, f))).ToArray();
         var doors = Doors.Where(There).ToArray();
+        var taken = Set(here.SelectMany(m => m.Files[true]).Where(There));
         var found = new List<FoundMod>();
-        foreach (var mod in known)
+        foreach (var (mod, files) in here)
         {
-            var files = mod.Files.Select(f => Path.Combine(mod.Into ?? "", f)).ToArray();
-            // Its own files say which one it is, unless they only stayed behind when it was removed.
-            var own = files.Where(f => !IsDoor(f)).ToArray();
-            if (own.Length == 0 || !own.All(f => There(f) && !Has(leftBehind, f))) continue;
-            // Without the door it came in through it does nothing. That one may have another name.
-            var door = files.Where(IsDoor).ToArray();
-            var open = door.Where(There).ToArray() is { Length: > 0 } usual ? usual : door.Length > 0 ? doors : [];
+            string[] own = [.. files[false]], door = [.. files[true]], open = [.. door.Where(There)];
+            // Without a door it does nothing. It may have come in through another one, but not if its own is now of a mod from here.
+            if (door.Length > 0 && open.Length == 0 && !door.Any(d => Has(ours, d))) open = [.. doors.Where(d => !Has(taken, d))];
             if (door.Length > 0 && open.Length == 0) continue;
             found.Add(new(mod, [.. own, .. open]));
         }
@@ -81,7 +82,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     private IEnumerable<InstalledMod?> Records(string file) =>
         !Directory.Exists(store) ? [] : Directory.GetDirectories(store).Select(d => Path.Combine(d, file)).Where(File.Exists).Select(Read);
 
-    private HashSet<string> Paths(string file) => Set(Records(file).OfType<InstalledMod>().SelectMany(m => m.Files).Select(f => f.Path));
+    private IEnumerable<InstalledFile> Files(string record) => Records(record).OfType<InstalledMod>().SelectMany(m => m.Files);
 
     private static InstalledMod? Read(string record)
     {
@@ -151,7 +152,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     {
         NotWhilePlaying();
         if (!Directory.Exists(_game)) throw new ModException("No encuentro la carpeta del juego.");
-        var (files, skipped) = Plan([.. Files(unpacked).Select(f => Slashed(Path.GetRelativePath(unpacked, f)))], into, rename);
+        var (files, skipped) = Plan([.. Unpacked(unpacked).Select(f => Slashed(Path.GetRelativePath(unpacked, f)))], into, rename);
 
         var id = $"{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}";
         var dir = Path.Combine(store, id);
@@ -211,7 +212,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         return [.. kept.Select(f => f.Path)];
     }
 
-    private static IEnumerable<string> Files(string root)
+    private static IEnumerable<string> Unpacked(string root)
     {
         foreach (var e in new DirectoryInfo(root).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
         {

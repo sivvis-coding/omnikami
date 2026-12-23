@@ -213,18 +213,20 @@ public sealed class GameHub : IDisposable
     private void Begin(RunningGame running)
     {
         var id = running.Game.Profile.Id;
-        IReadOnlyList<string> mods = [];
+        IReadOnlyList<string> mods = [], byHand = [];
         try
         {
             Save(id, Saved(id) with { ExePath = running.ExePath });
             if (ModsOf(running.Game) is { } installer)
+            {
+                mods = [.. installer.Installed().Select(m => m.Name)];
                 // Each unknown file by itself, so that a new one can be told from those that were already there.
-                mods = [.. installer.Installed().Select(m => m.Name), .. installer.ByHand(running.Game.Profile.Mods)
-                    .SelectMany(m => m.Mod is { } known ? [known.Name] : m.Files.Select(f => Path.GetFileName(f)))];
+                byHand = [.. installer.ByHand(running.Game.Profile.Mods).SelectMany(m => m.Mod is { } known ? [known.Name] : m.Files.Select(f => Path.GetFileName(f)))];
+            }
         }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
         (Active, _process) = (running.Game, running.ProcessId);
-        var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build), Handheld.RefreshHz());
+        var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build) with { ModsByHand = byHand }, Handheld.RefreshHz());
         session.Changed += s => Live?.Invoke(s);
         Session = session;
         session.Start();

@@ -26,6 +26,14 @@ public class DiagnosisTests
         Assert.Contains("reiniciarla", Diagnosis.Explain(Play(9, 30, Good with { SleptSinceBoot = true }), GoodDays).Summary);
 
     [Fact]
+    public void Blames_a_mod_put_by_hand_only_if_it_was_not_there()
+    {
+        var bad = Play(9, 30, Good with { ModsByHand = ["OptiScaler"] });
+        Assert.Empty(Diagnosis.Explain(bad, GoodDays).Differences); // nobody looked for them on those days
+        Assert.Contains("OptiScaler", Assert.Single(Diagnosis.Explain(bad, [.. GoodDays.Select(d => d with { Conditions = Good with { ModsByHand = [] } })]).Differences));
+    }
+
+    [Fact]
     public void Does_not_invent_a_cause()
     {
         var v = Diagnosis.Explain(Play(9, 30), GoodDays);

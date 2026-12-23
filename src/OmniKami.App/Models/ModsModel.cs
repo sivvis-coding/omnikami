@@ -37,8 +37,9 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
 
     [RelayCommand] private void Open() => owner.Open(this);
     [RelayCommand] private void OpenFolder() => owner.OpenFolder(this);
-    [RelayCommand] private Task Install() => owner.Install(this);
-    [RelayCommand] private Task Remove() => owner.Remove(this);
+    // Concurrent, or the button would lose the focus while it works, and a second press would fall on the next one.
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task Install() => owner.Install(this);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task Remove() => owner.Remove(this);
 }
 
 public sealed partial class ModsModel : ObservableObject
@@ -88,8 +89,11 @@ public sealed partial class ModsModel : ObservableObject
         return new(antiCheat, installed, damaged, byHand, folder, downloads, archives, problem);
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)] // otherwise its button would lose the focus while it works
-    public async Task Refresh()
+    [RelayCommand(AllowConcurrentExecutions = true)] // for the same reason
+    public Task Refresh() => Show(aloud: true);
+
+    /// <param name="aloud">Tells what is wrong. Not after doing something, whose own message matters more.</param>
+    private async Task Show(bool aloud)
     {
         int mine = ++_reading;
         Reading = true;
@@ -98,7 +102,8 @@ public sealed partial class ModsModel : ObservableObject
         Reading = false;
 
         var installed = seen.Installed;
-        if (seen.Problem is { } problem) _say(problem);
+        if (!aloud) { }
+        else if (seen.Problem is { } problem) _say(problem);
         else if (seen.Damaged > 0) _say("Hay un mod instalado cuyo registro está dañado. Para quitarlo, repara el juego desde Steam: «Verificar integridad de los archivos».");
         _antiCheat = seen.AntiCheat;
         Warning = _antiCheat.Text;
@@ -176,7 +181,7 @@ public sealed partial class ModsModel : ObservableObject
             try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (Exception e) when (Trouble.Expected(e)) { }
             Busy = false;
         }
-        await Refresh();
+        await Show(aloud: false);
         _changed();
     }
 
@@ -193,7 +198,7 @@ public sealed partial class ModsModel : ObservableObject
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         finally { Busy = false; }
-        await Refresh();
+        await Show(aloud: false);
         _changed();
     }
 }

@@ -74,7 +74,7 @@ public class ScreenTests
     {
         if (e.FindAncestorOfType<ScrollViewer>() is not { } scroll || e.Bounds.Height + 8 > scroll.Viewport.Height) return;
         double top = e.TranslatePoint(default, scroll)!.Value.Y;
-        Assert.True(top >= 0 && top + e.Bounds.Height <= scroll.Viewport.Height + .5, $"{Name(e)} no se ve entero: {top:0} de {scroll.Viewport.Height:0}");
+        Assert.True(top >= 0 && top + e.Bounds.Height <= scroll.Viewport.Height + .5, $"{Name(e)} is cut: at {top:0} of {scroll.Viewport.Height:0}");
     }
 
     [AvaloniaFact]
@@ -261,6 +261,50 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public void Pressing_twice_never_falls_on_another_button()
+    {
+        using var s = new Stage();
+        s.Download("better-1.zip", "better.dll");
+        s.Show();
+        s.Press(Pad.A, Pad.RB);
+        Focus(s, "Instalar");
+        s.Window!.Press(Pad.A); // it looks inside the archive, away from the screen
+        s.Window.Press(Pad.A);
+        Assert.Equal("Instalar", Assert.IsType<Button>(s.Focused).Content);
+        Assert.Empty(s.Handheld.Opened);
+        for (int i = 0; i < 200 && s.Game.Mods.Busy; i++) { Thread.Sleep(5); s.Settle(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Why_it_cannot_be_installed_is_not_covered_by_another_message()
+    {
+        using var s = new Stage().Show();
+        s.Download("mystery.zip", "x.pak");
+        var broken = Path.Combine(s.Handheld.DataFolder, "mods", "full", "1");
+        Directory.CreateDirectory(broken);
+        File.WriteAllText(Path.Combine(broken, "mod.json"), "{");
+        s.Press(Pad.A, Pad.RB);
+        Assert.Contains("dañado", s.Main.Toast);
+        s.Handheld.Running.Add(new(9, Path.Combine(s.GameFolder, "bin", "Full.exe"), 1, true, true));
+        await s.Game.Mods.Others.Single().InstallCommand.ExecuteAsync(null);
+        Assert.Contains("Cierra el juego", s.Main.Toast);
+    }
+
+    [AvaloniaFact]
+    public void A_long_message_is_seen_whole()
+    {
+        using var s = new Stage().Show((860, 430));
+        s.Main.Say(string.Join(" ", Enumerable.Repeat("Ocupará el sitio de otro mod que pusiste a mano.", 7)) + " Pulsa otra vez para instalarlo.");
+        s.Settle();
+        var message = s.Window!.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "Toast");
+        Assert.True(message.TextLayout.Height <= message.Bounds.Height + .5 && message.TextLayout.TextLines.Count > 3);
+        Assert.InRange(message.TranslatePoint(new(0, message.Bounds.Height), s.Window!)!.Value.Y, 0, 430);
+        Assert.True(s.Main.CanGoBack);
+        s.Press(Pad.B);
+        Assert.False(s.Main.CanGoBack);
+    }
+
+    [AvaloniaFact]
     public void Mods_put_by_hand_reach_the_history_one_by_one()
     {
         using var s = new Stage();
@@ -268,7 +312,7 @@ public class ScreenTests
         s.StartGame("Full");
         foreach (var f in s.Handheld.Play(150)) s.Hub.Session!.Add(f);
         s.CloseGame();
-        Assert.Equal(["Better", "dxgi.dll", "other.asi"], s.Hub.Log.Read("full").Single().Conditions.GameMods);
+        Assert.Equal(["Better", "dxgi.dll", "other.asi"], s.Hub.Log.Read("full").Single().Conditions.ModsByHand!);
     }
 
     [AvaloniaFact]

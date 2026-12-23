@@ -36,7 +36,7 @@ public class ColourTests
         foreach (var (ink, paper, least) in Pairs)
             foreach (var i in Of(ink, variant))
                 foreach (var p in Of(paper, variant))
-                    Assert.True(Contrast(i, p) >= least, $"{ink} sobre {paper}: {Contrast(i, p):0.0}, hace falta {least}");
+                    Assert.True(Contrast(i, p) >= least, $"{ink} on {paper} ({variant}): {Contrast(i, p):0.0}, needs {least}");
     }
 
     /// <param name="width">The window at its smallest and at its largest, and the widget.</param>
@@ -62,7 +62,7 @@ public class ColourTests
                     var under = pixels.GetPixel(x, y);
                     if (Contrast(Colors.White, Color.FromRgb(under.Red, under.Green, under.Blue)) < least) hard++;
                 }
-            Assert.True(hard < (bottom - top) * (right - 22) / 100, $"{variant}, {width}: {hard} puntos por debajo de {least}"); // a star here and there does no harm
+            Assert.True(hard < (bottom - top) * (right - 22) / 100, $"{variant}, {width} wide: {hard} points below {least}"); // a star here and there does no harm
         }
     }
 

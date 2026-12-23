@@ -123,9 +123,11 @@ public sealed partial class MainModel : ObservableObject
     private readonly Pictures _pictures;
 
     public LibraryModel Library { get; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame))] public partial ObservableObject Screen { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
     public bool InGame => Screen is GameModel;
-    [ObservableProperty] public partial string Toast { get; private set; } = "";
+    /// <summary>Whether B does something.</summary>
+    public bool CanGoBack => InGame || Toast.Length > 0 || Library.Choosing;
 
     /// <param name="onScreen">Runs something on the thread of the screen: the hub speaks from others.</param>
     public MainModel(GameHub hub, Action<Action> onScreen)
@@ -133,6 +135,7 @@ public sealed partial class MainModel : ObservableObject
         (_hub, _pictures) = (hub, new(hub));
         Library = new(hub, _pictures, Open);
         Library.Refresh();
+        Library.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(LibraryModel.Choosing)) OnPropertyChanged(nameof(CanGoBack)); };
         Screen = Library;
         hub.ActiveChanged += () => onScreen(ActiveChanged);
         hub.Live += s => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });

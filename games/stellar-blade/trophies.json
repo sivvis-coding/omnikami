@@ -136,7 +136,6 @@
       "name": "Can Collector",
       "how": "Son 49, y el escáner muestra cuántas llevas. Mira en las máquinas expendedoras y coge las 8 de Xion antes de ir al ascensor orbital. Si se te pasa la última de Chapitel 4, al acabarlo también se pesca en el oasis del Gran Desierto. Las que falten se pueden recoger en Partida nueva +.",
       "when": "Primera partida; las de Xion, antes del ascensor orbital",
-      "missable": true,
       "source": "https://www.powerpyx.com/stellar-blade-all-can-locations/"
     },
     "21_Acquire_AllNanoSuit": {

@@ -26,6 +26,8 @@
       <BoxShadows x:Key="Halo">0 0 18 6 #803DF0E4, 0 0 0 7 #3DF0E4, 0 0 0 3 #0D0A1C</BoxShadows>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
+  <!-- The buttons of the console: black with a coloured letter, always. -->
+  <SolidColorBrush x:Key="Pad" Color="#15131F" /><SolidColorBrush x:Key="OnPad" Color="#FFFFFF" /><SolidColorBrush x:Key="PadA" Color="#7BE37B" /><SolidColorBrush x:Key="PadB" Color="#FF8278" />
   <FontFamily x:Key="Logo">avares://OmniKami/Assets#Zen Dots, Yu Gothic UI</FontFamily>
   <FontFamily x:Key="Title">avares://OmniKami/Assets#Chakra Petch, avares://OmniKami/Assets#M PLUS 1, Yu Gothic UI</FontFamily>
   <FontFamily x:Key="Body">avares://OmniKami/Assets#M PLUS 1, Segoe UI, Yu Gothic UI</FontFamily>

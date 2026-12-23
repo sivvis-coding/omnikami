@@ -6,7 +6,7 @@ namespace OmniKami.Performance;
 public sealed record Conditions(
     bool OnBattery, string PowerMode, string GpuDriver, int? HoursSinceBoot, bool SleptSinceBoot,
     long FreeMemoryMb, DriverState Driver, IReadOnlyList<string> Helpers, IReadOnlyList<string> GameMods,
-    string? GameBuild);
+    string? GameBuild, IReadOnlyList<string>? ModsByHand = null);
 
 public sealed record Session(
     string Game, DateTimeOffset Start, double Minutes, int? ChosenFps, int? FinalCap,

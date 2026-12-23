@@ -220,6 +220,45 @@ public class ModInstallerTests
         Assert.Null(Assert.Single(_mods.ByHand([known])).Mod);
     }
 
+    [Fact]
+    public void A_mod_put_back_by_hand_is_there_again()
+    {
+        foreach (var f in new[] { "dinput8.dll", "smooth.asi", "smooth.ini" }) Write($"m/{f}", "x");
+        var known = Known("smooth", null, "dinput8.dll", "smooth.asi", "smooth.ini");
+        var mod = _mods.Install("Smooth", Unpacked("m"), modId: "smooth");
+        Write("game/smooth.ini", "adjusted");
+        _mods.Uninstall(mod.Id);
+        Write("game/dinput8.dll", "x");
+        Write("game/smooth.asi", "x"); // with the settings that had stayed behind
+        Assert.Equal("smooth", Assert.Single(_mods.ByHand([known])).Mod?.Id);
+        File.Delete(Path.Combine(_root, "game/smooth.asi"));
+        Write("game/smooth.ini", "x"); // or all of it as it came, for a mod that has nothing else
+        Assert.Equal("smooth", Assert.Single(_mods.ByHand([Known("smooth", null, "dinput8.dll", "smooth.ini")])).Mod?.Id);
+    }
+
+    [Fact]
+    public void A_mod_does_not_come_in_through_the_door_of_another()
+    {
+        foreach (var f in new[] { "smooth.ini", "dxgi.dll", "sharp.ini" }) Write($"game/{f}", "x"); // smooth lost its door
+        Assert.Equal("sharp", Assert.Single(_mods.ByHand([Smooth, Sharp])).Mod?.Id);
+        Assert.Empty(_mods.Ask(Profile(Smooth, Fix with { ConflictsWith = ["smooth"] }, Sharp), Clean, Archive("dinput8.dll", "fix.ini"), Fix with { ConflictsWith = ["smooth"] }));
+
+        Write("game/winmm.dll", "x"); // free, but its own door is now of a mod from here
+        Write("m/dinput8.dll", "x");
+        Write("m/fix.ini", "x");
+        _mods.Install("Fix", Unpacked("m"), modId: "fix");
+        Assert.DoesNotContain(_mods.ByHand([Smooth, Fix, Sharp]), m => m.Mod?.Id == "smooth");
+    }
+
+    [Fact]
+    public void Files_written_in_another_way_are_the_same_files()
+    {
+        Write("m/dinput8.dll", "x");
+        Write("m/smooth.ini", "x");
+        _mods.Install("Smooth", Unpacked("m"), modId: "smooth");
+        Assert.Empty(_mods.ByHand([Known("smooth", ".", "./dinput8.dll", "a/../Smooth.ini")]));
+    }
+
     private string Archive(params string[] files)
     {
         var path = Path.Combine(_root, $"{Guid.NewGuid():N}.zip");
