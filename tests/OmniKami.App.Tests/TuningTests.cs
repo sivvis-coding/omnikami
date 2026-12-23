@@ -67,6 +67,7 @@ public class TuningTests
         Assert.Equal(("«Ponlo a cuarenta.»", "Límite a 40.", "Hablar · Deshacer"), (It(s).Title, It(s).Text, Buttons(s)));
         Assert.Equal(new Setting(true, 40), s.Handheld.Amd.State.Cap);
         Assert.Equal(["Límite a 40."], s.Handheld.Mouth.Said);
+        Assert.EndsWith("Límite a 40.", s.Hub.Told.Last()); // it goes with whatever is noted as wrong after this
         s.Press(Pad.RB);
         Assert.True(s.Widget.Game!.Performance.Is40); // and the other tab knows
         s.Press(Pad.LB);
@@ -125,7 +126,7 @@ public class TuningTests
     {
         using var s = Playing();
         Say(s, "Se ve borroso");
-        Assert.StartsWith("Sube la resolución mínima. Baja demasiado.", It(s).Text);
+        Assert.Equal("Sube la resolución mínima. Baja demasiado. Está por probar en esta consola.", It(s).Text);
         Assert.Equal(("Al cerrar el juego: Resolución mínima: 25 % → 67 %", "Aplicar · Otra idea · No"), (Listed(s), Buttons(s)));
         s.Shot("tuning-idea");
         Press(s, "Otra idea");
@@ -411,6 +412,16 @@ public class TuningTests
         s.Hub.SetPlan(s.Widget.Game!.Game, new(40, Auto: false));
         Say(s, "Va a tirones");
         Assert.Equal(("No me queda nada que cambiar desde aquí. La gráfica va al máximo: bajar resolución o calidad sí ayuda.", "Hablar · Preguntar a Claude"), (It(s).Text, Buttons(s)));
+    }
+
+    [AvaloniaFact]
+    public void With_nothing_left_to_change_Claude_is_asked_at_once_if_it_is_on()
+    {
+        using var s = Playing(claude: true);
+        s.Hub.SetPlan(s.Widget.Game!.Game, new(40, Auto: false));
+        s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering("Baja la resolución en el juego.");
+        Say(s, "Va a tirones");
+        Assert.Equal("Baja la resolución en el juego.", It(s).Text);
     }
 
     [AvaloniaFact]
