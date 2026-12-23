@@ -90,14 +90,15 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
     {
         var before = hub.Carry(game, proposal, now);
         bool atOnce = proposal.Plan != before.Plan, later = proposal.Set.Count > 0;
-        done ??= string.Join(' ', new[]
-        {
-            !later ? "Hecho." : atOnce ? "Hecho. Lo que falta, en cuanto cierres el juego." : "Apuntado. Lo cambio en cuanto cierres el juego.",
-            Proposals.Mind(proposal, now),
-            hub.Saved(game.Profile.Id).Trial is not null ? later ? "La próxima vez que juegues te digo si ha mejorado." : "Juega un par de minutos, vuelve a abrirme y te digo si ha mejorado."
-                : hub.Handheld.Permission() != Permission.Granted ? "No podré decirte si mejora: falta el permiso para medir, que está en la pestaña FPS." : "",
-        }.Where(t => t.Length > 0));
-        return Done(title, (atOnce ? Failed : null) ?? done) with { Left = To(game, "Deshacer", () => { hub.Return(game, before); return Done(title, "Como estaba."); }), Stands = Stands(game) };
+        string[] all = atOnce && Failed is { } failed ? [failed, later ? "Los gráficos del juego sí los cambio, en cuanto lo cierres." : ""]
+            : done is not null ? [done] :
+            [
+                !later ? "Hecho." : atOnce ? "Hecho. Lo que falta, en cuanto cierres el juego." : "Apuntado. Lo cambio en cuanto cierres el juego.",
+                Proposals.Mind(proposal, now),
+                hub.Saved(game.Profile.Id).Trial is not null ? later ? "La próxima vez que juegues te digo si ha mejorado." : "Juega un par de minutos, vuelve a abrirme y te digo si ha mejorado."
+                    : hub.Handheld.Permission() != Permission.Granted ? "No podré decirte si mejora: falta el permiso para medir, que está en la pestaña FPS." : "",
+            ];
+        return Done(title, string.Join(' ', all.Where(t => t.Length > 0))) with { Left = To(game, "Deshacer", () => { hub.Return(game, before); return Done(title, "Como estaba."); }), Stands = Stands(game) };
     }
 
     /// <summary>Why the driver has not obeyed.</summary>
@@ -126,7 +127,7 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
 
     private Func<bool> Stands(KnownGame game)
     {
-        var (id, saved) = (game.Profile.Id, hub.Saved(game.Profile.Id));
-        return () => hub.Active?.Profile.Id == id && hub.Saved(id) == saved;
+        var saved = hub.Saved(game.Profile.Id);
+        return () => hub.Stands(game, saved);
     }
 }

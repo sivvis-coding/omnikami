@@ -159,6 +159,9 @@ public sealed class GameHub : IDisposable
         }
     }
 
+    /// <summary>Whether the game is still open and nobody has changed anything since <paramref name="saved"/> was read.</summary>
+    public bool Stands(KnownGame game, SavedGame saved) => SessionOf(game) is not null && Saved(game.Profile.Id) == saved;
+
     /// <summary>Makes the changes: at once what can be, and the rest when the game is closed.</summary>
     /// <param name="now">What the player was looking at when they agreed.</param>
     /// <returns>How it was, for <see cref="Return"/>.</returns>

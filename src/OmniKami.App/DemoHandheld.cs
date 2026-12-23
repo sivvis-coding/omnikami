@@ -59,12 +59,14 @@ public sealed class DemoHandheld : IHandheld
         foreach (var g in games) d.Library.Add(new(g.SteamAppId!.Value, g.Name, Path.Combine(d.DataFolder, g.Id), null));
         d.Library.Add(new(1, "Otro juego", Path.Combine(d.DataFolder, "other"), null));
         if (games.Length > 0) d.Running.Add(new(1, Path.Combine(d.DataFolder, games[0].Id, games[0].Exe), 1, true, true));
+        d.Voice.Says = "¿Por qué va a tirones?";
+        d.ClaudeWrites = _ => Answering("""<propuesta>{"para":"fluidez","limite":"40"}</propuesta>Porque la gráfica no llega a lo que le pides. Con el límite en cuarenta pierdes unos pocos FPS, pero va igual de fino todo el rato.""");
         return d;
     }
 
     public string DataFolder { get; }
     public string Downloads { get; }
-    public DriverGuard? Driver { get; }
+    public DriverGuard? Driver { get; set; }
     public SteamTrophies Steam { get; }
 
     public IReadOnlyList<InstalledGame> SteamGames() => Library;

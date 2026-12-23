@@ -199,6 +199,7 @@ public sealed partial class AssistantModel : ObservableObject
         var talking = Task.CompletedTask;
         var words = "";
         KnownGame? game = null;
+        SavedGame? saved = null;
         Situation? now = null;
         Proposal? proposal = null;
         bool checkedIt = false;
@@ -212,6 +213,7 @@ public sealed partial class AssistantModel : ObservableObject
                 _extra = _conversation.Extra;
                 Check(answer);
                 var mind = answer.Proposed is null ? "" : now is null ? "Para cambiar algo, abre antes el juego." : proposal is null ? "Ya está todo así: no hay nada que cambiar." : Proposals.Mind(proposal, now);
+                if (proposal is not null && !_hub.Stands(game!, saved!)) (proposal, mind) = (null, "Pero el juego ya no está como cuando me lo has pedido, así que no lo cambio. Pídemelo otra vez.");
                 var text = $"{answer.Text}\n\n{mind}".Trim();
                 foreach (var sentence in sentences.Next(text, whole: true)) ready.Writer.TryWrite(sentence);
                 ready.Writer.Complete();
@@ -228,11 +230,11 @@ public sealed partial class AssistantModel : ObservableObject
         {
             if (await hear(stop) is not { } asked) return null;
             (words, game) = (asked, _game()?.Game);
-            now = game is null ? null : _hub.SituationOf(game, _say);
+            if (game is not null) (saved, now) = (_hub.Saved(game.Profile.Id), _hub.SituationOf(game, _say));
             (_last, Thinking) = (Answered(words, ""), true);
             Show(new($"«{words}»", "Pensando…", new("Parar", () => GiveUp())));
             talking = Say(ready.Reader.ReadAllAsync(stop), Aloud(stop));
-            var facts = Facts.Of(_game(), game is null ? null : _hub.Saved(game.Profile.Id));
+            var facts = Facts.Of(_game(), saved);
             return new(words, more is null ? facts : [.. facts, more], now is null ? [] : Proposals.Choices(now));
         }
 
@@ -252,7 +254,7 @@ public sealed partial class AssistantModel : ObservableObject
         {
             if (checkedIt || answer.Proposed is not { } asked) return;
             checkedIt = true;
-            try { proposal = now is null ? null : Proposals.Read(asked, now, _hub.Saved(game!.Profile.Id).Plan); }
+            try { proposal = now is null ? null : Proposals.Read(asked, now, saved!.Plan); }
             catch (ProposalException e) { throw new AssistantException($"Claude quería un cambio que no puede ser, así que no he tocado nada. {e.Message}"); }
         }
     }

@@ -8,7 +8,7 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 > **Early days.** It runs on Windows 11 and reads a real Radeon driver, but on the handheld it **has only been opened**: measuring and limiting a game there are still to be confirmed. Advice nobody has tried on it says so. The interface is in Spanish for now.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-night.png"><img align="right" width="230" src="docs/images/widget.png" alt="The widget: frame rate, limit and advice in a panel on the right of the screen"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-night.png"><img align="right" width="230" src="docs/images/voice.png" alt="The same panel answering out loud why the game stutters"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-night.png"><img align="right" width="230" src="docs/images/voice.png" alt="The same panel, asked why the game stutters: what it would change, why, and a button to do it"></picture>
 
 ## A widget over your game
 
@@ -26,7 +26,9 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 
-**声 Ask out loud.** *Why does it stutter? How do I get this trophy?* Ask from the widget, with the game behind, and Claude answers out loud and in writing. It knows which game it is, how it runs and which trophy you are looking at. It only talks: it cannot change anything. You have to turn it on, and it needs [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in with your own account.
+**声 Say it.** *Ponlo a cuarenta. Va a tirones. Se ve borroso. Déjalo como estaba.* The widget understands those by itself, with the game behind and nobody else listening. A limit goes on at once. For the rest it shows one idea at a time, what would change and why, and nothing happens until you press the button: the driver changes there and then, and the game's own settings when you close it. After a couple of minutes of play it tells you whether it helped, before and after, and offers to take it back.
+
+Anything else is for Claude, if you turn it on. *Why does it stutter? How do I get this trophy? Make it look better, even if it costs me some FPS.* It answers out loud and in writing, knowing which game it is, how it runs and which trophy you are looking at. It changes nothing: it can only propose, from the same list and under the same rules, and you say yes or no. It needs [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in with your own account.
 
 **報告 Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. Your account, your folders, mail addresses and keys are taken out, and nothing is published that you have not read. Do read it: only you know what else says who you are.
 
@@ -48,7 +50,7 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 ## What leaves your machine
 
 - **What you publish**, once you have read it and said yes. It goes with your own GitHub account, through the [GitHub CLI](https://cli.github.com); OmniKami never sees your key.
-- **What you ask Claude**, only if you turn it on: what the two of you say, in writing, the name of the game, how it runs and the trophy on that tab, unless it is hidden. It goes to Anthropic through your own Claude Code, which adds whose account it is, with its mail address, which installation it comes from and its kind of system. Nothing that is on your disk goes along, and turning it off forgets what was said. It counts against your own plan. OmniKami looks before each question, and if a key or an account that pays for what it uses would pay instead, it tells you before asking. If your plan runs out and you have let Claude go on with extra usage, it tells you as soon as that begins.
+- **What you ask Claude**, only if you turn it on: what the two of you say, in writing, the name of the game, how it runs, its graphics settings, with the mod that forbids any of them, and the trophy on that tab, unless it is hidden. It goes to Anthropic through your own Claude Code, which adds whose account it is, with its mail address, which installation it comes from and its kind of system. Nothing that is on your disk goes along, and turning it off forgets what was said. It counts against your own plan. OmniKami looks before each question, and if a key or an account that pays for what it uses would pay instead, it tells you before asking. If your plan runs out and you have let Claude go on with extra usage, it tells you as soon as that begins.
 - **Never your voice.** It is turned into words here, on the processor, and the sound is not kept. The microphone is open only while the screen says so.
 - Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech.
 

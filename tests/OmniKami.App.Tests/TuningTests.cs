@@ -16,9 +16,10 @@ public class TuningTests
     private const string Sharper = "Te subo la nitidez y quito el desenfoque. No te cuesta FPS.";
 
     /// <summary>On its tab, beside a game that has been going for a while.</summary>
-    private static Stage Playing(bool claude = false, double seconds = 70, GameFolder? game = null)
+    private static Stage Playing(bool claude = false, double seconds = 70, GameFolder? game = null, bool driver = true)
     {
         var s = new Stage(game is null ? null : [game]);
+        if (!driver) s.Handheld.Driver = null;
         s.Hub.SetPlan(s.Hub.Games.First(g => g.Folder?.EndsWith("Full") == true), new(60, Auto: false));
         s.StartGame("Full");
         Play(s, seconds);
@@ -251,6 +252,37 @@ public class TuningTests
         s.CloseGame();
         Say(s, "Haz algo con esto");
         Assert.EndsWith("Para cambiar algo, abre antes el juego.", It(s).Text);
+    }
+
+    [AvaloniaFact]
+    public void What_Claude_proposes_for_how_it_was_before_is_not_done()
+    {
+        using var s = Playing(claude: true);
+        var game = s.Widget.Game!.Game;
+        s.Handheld.ClaudeWrites = _ =>
+        {
+            s.Hub.SetPlan(game, new(45, Auto: false)); // while it was thinking
+            return DemoHandheld.Answering("""<propuesta>{"limite":"40"}</propuesta>Te lo bajo a cuarenta.""");
+        };
+        Say(s, "Haz que vaya más estable");
+        Assert.Equal(("Te lo bajo a cuarenta.\n\nPero el juego ya no está como cuando me lo has pedido, así que no lo cambio. Pídemelo otra vez.", "Hablar · Repetir · Empezar de cero", ""),
+            (It(s).Text, Buttons(s), Listed(s)));
+        Assert.Equal((45, new Setting(true, 45)), (s.Hub.Saved("full").Plan.Target, s.Handheld.Amd.State.Cap!.Value));
+    }
+
+    [AvaloniaFact]
+    public void Without_a_driver_it_says_so_and_does_the_rest()
+    {
+        using var s = Playing(claude: true, driver: false);
+        Proposes(s, """{"limite":"40","motionBlur":"0"}""");
+        Say(s, "Haz algo con esto");
+        Press(s, "Aplicar");
+        Assert.Equal("No encuentro el driver de AMD, y sin él no puedo hacerlo. Los gráficos del juego sí los cambio, en cuanto lo cierres.", It(s).Text);
+        Say(s, "Ponlo a treinta");
+        Assert.Equal("No encuentro el driver de AMD, y sin él no puedo hacerlo.", It(s).Text);
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Contains("Blur=0", File.ReadAllText(s.SettingsPath));
     }
 
     [AvaloniaFact]
