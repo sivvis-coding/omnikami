@@ -125,6 +125,7 @@ public sealed class GameHub : IDisposable
     }
 
     private GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
+    private static bool SameLimit(GamePlan a, GamePlan b) => a.Target == b.Target && a.Auto == b.Auto;
 
     /// <summary>Remembers what the player has picked by hand, and applies it at once if the game is open.</summary>
     public void SetPlan(KnownGame game, GamePlan plan)
@@ -132,9 +133,8 @@ public sealed class GameHub : IDisposable
         lock (_lock)
         {
             var saved = Saved(game.Profile.Id);
-            bool sameLimit = plan.Target == saved.Plan.Target && plan.Auto == saved.Plan.Auto;
             // From here on nobody could tell what has helped.
-            Save(game.Profile.Id, saved with { Plan = plan, Before = sameLimit ? saved.Before : null, Trial = null });
+            Save(game.Profile.Id, saved with { Plan = plan, Before = SameLimit(plan, saved.Plan) ? saved.Before : null, Trial = null });
             SessionOf(game)?.SetPlan(plan);
         }
     }
@@ -161,21 +161,51 @@ public sealed class GameHub : IDisposable
 
     /// <summary>Makes the changes: at once what can be, and the rest when the game is closed.</summary>
     /// <param name="now">What the player was looking at when they agreed.</param>
-    public void Carry(KnownGame game, Proposal proposal, Situation now)
+    /// <returns>How it was, for <see cref="Return"/>.</returns>
+    public SavedGame Carry(KnownGame game, Proposal proposal, Situation now)
     {
         lock (_lock)
         {
             var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
+            var before = saved.Before ?? saved.Plan;
             Save(game.Profile.Id, saved with
             {
                 Plan = proposal.Plan,
-                Before = saved.Before ?? (proposal.Plan.Target == saved.Plan.Target ? null : saved.Plan),
+                Before = SameLimit(before, proposal.Plan) ? null : before,
                 Later = proposal.Set.Count == 0 ? saved.Later : (saved.Later ?? new Dictionary<Option, string>()).With(proposal.Set),
-                // If nobody has judged the last change yet, both are judged together.
-                Trial = Trial.Of(proposal, now, saved.Trial?.Before ?? session?.WithThisPlan ?? FrameStats.Empty),
+                Trial = Trial.Of(proposal, now, saved.Plan, session?.WithThisPlan ?? FrameStats.Empty, saved.Trial),
             });
             if (proposal.Plan != saved.Plan) session?.SetPlan(proposal.Plan);
             _waiting = true;
+            return saved;
+        }
+    }
+
+    /// <summary>As if the last change had never been agreed on. Only until its game is closed: then what was waiting has been done.</summary>
+    public void Return(KnownGame game, SavedGame before)
+    {
+        lock (_lock)
+        {
+            if (SessionOf(game) is not { } session) return;
+            Handheld.Driver?.Restore(); // the plan of before says nothing about what it did not touch
+            Save(game.Profile.Id, before);
+            session.SetPlan(before.Plan);
+            _waiting = true;
+        }
+    }
+
+    /// <summary>What has been judged is taken back, and what had been changed before stays. The options of the game, when it is closed.</summary>
+    public void TakeBack(KnownGame game)
+    {
+        lock (_lock)
+        {
+            var saved = Saved(game.Profile.Id);
+            if (saved.Trial is not { } trial) return;
+            Return(game, saved with
+            {
+                Plan = trial.Plan, Before = saved.Before is { } before && !SameLimit(before, trial.Plan) ? before : null,
+                Later = trial.Set.Count > 0 ? trial.Set : null, Trial = null,
+            });
         }
     }
 

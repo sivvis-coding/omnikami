@@ -62,5 +62,14 @@ public class FrameTests
     }
 
     [Fact]
+    public void The_worst_moments_are_never_better_than_the_average()
+    {
+        var hitch = FrameStats.From([.. Steady(10, 200), .. Steady(2000, 1)], null);
+        Assert.Equal((50, 50), (Math.Round(hitch.AvgFps), Math.Round(hitch.Low1Fps)));
+        var slowAtFirst = FrameStats.Combine([FrameStats.From(Steady(25, 40), null), FrameStats.From(Steady(10, 100), null), FrameStats.From(Steady(10, 100), null)]);
+        Assert.Equal((80, 80), (Math.Round(slowAtFirst.AvgFps), Math.Round(slowAtFirst.Low1Fps)));
+    }
+
+    [Fact]
     public void No_frames_is_not_a_crash() => Assert.Equal(FrameStats.Empty, FrameStats.From([], 60));
 }

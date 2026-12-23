@@ -30,7 +30,8 @@ public sealed record FrameStats(
         var work = frames.Select(f => Math.Max(f.GpuBusyMs, f.CpuBusyMs)).Order().ToArray();
         double busy = Percentile(work, .75);
 
-        return new(frames.Length, total / 1000, fps, 1000 / Percentile(times, .99), stutters / (total / 60000),
+        // One very long frame weighs on the average and is not among the worst 1 %.
+        return new(frames.Length, total / 1000, fps, Math.Min(fps, 1000 / Percentile(times, .99)), stutters / (total / 60000),
             gpu, cpu, busy > 0 ? 1000 / busy : 0, (double)(all.Count - frames.Length) / all.Count,
             Classify(fps, cap, gpu, cpu));
     }
@@ -43,9 +44,9 @@ public sealed record FrameStats(
     {
         var w = windows.Where(s => s.Frames > 0).ToArray();
         if (w.Length == 0) return Empty;
-        double seconds = w.Sum(s => s.Seconds);
+        double seconds = w.Sum(s => s.Seconds), fps = w.Sum(s => s.Frames) / seconds;
         double Usual(Func<FrameStats, double> of) => Percentile([.. w.Select(of).Order()], .5);
-        return new(w.Sum(s => s.Frames), seconds, w.Sum(s => s.Frames) / seconds, Usual(s => s.Low1Fps),
+        return new(w.Sum(s => s.Frames), seconds, fps, Math.Min(fps, Usual(s => s.Low1Fps)),
             w.Sum(s => s.StuttersPerMinute * s.Seconds) / seconds, Usual(s => s.GpuShare), Usual(s => s.CpuShare),
             Usual(s => s.CapableFps), w.Average(s => s.GeneratedShare),
             w.GroupBy(s => s.Limit).MaxBy(g => g.Count())!.Key);

@@ -428,12 +428,18 @@ public class ScreenTests
         s.Shot("9-widget-trophies");
         WalkEverywhere(s, () => s.Widget.Game!.Trophies.Selected = s.Widget.Game.Trophies.Rows[1]); // the one with a counter
         AllInside(s, "Trofeos");
-        s.Press(Pad.RB, Pad.A);
-        s.Until(() => s.Widget.Assistant.Main.Text == "Hablar");
+        s.Press(Pad.RB);
+        Assert.Equal("Hablar", s.Widget.Assistant.Main.Text);
         WalkEverywhere(s, () => { });
         AllInside(s, "Voz");
+        s.Press(Pad.RB, Pad.LB, Pad.Down, Pad.Right, Pad.A);
+        Assert.Equal("Activar", s.Widget.Assistant.Main.Text);
+        WalkEverywhere(s, () => { });
+        AllInside(s, "Activar");
         s.Press(Pad.B);
-        Assert.False(s.Window!.IsVisible);
+        Assert.Equal((true, "Hablar"), (s.Window!.IsVisible, s.Widget.Assistant.Main.Text));
+        s.Press(Pad.B);
+        Assert.False(s.Window.IsVisible);
     }
 
     [AvaloniaFact]

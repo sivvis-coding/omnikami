@@ -33,7 +33,8 @@ public static class Proposals
     // They change the screen that the panel is on, or many things at once, or follow from the limit.
     private static readonly Option[] NotToChoose = [Option.Preset, Option.DisplayMode, Option.Hdr, Option.FrameCap, Option.DynamicFps];
 
-    internal static readonly IReadOnlyDictionary<Option, string> Names = new Dictionary<Option, string>
+    /// <summary>What the player calls them.</summary>
+    public static readonly IReadOnlyDictionary<Option, string> Names = new Dictionary<Option, string>
     {
         [Option.FrameCap] = "límite del propio juego", [Option.DynamicFps] = "velocidad correcta a cualquier FPS",
         [Option.Vsync] = "sincronización vertical", [Option.FrameGeneration] = "generación de fotogramas del juego",
@@ -113,6 +114,16 @@ public static class Proposals
         return (at, later);
 
         static string Fps(int? target) => target is { } t ? $"{t}" : "sin límite";
+    }
+
+    /// <summary>What else the player has to know, before and after. Empty if nothing.</summary>
+    public static string Mind(Proposal proposal, Situation now)
+    {
+        List<string> all = [];
+        if (proposal.Set.ContainsKey(Option.DynamicFps)) all.Add("El juego no trae ese límite y necesita un ajuste suyo: hasta que lo cierres puede ir a cámara lenta.");
+        else if (proposal.Set.ContainsKey(Option.FrameCap)) all.Add("El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.");
+        if (now.Driver.Rsr is { On: false } && proposal.Plan.Driver?.Rsr is { On: true }) all.Add("RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p en pantalla completa.");
+        return string.Join(' ', all);
     }
 
     private static IEnumerable<(Option Option, OptionMap Map)> Own(Situation now) =>

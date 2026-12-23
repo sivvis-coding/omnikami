@@ -21,10 +21,10 @@ public class HubTests
         return s;
     }
 
-    private static void Agree(Stage s, params (string Name, string Value)[] asked)
+    private static SavedGame Agree(Stage s, params (string Name, string Value)[] asked)
     {
         var now = s.Hub.SituationOf(Full(s.Hub), Assert.Fail);
-        s.Hub.Carry(Full(s.Hub), Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now, s.Hub.Saved("full").Plan)!, now);
+        return s.Hub.Carry(Full(s.Hub), Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now, s.Hub.Saved("full").Plan)!, now);
     }
 
     private static void Play(Stage s, double seconds) { foreach (var f in s.Handheld.Play(seconds)) s.Hub.Session!.Add(f); }
@@ -99,6 +99,60 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void What_has_just_been_agreed_on_can_be_taken_back_alone()
+    {
+        using var s = Playing();
+        var game = Full(s.Hub);
+        Agree(s, ("limite", "40"), ("motionBlur", "0"));
+        var (driver, saved) = (s.Handheld.Amd.State, s.Hub.Saved("full"));
+        s.Hub.Return(game, Agree(s, ("limite", "30"), ("ris", "50"), ("renderScaleMin", "50"), ("motionBlur", "1")));
+        Assert.Equal((driver, saved), (s.Handheld.Amd.State, s.Hub.Saved("full")));
+        Close(s);
+        Assert.Equal(Original.Replace("Blur=1", "Blur=0"), Read(s));
+    }
+
+    [AvaloniaFact]
+    public void What_has_not_helped_is_taken_back_and_the_rest_stays()
+    {
+        using var s = Playing();
+        var game = Full(s.Hub);
+        s.Handheld.Capable = 45;
+        Play(s, 70);
+        Agree(s, ("para", "fluidez"), ("ris", "50"), ("renderScaleMin", "50"));
+        Close(s);
+        s.StartGame("Full");
+        Play(s, 70);
+        s.Hub.Keep(game);
+        Agree(s, ("para", "fluidez"), ("limite", "30"), ("ris", "80"), ("motionBlur", "0"), ("renderScaleMin", "25"));
+        Close(s);
+        s.StartGame("Full");
+        s.Handheld.Capable = 20;
+        Play(s, 70);
+        Assert.False(s.Hub.Judge(game)!.Good);
+        Assert.Equal(4, s.Hub.Saved("full").Trial!.What.Count);
+
+        s.Hub.TakeBack(game);
+        Assert.Null(s.Hub.Judge(game));
+        Assert.Equal((60, 50), (s.Hub.Saved("full").Plan.Target, s.Handheld.Amd.State.Ris!.Value.Value));
+        Close(s);
+        Assert.Equal("[Video]\nBlur=1\nScale=50\n", Read(s));
+        Assert.True(s.Hub.CanUndo(game)); // what was good can still be undone
+        s.Hub.Undo(game);
+        Assert.Equal(Original, Read(s));
+        Assert.False(s.Hub.CanUndo(game));
+    }
+
+    [AvaloniaFact]
+    public void Going_back_to_the_limit_that_was_there_leaves_nothing_to_undo()
+    {
+        using var s = Playing();
+        Agree(s, ("limite", "40"));
+        Assert.True(s.Hub.CanUndo(Full(s.Hub)));
+        Agree(s, ("limite", "60"));
+        Assert.False(s.Hub.CanUndo(Full(s.Hub)));
+    }
+
+    [AvaloniaFact]
     public void After_going_back_something_else_can_be_agreed_on()
     {
         using var s = Playing();
@@ -153,7 +207,7 @@ public class HubTests
         Agree(s, ("para", "fluidez"), ("limite", "30"));
         Play(s, 50);
         Assert.Null(s.Hub.Judge(game));
-        Agree(s, ("limite", "no"));
+        Agree(s, ("para", "fluidez"), ("limite", "no"));
         s.Handheld.Capable = 70;
         Play(s, 70);
         Assert.Equal("Antes: 45 FPS, 45 en los peores momentos y 0 tirones por minuto.\nAhora: 70 FPS, 70 en los peores momentos y 0 tirones por minuto.", s.Hub.Judge(game)!.Text);

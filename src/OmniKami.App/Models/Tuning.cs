@@ -1,0 +1,132 @@
+using OmniKami.Games;
+using OmniKami.Performance;
+using OmniKami.Windows;
+
+namespace OmniKami.App.Models;
+
+/// <summary>
+/// Changing the open game by talking, a page at a time: what to agree on, doing it, taking it back, and whether it has helped.
+/// Nothing changes until the player presses a button, except a limit that they have asked for in so many words and that the driver
+/// can put by itself.
+/// </summary>
+/// <param name="say">Something to tell the player that does not take the place of the page.</param>
+/// <param name="tell">Shows a page and reads it. Null for the one at the beginning.</param>
+/// <param name="speak">The button to say something.</param>
+public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> tell, Choice speak)
+{
+    /// <param name="alone">There is nobody else to ask unless the player decides to.</param>
+    /// <param name="claude">The button to ask Claude for the same, given what the player has already seen.</param>
+    /// <returns>Null if it is for somebody who understands it better.</returns>
+    public Page? Obey(KnownGame game, string words, bool alone, Func<string?, Choice> claude)
+    {
+        var title = $"«{words}»";
+        return Orders.Understand(words) switch
+        {
+            Order.Cap { Fps: var fps } => Limit(game, title, fps),
+            Order.Help { Symptom: var symptom } => Help(game, title, symptom, alone, claude),
+            Order.Undo when !hub.CanUndo(game) => new(title, "No he cambiado nada en este juego.", speak),
+            Order.Undo => new(title, $"Vuelve a como estaba todo lo que he cambiado en {game.Profile.Name}: el límite, el driver y sus gráficos. Los mods se quedan.",
+                To(game, "Deshacer todo", () => Done(title, hub.Undo(game))), Right: No, Stands: Stands(game)),
+            _ => null,
+        };
+    }
+
+    /// <summary>What would change, for the player to say yes or no.</summary>
+    public Page Agree(KnownGame game, string title, string text, Proposal proposal, Situation now, Choice? left = null) =>
+        new(title, text, To(game, "Aplicar", () => Carry(game, title, proposal, now)), left, No, ChangesOf(proposal, now), Stands(game));
+
+    public static IReadOnlyList<Changes> ChangesOf(Proposal proposal, Situation now)
+    {
+        var (atOnce, later) = Proposals.Changes(proposal, now);
+        return [.. new Changes[] { new("Al momento", string.Join('\n', atOnce)), new("Al cerrar el juego", string.Join('\n', later)) }.Where(c => c.What.Length > 0)];
+    }
+
+    /// <summary>Whether the last change has helped. Null while it cannot be told.</summary>
+    public Page? Verdict(KnownGame game)
+    {
+        if (hub.Judge(game) is not { } outcome || hub.Saved(game.Profile.Id).Trial is not { } trial) return null;
+        var keep = To(game, "Me lo quedo", () => { hub.Keep(game); return new(outcome.Title, "Vale, se queda así.", speak); });
+        var back = To(game, "Deshacer", () =>
+        {
+            hub.TakeBack(game);
+            return Done(outcome.Title, "Vuelve a estar como antes de ese cambio." + (trial.Set.Count > 0 ? " Los gráficos del juego, en cuanto lo cierres." : ""));
+        });
+        return new(outcome.Title, outcome.Text, outcome.Good ? keep : back, outcome.Good ? back : keep, Changes: [new("Lo que cambiaste", string.Join('\n', trial.What))], Stands: Stands(game));
+    }
+
+    // --- what the player asks for ---
+
+    private Page Limit(KnownGame game, string title, int? fps)
+    {
+        var (now, plan) = (hub.SituationOf(game, say), hub.Saved(game.Profile.Id).Plan);
+        var done = fps is { } to ? $"Límite a {to}." : "Sin límite de FPS.";
+        if (Proposals.Read(new Dictionary<string, string> { ["limite"] = fps is { } limit ? $"{limit}" : "no" }, now, plan) is { } proposal)
+            return proposal.Set.Count > 0 ? Agree(game, title, Proposals.Mind(proposal, now), proposal, now) : Carry(game, title, proposal, now, done);
+        hub.SetPlan(game, plan); // that is the one there was, but it may have been lowered since, or changed by somebody else
+        return Done(title, Failed ?? done);
+    }
+
+    /// <summary>One idea at a time, so that the player can tell which one helps.</summary>
+    private Page? Help(KnownGame game, string title, Symptom symptom, bool alone, Func<string?, Choice> claude)
+    {
+        var (now, plan) = (hub.SituationOf(game, say), hub.Saved(game.Profile.Id).Plan);
+        var all = Advisor.Advise(now, symptom);
+        var ideas = all.Select(a => (Advice: a, What: Proposal.Of(a, symptom, plan))).Where(i => i.What is not null).ToArray();
+        if (ideas.Length > 0) return Idea(0);
+        return !alone ? null
+            : new(title, $"No me queda nada que cambiar desde aquí.{(now.Stats.Frames > 0 ? $" {Diagnosis.WhatLimits(now.Stats)}" : "")}{(all.Count > 0 ? " En la pestaña FPS tienes más ideas." : "")}", speak, claude(null));
+
+        Page Idea(int i)
+        {
+            var (advice, what) = ideas[i];
+            return Agree(game, title, $"{advice.Title}. {advice.Why}{(advice.Tested ? "" : " Está por probar en esta consola.")}", what!, now,
+                i + 1 < ideas.Length ? To(game, "Otra idea", () => Idea(i + 1)) : claude($"Ideas de OmniKami que ya ha visto y no quiere: {string.Join("; ", ideas.Select(x => x.Advice.Title))}."));
+        }
+    }
+
+    // --- doing it ---
+
+    private Page Carry(KnownGame game, string title, Proposal proposal, Situation now, string? done = null)
+    {
+        var before = hub.Carry(game, proposal, now);
+        bool atOnce = proposal.Plan != before.Plan, later = proposal.Set.Count > 0;
+        done ??= string.Join(' ', new[]
+        {
+            !later ? "Hecho." : atOnce ? "Hecho. Lo que falta, en cuanto cierres el juego." : "Apuntado. Lo cambio en cuanto cierres el juego.",
+            Proposals.Mind(proposal, now),
+            hub.Saved(game.Profile.Id).Trial is not null ? later ? "La próxima vez que juegues te digo si ha mejorado." : "Juega un par de minutos, vuelve a abrirme y te digo si ha mejorado."
+                : hub.Handheld.Permission() != Permission.Granted ? "No podré decirte si mejora: falta el permiso para medir, que está en la pestaña FPS." : "",
+        }.Where(t => t.Length > 0));
+        return Done(title, (atOnce ? Failed : null) ?? done) with { Left = To(game, "Deshacer", () => { hub.Return(game, before); return Done(title, "Como estaba."); }), Stands = Stands(game) };
+    }
+
+    /// <summary>Why the driver has not obeyed.</summary>
+    private string? Failed => hub.Handheld.Driver is null ? "No encuentro el driver de AMD, y sin él no puedo hacerlo." : hub.Session?.State.Message is { Length: > 0 } why ? why : null;
+
+    private Page Done(string title, string text)
+    {
+        hub.Remember(text);
+        return new(title, text, speak);
+    }
+
+    private Choice No => new("No", () => tell(null));
+
+    /// <summary>A button that does something with the game as it is now, and what to read after that.</summary>
+    private Choice To(KnownGame game, string text, Func<Page> next)
+    {
+        var stands = Stands(game);
+        return new(text, () =>
+        {
+            Page page;
+            try { page = stands() ? next() : new("Algo ha cambiado", "El juego ya no está como cuando lo hablamos, así que no he tocado nada. Pídemelo otra vez.", speak); }
+            catch (Exception e) when (Trouble.Expected(e)) { page = new("No ha podido ser", Trouble.Text(e), speak); }
+            return tell(page);
+        });
+    }
+
+    private Func<bool> Stands(KnownGame game)
+    {
+        var (id, saved) = (game.Profile.Id, hub.Saved(game.Profile.Id));
+        return () => hub.Active?.Profile.Id == id && hub.Saved(id) == saved;
+    }
+}

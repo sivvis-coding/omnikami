@@ -42,8 +42,8 @@ public class ConversationTests
     private static object Word(string text) => new { type = "stream_event", @event = new { type = "content_block_delta", delta = new { type = "text_delta", text } } };
     private static object Result(string text, bool failed = false) => new { type = "result", is_error = failed, result = text };
     private static readonly object Begins = new { type = "stream_event", @event = new { type = "message_start" } };
-    private static Func<Task<Question?>> Said(string words, params string[] facts) => () => Task.FromResult<Question?>(new(words, facts));
-    private static Task<string?> Ask(Conversation c, Func<Task<Question?>>? what = null, bool apart = false) => c.Ask(what ?? Said("¿Qué tal?"), _ => { }, apart, default);
+    private static Func<Task<Question?>> Said(string words, params string[] facts) => () => Task.FromResult<Question?>(new(words, facts, ["ris: nitidez. Ahora no."]));
+    private static async Task<string?> Ask(Conversation c, Func<Task<Question?>>? what = null, bool apart = false) => (await c.Ask(what ?? Said("¿Qué tal?"), _ => { }, apart, default))?.Text;
     /// <summary>What is read by Claude in the last question.</summary>
     private static string Read(Pretend claude)
     {
@@ -56,10 +56,38 @@ public class ConversationTests
     public async Task Tells_the_answer_as_it_is_written()
     {
         var claude = new Pretend("not for us", new { type = "system", subtype = "init" }, Begins, Word("Va"), Word(" bien."), Result("Va bien."));
-        var soFar = new List<string>();
-        Assert.Equal("Va bien.", await new Conversation(claude.Run).Ask(Said("¿Qué tal va?", "FPS: 60"), soFar.Add, false, default));
-        Assert.Equal(["Va", "Va bien."], soFar);
-        Assert.Equal("<datos>\nFPS: 60\n</datos>\n<pregunta>\n¿Qué tal va?\n</pregunta>\n", Read(claude));
+        var soFar = new List<Answer>();
+        Assert.Equal(new Answer("Va bien."), await new Conversation(claude.Run).Ask(Said("¿Qué tal va?", "FPS: 60"), soFar.Add, false, default));
+        Assert.Equal([new("Va"), new("Va bien.")], soFar);
+        Assert.Equal("<datos>\nFPS: 60\n</datos>\n<cambios>\nris: nitidez. Ahora no.\n</cambios>\n<pregunta>\n¿Qué tal va?\n</pregunta>\n", Read(claude));
+        await Ask(new(claude.Run), () => Task.FromResult<Question?>(new("¿Qué tal?", [], [])));
+        Assert.DoesNotContain("cambios", Read(claude)); // without a game there is nothing to change
+    }
+
+    [Fact]
+    public async Task What_it_proposes_is_known_before_a_word_is_said()
+    {
+        const string proposal = "<propuesta>{\"para\":\"imagen\",\"ris\":\"50\"}</propuesta>";
+        var claude = new Pretend(Word("<prop"), Word(proposal[5..20]), Word(proposal[20..]), Word("Más nitidez."), Result(proposal + "Más nitidez."));
+        var conversation = new Conversation(claude.Run);
+        var soFar = new List<Answer>();
+        var answer = await conversation.Ask(Said("Se ve borroso"), soFar.Add, false, default);
+        Assert.Equal(("Más nitidez.", "50"), (answer!.Text, answer.Proposed!["ris"]));
+        Assert.Equal(["", "Más nitidez."], soFar.Select(a => a.Text));
+        Assert.All(soFar, a => Assert.Equal("50", a.Proposed!["ris"]));
+        await Ask(conversation, Said("Vale, hazlo"));
+        Assert.Contains("Tú, proponiendo para imagen, ris 50: Más nitidez.", Read(claude)); // it has to know what the player is talking about
+    }
+
+    [Fact]
+    public async Task What_it_proposes_without_sense_ends_there()
+    {
+        var claude = new Pretend(Word("<propuesta>ris</propuesta>"), Word("Ya está."), Result("<propuesta>ris</propuesta>Ya está."));
+        var soFar = new List<Answer>();
+        var error = await Assert.ThrowsAsync<AssistantException>(() => new Conversation(claude.Run).Ask(Said("Se ve borroso"), soFar.Add, false, default));
+        Assert.Contains("no he tocado nada", error.Message);
+        Assert.Empty(soFar);
+        await claude.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(4));
     }
 
     /// <summary>All of it seen in Claude Code 2.1: the connection lost half way, and then without the way back; room at the beginning;
@@ -77,7 +105,7 @@ public class ConversationTests
     public async Task Goes_on_after_a_stumble(object[] lines, string[] told, string answer)
     {
         var soFar = new List<string>();
-        Assert.Equal(answer, await new Conversation(new Pretend(lines).Run).Ask(Said("¿Qué tal?"), soFar.Add, false, default));
+        Assert.Equal(new Answer(answer), await new Conversation(new Pretend(lines).Run).Ask(Said("¿Qué tal?"), a => soFar.Add(a.Text), false, default));
         Assert.Equal(told, soFar);
     }
 

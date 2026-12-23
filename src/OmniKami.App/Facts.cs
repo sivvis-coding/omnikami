@@ -8,16 +8,19 @@ namespace OmniKami.App;
 public static class Facts
 {
     /// <summary>For Claude: what the panel says of the game, and nothing else about the console or its player.</summary>
-    public static IReadOnlyList<string> Of(GameModel? game)
+    /// <param name="saved">What is remembered of that game.</param>
+    public static IReadOnlyList<string> Of(GameModel? game, SavedGame? saved)
     {
         if (game is null) return ["Ningún juego abierto."];
         var (how, trophy) = (game.Performance, game.Trophies);
         List<string> facts =
         [
             $"Juego abierto: {game.Name}",
-            how.HasNumbers ? $"FPS: {how.Fps}, {how.CapText}. Ha pedido {(how.Wanted is { } wanted ? $"{wanted}" : "todos los que pueda")}{(how.Auto ? ", con ajuste automático" : "")}." : "FPS: sin medir.",
+            how.HasNumbers ? $"FPS: {how.Fps}, {how.CapText}. Ha pedido {(how.Wanted is { } wanted ? $"{wanted}" : "todos los que pueda")}{(how.Auto ? ", con ajuste automático" : "")}."
+                : how.AskPermission ? "FPS: sin medir, porque falta el permiso de Windows. Se da en la pestaña FPS." : "FPS: sin medir.",
             $"Cómo va: {how.Headline}. {how.Detail}",
         ];
+        facts.AddRange(Waiting(saved));
         if (trophy.Covered) facts.Add("Trofeo que mira: uno oculto que no ha querido destapar.");
         else if (trophy.HasSelected) facts.Add($"Trofeo que mira{(trophy.Done ? ", ya conseguido" : "")}: «{trophy.Title}». {trophy.Description} Guía: {trophy.How} {trophy.When} {trophy.Missable}");
         return facts;
@@ -36,6 +39,7 @@ public static class Facts
                 facts.Add($"Juego: {game.Profile.Name}{(game.Build is { } build ? $", versión {build} de Steam" : "")}");
                 facts.Add($"FPS: {(state.Stats.Frames == 0 ? "sin medir" : $"{state.Stats.AvgFps:0} ahora; en la partida {all.Stats.AvgFps:0} de media y {all.Stats.Low1Fps:0} en el peor 1 %")}. "
                     + $"Límite: {(state.Cap is { } cap ? $"{cap}" : "ninguno")}. Elegido: {(state.Plan.Target is { } wanted ? $"{wanted}" : "sin límite")}{(state.Plan.Auto ? ", automático" : "")}");
+                facts.AddRange(Waiting(hub.Saved(game.Profile.Id)));
                 if (all.Conditions.GameMods.Count > 0) facts.Add($"Mods: {string.Join(", ", all.Conditions.GameMods)}");
                 if (all.Conditions.ModsByHand is { Count: > 0 } byHand) facts.Add($"Mods puestos a mano: {string.Join(", ", byHand)}");
                 facts.AddRange(Machine(all.Conditions));
@@ -46,6 +50,12 @@ public static class Facts
         }
         catch (Exception e) when (Trouble.Expected(e)) { facts.Add($"No he podido mirar el resto. {Trouble.Text(e)}"); } // what there is is better than nothing
         return facts;
+    }
+
+    private static IEnumerable<string> Waiting(SavedGame? saved)
+    {
+        if (saved?.Restore == true) yield return "En cuanto cierre el juego, sus gráficos vuelven a como estaban.";
+        if (saved?.Later is { } later) yield return $"Cambios ya aceptados que se harán en cuanto cierre el juego: {string.Join(", ", later.Keys.Select(o => Proposals.Names[o]))}.";
     }
 
     private static IEnumerable<string> Machine(Conditions now)

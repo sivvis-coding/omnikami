@@ -1,0 +1,398 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using OmniKami.App.Models;
+using OmniKami.Games;
+using OmniKami.Performance;
+using OmniKami.Windows;
+
+namespace OmniKami.App.Tests;
+
+/// <summary>Changing the open game by talking.</summary>
+public class TuningTests
+{
+    private const string Original = "[Video]\nBlur=1\nScale=25\n";
+    private const string Sharper = "Te subo la nitidez y quito el desenfoque. No te cuesta FPS.";
+
+    /// <summary>On its tab, beside a game that has been going for a while.</summary>
+    private static Stage Playing(bool claude = false, double seconds = 70, GameFolder? game = null)
+    {
+        var s = new Stage(game is null ? null : [game]);
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Folder?.EndsWith("Full") == true), new(60, Auto: false));
+        s.StartGame("Full");
+        Play(s, seconds);
+        SafeFile.Write(Path.Combine(s.Handheld.DataFolder, "assistant.json"), new AssistantChoice(Agreed: claude));
+        s.ShowWidget();
+        s.Window!.Height = 720; // the screen of the handheld
+        s.Press(Pad.LB);
+        return s;
+    }
+
+    private static void Play(Stage s, double seconds) { foreach (var f in s.Handheld.Play(seconds)) s.Hub.Session!.Add(f); }
+    private static AssistantModel It(Stage s) => s.Widget.Assistant;
+    private static bool Quiet(Stage s) => !s.Widget.Hearing && It(s) is { Awake: false, Main.Text: not ("Callar" or "Parar") };
+
+    /// <summary>With the main button, until there is an answer and it has been read.</summary>
+    private static void Say(Stage s, string words)
+    {
+        s.Handheld.Voice.Says = words;
+        if (It(s).Main.Text == "Aplicar") Press(s, "No");
+        if (s.Focused!.Name != "MainButton") s.Press(Pad.RB, Pad.LB);
+        s.Press(Pad.A);
+        s.Until(() => Quiet(s) && It(s).Title != "¿Qué necesitas?");
+    }
+
+    private static void Press(Stage s, string button)
+    {
+        var it = It(s);
+        if (s.Focused!.Name != "MainButton") s.Press(Pad.RB, Pad.LB);
+        if (it.Main.Text != button) s.Press(Pad.Down);
+        if (it.Right?.Text == button && it.Left is not null) s.Press(Pad.Right);
+        s.Press(Pad.A);
+        s.Until(() => Quiet(s));
+    }
+
+    private static string Buttons(Stage s) => string.Join(" · ", new[] { It(s).Main, It(s).Left, It(s).Right }.OfType<Choice>().Select(c => c.Text));
+    private static string Listed(Stage s) => string.Join(" / ", It(s).Changes.Select(c => $"{c.When}: {c.What.Replace("\n", ", ")}"));
+    private static void Proposes(Stage s, string what, string text = Sharper) => s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering($"<propuesta>{what}</propuesta>{text}");
+
+    [AvaloniaFact]
+    public void A_limit_is_put_at_once_and_without_Claude()
+    {
+        using var s = Playing();
+        s.Shot("tuning-start");
+        Say(s, "Ponlo a cuarenta.");
+        Assert.Equal(("«Ponlo a cuarenta.»", "Límite a 40.", "Hablar · Deshacer"), (It(s).Title, It(s).Text, Buttons(s)));
+        Assert.Equal(new Setting(true, 40), s.Handheld.Amd.State.Cap);
+        Assert.Equal(["Límite a 40."], s.Handheld.Mouth.Said);
+        s.Press(Pad.RB);
+        Assert.True(s.Widget.Game!.Performance.Is40); // and the other tab knows
+        s.Press(Pad.LB);
+        Press(s, "Deshacer");
+        Assert.Equal(("Como estaba.", "Hablar"), (It(s).Text, Buttons(s)));
+        Assert.Equal(new Setting(true, 60), s.Handheld.Amd.State.Cap);
+        Say(s, "Sin límite");
+        Assert.False(s.Handheld.Amd.State.Cap!.Value.On);
+        Assert.Equal(0, s.Handheld.TimesClaude);
+    }
+
+    [AvaloniaFact]
+    public void The_same_limit_is_put_again_because_somebody_else_may_have_changed_it()
+    {
+        using var s = Playing();
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) };
+        Play(s, 10);
+        Say(s, "Ponlo a sesenta");
+        Assert.Equal(("Límite a 60.", "Hablar"), (It(s).Text, Buttons(s)));
+        Assert.Equal(new Setting(true, 60), s.Handheld.Amd.State.Cap);
+    }
+
+    [AvaloniaFact]
+    public void Says_so_when_the_driver_does_not_obey()
+    {
+        using var s = Playing();
+        s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
+        Say(s, "Ponlo a cuarenta");
+        Assert.Equal("El driver de AMD no contesta.", It(s).Text);
+    }
+
+    [AvaloniaFact]
+    public void Says_what_the_game_needs_for_a_limit_that_it_does_not_have()
+    {
+        const string config = "[Video]\nLimit=60\nDynamic=0\n";
+        using var s = Playing(game: new("own", file => file != "game.json" ? null : """
+            {"id":"own","name":"Own","steamAppId":1,"exe":"Full.exe","antiCheat":"none","settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{
+              "frameCap":{"key":"Video/Limit","values":["30","60","120"]},"dynamicFps":{"key":"Video/Dynamic","values":["0","1"],"on":"1","off":"0"}}}}
+            """));
+        File.WriteAllText(s.SettingsPath, config);
+        Say(s, "Ponlo a cuarenta");
+        Assert.Contains("cámara lenta", It(s).Text);
+        Assert.Equal(("Al momento: Límite de FPS: 60 → 40 / Al cerrar el juego: Velocidad correcta a cualquier FPS: no → sí", "Aplicar · No"), (Listed(s), Buttons(s)));
+        Assert.Equal(new Setting(true, 60), s.Handheld.Amd.State.Cap); // not without knowing that
+        Say(s, "Ponlo a treinta");
+        Assert.Equal("El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.", It(s).Text);
+        Press(s, "Aplicar");
+        Assert.Equal("Hecho. Lo que falta, en cuanto cierres el juego. El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.", It(s).Text);
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Equal(config.Replace("60", "30"), File.ReadAllText(s.SettingsPath));
+    }
+
+    [AvaloniaFact]
+    public void Offers_an_idea_at_a_time_and_does_the_one_that_is_wanted()
+    {
+        using var s = Playing();
+        Say(s, "Se ve borroso");
+        Assert.StartsWith("Sube la resolución mínima. Baja demasiado.", It(s).Text);
+        Assert.Equal(("Al cerrar el juego: Resolución mínima: 25 % → 67 %", "Aplicar · Otra idea · No"), (Listed(s), Buttons(s)));
+        s.Shot("tuning-idea");
+        Press(s, "Otra idea");
+        Assert.Equal("Al momento: RIS: no → 50 %", Listed(s)); // the mod is not something to do from here
+        while (It(s).Left!.Text == "Otra idea") Press(s, "Otra idea");
+        Assert.Equal("Aplicar · Preguntar a Claude · No", Buttons(s));
+        Assert.Equal(new(new GamePlan(60, Auto: false), s.Hub.Saved("full").ExePath), s.Hub.Saved("full"));
+
+        Say(s, "Se ve borroso");
+        Press(s, "Aplicar");
+        Assert.Equal(("Apuntado. Lo cambio en cuanto cierres el juego. La próxima vez que juegues te digo si ha mejorado.", "Hablar · Deshacer"), (It(s).Text, Buttons(s)));
+        Assert.Equal(Original, File.ReadAllText(s.SettingsPath));
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Contains("Scale=67", File.ReadAllText(s.SettingsPath));
+        Assert.Equal(0, s.Handheld.TimesClaude);
+    }
+
+    [AvaloniaFact]
+    public void No_changes_nothing()
+    {
+        using var s = Playing();
+        Say(s, "Se ve borroso");
+        Press(s, "No");
+        Assert.Equal(("¿Qué necesitas?", "MainButton"), (It(s).Title, s.Focused!.Name));
+        Assert.Null(s.Hub.Saved("full").Later);
+    }
+
+    [AvaloniaFact]
+    public void Everything_goes_back_when_it_is_asked_for_and_confirmed()
+    {
+        using var s = Playing();
+        var before = s.Handheld.Amd.State;
+        Say(s, "Déjalo como estaba");
+        Assert.Equal(("No he cambiado nada en este juego.", "Hablar"), (It(s).Text, Buttons(s)));
+        Say(s, "Ponlo a cuarenta");
+        Say(s, "Se ve borroso");
+        Press(s, "Aplicar");
+        Say(s, "Déjalo como estaba");
+        Assert.Equal("Deshacer todo · No", Buttons(s));
+        Assert.Equal(40, s.Hub.Saved("full").Plan.Target);
+        s.Shot("tuning-undo");
+        Press(s, "Deshacer todo");
+        Assert.StartsWith("Todo vuelve a estar como antes.", It(s).Text);
+        Assert.Equal(before, s.Handheld.Amd.State);
+        Assert.False(s.Hub.CanUndo(s.Widget.Game!.Game));
+    }
+
+    [AvaloniaFact]
+    public void What_it_understands_by_itself_costs_nothing_although_Claude_is_on()
+    {
+        using var s = Playing(claude: true);
+        bool asked = false;
+        s.Handheld.ClaudeWrites = _ => { asked = true; return DemoHandheld.Answering("?"); };
+        foreach (var words in new[] { "Va a tirones", "Ponlo a cuarenta", "Déjalo como estaba" })
+        {
+            Say(s, words);
+            Assert.Equal($"«{words}»", It(s).Title);
+        }
+        s.Until(() => s.Handheld.Claudes == 0); // it had been woken up, just in case
+        Assert.Equal((false, 3), (asked, s.Handheld.TimesClaude));
+    }
+
+    [AvaloniaFact]
+    public void What_Claude_proposes_is_done_only_when_the_player_says_so()
+    {
+        using var s = Playing(claude: true);
+        string read = "";
+        s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering($$"""<propuesta>{"para":"imagen","ris":"50","motionBlur":"0"}</propuesta>{{Sharper}}"""); };
+        s.Handheld.Voice.Says = "Quiero que se vea mejor aunque pierda FPS";
+        s.Press(Pad.A);
+        s.Until(() => It(s).Talking);
+        Assert.Equal(("Al momento: RIS: no → 50 % / Al cerrar el juego: Desenfoque de movimiento: sí → no", "Callar"), (Listed(s), It(s).Main.Text));
+        s.Until(() => Quiet(s));
+        Assert.Equal((Sharper, "Aplicar · Hablar · No"), (It(s).Text, Buttons(s)));
+        Assert.Equal(["Te subo la nitidez y quito el desenfoque.", "No te cuesta FPS."], s.Handheld.Mouth.Said);
+        Assert.Contains("ris: nitidez del driver de AMD, en %. Vale un número de 0 a 100, no. Ahora no.", read);
+        s.Shot("tuning-proposal");
+        Assert.False(s.Handheld.Amd.State.Ris!.Value.On);
+
+        Press(s, "Aplicar");
+        Assert.Equal((new Setting(true, 50), Original), (s.Handheld.Amd.State.Ris!.Value, File.ReadAllText(s.SettingsPath)));
+        Assert.Equal("Hecho. Lo que falta, en cuanto cierres el juego. La próxima vez que juegues te digo si ha mejorado.", It(s).Text);
+        s.Shot("tuning-done");
+        // The next question goes with what has been agreed on.
+        s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering("Se nota al volver a abrirlo."); };
+        Say(s, "¿Por qué sigue borroso?");
+        foreach (var known in new[] { "Tú, proponiendo para imagen, ris 50, motionBlur 0: Te subo", "se harán en cuanto cierre el juego: desenfoque de movimiento.", "Ahora 50." }) Assert.Contains(known, read);
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Equal(Original.Replace("Blur=1", "Blur=0"), File.ReadAllText(s.SettingsPath));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("""{"ris":"500"}""", "«ris: 500»")]
+    [InlineData("""{"ris":"50","preset":"low"}""", "«preset: low»")]
+    [InlineData("""{"ris":"50","renderScaleMin":"900"}""", "«renderScaleMin: 900»")]
+    [InlineData("""{"limite":"40","afmf":"sí"}""", "40 FPS reales")]
+    [InlineData("""{"ris":["50"]}""", "no entiendo")]
+    public void Something_that_cannot_be_changes_nothing_and_not_a_word_of_it_is_said(string what, string why)
+    {
+        using var s = Playing(claude: true);
+        s.Handheld.Capable = 30;
+        s.Hub.SetPlan(s.Widget.Game!.Game, new(null, Auto: false));
+        foreach (var f in s.Handheld.Play(300)) s.Hub.Session!.Add(f);
+        var (driver, saved) = (s.Handheld.Amd.State, s.Hub.Saved("full"));
+        Proposes(s, what);
+        Say(s, "Haz algo con esto");
+        Assert.Equal(("No ha podido ser", "Hablar"), (It(s).Title, Buttons(s)));
+        Assert.Contains(why, It(s).Text);
+        Assert.Contains("no he tocado nada", It(s).Text);
+        Assert.Empty(s.Handheld.Mouth.Said);
+        Assert.Equal((driver, saved), (s.Handheld.Amd.State, s.Hub.Saved("full")));
+        s.Until(() => s.Handheld.Claudes == 0);
+    }
+
+    [AvaloniaFact]
+    public void What_is_already_so_or_has_no_game_is_said_and_nothing_else()
+    {
+        using var s = Playing(claude: true);
+        Proposes(s, """{"limite":"60","ris":"no"}""", "Te lo dejo a sesenta.");
+        Say(s, "Haz algo con esto");
+        Assert.Equal(("Te lo dejo a sesenta.\n\nYa está todo así: no hay nada que cambiar.", "Hablar · Repetir · Empezar de cero"), (It(s).Text, Buttons(s)));
+        s.CloseGame();
+        Say(s, "Haz algo con esto");
+        Assert.EndsWith("Para cambiar algo, abre antes el juego.", It(s).Text);
+    }
+
+    [AvaloniaFact]
+    public void Once_ours_run_out_Claude_can_be_asked_for_more()
+    {
+        using var s = Playing(claude: true);
+        string read = "";
+        s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering("Prueba a sentarte más lejos."); };
+        Say(s, "Se ve borroso");
+        while (It(s).Left!.Text == "Otra idea") Press(s, "Otra idea");
+        Assert.Empty(read);
+        Press(s, "Preguntar a Claude");
+        s.Until(() => It(s).Text == "Prueba a sentarte más lejos." && Quiet(s));
+        Assert.Contains("ya ha visto y no quiere: Sube la resolución mínima; Activa RIS al 50 %", read);
+        Assert.Contains("<pregunta>\nSe ve borroso\n", read);
+        Assert.Equal(1, s.Handheld.Voice.TimesOpened);
+    }
+
+    [AvaloniaFact]
+    public void What_is_not_understood_is_asked_as_soon_as_Claude_is_on()
+    {
+        using var s = Playing();
+        string read = "";
+        s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering("Porque pides mucho."); };
+        Say(s, "¿Por qué va a tirones?");
+        Assert.Equal((0, "Hablar · Preguntar a Claude"), (s.Handheld.TimesClaude, Buttons(s)));
+        s.Shot("tuning-unknown");
+        Press(s, "Preguntar a Claude");
+        Assert.Contains("A Anthropic le llega", It(s).Text);
+        s.Shot("tuning-terms");
+        s.Press(Pad.B); // thinking it over
+        Assert.Equal((true, "«¿Por qué va a tirones?»"), (s.Window!.IsVisible, It(s).Title));
+        Press(s, "Preguntar a Claude");
+        s.Press(Pad.A);
+        s.Until(() => It(s).Text == "Porque pides mucho." && Quiet(s));
+        Assert.Contains("¿Por qué va a tirones?", read);
+        Assert.Equal(1, s.Handheld.Voice.TimesOpened);
+    }
+
+    [AvaloniaTheory, InlineData(true), InlineData(false)]
+    public void Tells_whether_it_has_helped_when_the_panel_comes_out(bool helps)
+    {
+        using var s = Playing();
+        Say(s, "Va a tirones");
+        Assert.Equal("Al momento: RSR: no → sí", Listed(s));
+        Press(s, "Aplicar");
+        Assert.Equal("Hecho. RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p en pantalla completa. Juega un par de minutos, vuelve a abrirme y te digo si ha mejorado.", It(s).Text);
+        s.Handheld.Mouth.Said.Clear();
+        s.Press(Pad.RB); // the FPS
+        s.Toggle();
+        Play(s, 30);
+        s.Toggle();
+        Assert.True(s.Widget.OnPerformance); // too soon
+        s.Toggle();
+        s.Handheld.Capable = helps ? 60 : 40;
+        s.Hub.Session!.Away();
+        Play(s, 200);
+        s.Toggle();
+        Assert.Equal((true, "Lo que cambiaste: RSR: no → sí"), (s.Widget.OnAssistant, Listed(s)));
+        Assert.Equal(helps ? ("Va más fluido", "Me lo quedo · Deshacer") : ("No ha mejorado", "Deshacer · Me lo quedo"), (It(s).Title, Buttons(s)));
+        Assert.StartsWith("Antes: 48 FPS", It(s).Text);
+        s.Shot(helps ? "tuning-better" : "tuning-worse");
+        Assert.Empty(s.Handheld.Mouth.Said); // nobody has asked for it to be read
+
+        // Whoever came for something else is not taken there again.
+        s.Press(Pad.RB);
+        s.Toggle();
+        s.Toggle();
+        Assert.True(s.Widget.OnPerformance);
+        s.Press(Pad.LB, Pad.A);
+        s.Until(() => Quiet(s));
+        Assert.Equal(helps, s.Handheld.Amd.State.Rsr!.Value.On);
+        Assert.Null(s.Hub.Saved("full").Trial);
+        Assert.Equal("Hablar", Buttons(s));
+    }
+
+    [AvaloniaFact]
+    public void Does_not_promise_to_tell_what_it_cannot_measure()
+    {
+        using var s = Playing(seconds: 0);
+        Say(s, "Se ve borroso");
+        Press(s, "Otra idea");
+        Press(s, "Aplicar");
+        Assert.Equal("Hecho.", It(s).Text);
+        s.Handheld.Allowed = Permission.Missing;
+        Say(s, "Se ve borroso");
+        Press(s, "Aplicar");
+        Assert.EndsWith("falta el permiso para medir, que está en la pestaña FPS.", It(s).Text);
+    }
+
+    [AvaloniaFact]
+    public void What_was_offered_for_another_moment_is_no_longer_done()
+    {
+        using var s = Playing();
+        Say(s, "Se ve borroso");
+        s.Hub.SetPlan(s.Widget.Game!.Game, new(45, Auto: false)); // from the other window
+        s.Press(Pad.A);
+        s.Until(() => Quiet(s));
+        Assert.Equal(("Algo ha cambiado", "Hablar"), (It(s).Title, Buttons(s)));
+        Assert.Equal(new(new GamePlan(45, Auto: false), s.Hub.Saved("full").ExePath), s.Hub.Saved("full"));
+
+        Say(s, "Se ve borroso");
+        s.Press(Pad.RB);
+        s.Widget.Game!.Performance.PickCommand.Execute("30");
+        s.Press(Pad.LB);
+        Assert.Equal("¿Qué necesitas?", It(s).Title);
+
+        // Nor can it be undone as if nothing had happened, once the game has been closed.
+        Say(s, "Se ve borroso");
+        Press(s, "Aplicar");
+        s.Toggle();
+        s.CloseGame();
+        s.Hub.Tick();
+        s.StartGame("Full");
+        s.Toggle();
+        Assert.Equal("¿Qué necesitas?", It(s).Title);
+        Say(s, "Ponlo a cuarenta");
+        s.CloseGame();
+        Assert.Equal("Activar", It(s).Main.Text);
+    }
+
+    [AvaloniaFact]
+    public void With_nothing_left_to_change_it_says_what_is_the_matter()
+    {
+        using var s = Playing();
+        s.Hub.SetPlan(s.Widget.Game!.Game, new(40, Auto: false));
+        Say(s, "Va a tirones");
+        Assert.Equal(("No me queda nada que cambiar desde aquí. La gráfica va al máximo: bajar resolución o calidad sí ayuda.", "Hablar · Preguntar a Claude"), (It(s).Text, Buttons(s)));
+    }
+
+    [AvaloniaFact]
+    public void Everything_that_would_change_is_seen_without_moving_anything()
+    {
+        using var s = Playing(claude: true);
+        Proposes(s, """{"para":"fluidez","limite":"40","ris":"50","rsr":"sí","motionBlur":"0","renderScaleMin":"50"}""",
+            "Con el límite a cuarenta irá estable, y con menos resolución la gráfica respira. A cambio se verá algo menos fino, aunque la nitidez del driver lo disimula bastante.");
+        Say(s, "Quiero que vaya fluido aunque se vea un poco peor");
+        s.Shot("tuning-long");
+        Assert.Equal(5, It(s).Changes.Sum(c => c.What.Split('\n').Length));
+        var card = s.Window!.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("card") && b.IsEffectivelyVisible);
+        double Y(Visual v, double at) => v.TranslatePoint(new(0, at), s.Window!)!.Value.Y;
+        Assert.True(Y(card, card.Bounds.Height) < Y(s.Focused!, 0));
+        Assert.Contains("RSR solo hace algo si", It(s).Text); // which Claude may have forgotten
+    }
+}

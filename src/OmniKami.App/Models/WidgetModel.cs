@@ -30,7 +30,7 @@ public sealed partial class WidgetModel : ObservableObject
     public WidgetModel(GameHub hub, ListenModel voice, Action<Action> onScreen, Action hide, Action openApp)
     {
         (_hub, Voice, _hide, _openApp) = (hub, voice, hide, openApp);
-        Assistant = new(hub.Handheld, Hear, () => Game, Say, onScreen);
+        Assistant = new(hub, Hear, () => Game, Say, onScreen);
         hub.Live += s => onScreen(() => Game?.Performance.Show(s));
         hub.Marked += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Trophies.CatchUp(); });
         hub.ActiveChanged += () => onScreen(() => { if (Shown) Refresh(); });
@@ -38,7 +38,12 @@ public sealed partial class WidgetModel : ObservableObject
 
     /// <summary>Out of sight it does nothing: a game that is starting needs the machine for itself.</summary>
     public bool Shown { get; private set; }
-    public void Appear() { Shown = true; Refresh(); }
+    public void Appear()
+    {
+        Shown = true;
+        Refresh();
+        if (Assistant.Judge()) Tab = 2;
+    }
     public void Disappear() { Shown = false; Game = null; Away(); }
     /// <summary>Another window is in front. Nobody is listened to, nor talked to, while looking at something else.</summary>
     public void Away() { Assistant.Leave(); Voice.Leave(); Hearing = false; }
@@ -56,7 +61,9 @@ public sealed partial class WidgetModel : ObservableObject
     private void Pick(string tab)
     {
         Tab = int.Parse(tab);
+        if (Tab == 0) Game?.Performance.Refresh(); // it may have been changed by talking
         if (Tab == 1) _ = Game?.Trophies.Load();
+        if (Tab == 2) Assistant.Refresh(); // or by hand
     }
 
     /// <returns>False while there are no tabs to be seen.</returns>

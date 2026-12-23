@@ -5,31 +5,28 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OmniKami.Assistant;
 using OmniKami.Games;
+using OmniKami.Performance;
 using OmniKami.Voice;
+using OmniKami.Windows;
 
 namespace OmniKami.App.Models;
 
-/// <summary>What the player has decided about the assistant. It is off until they say so.</summary>
+/// <summary>What the player has decided about Claude. It is off until they say so.</summary>
+/// <param name="Agreed">To what it is told. With a new name each time that it is told more, so that everybody is asked again.</param>
 /// <param name="Voice">Null for the first one of Windows, <see cref="AssistantModel.Mute"/> for none.</param>
 /// <param name="Apart">It is not a plan that pays, and they know it.</param>
-public sealed record AssistantChoice(bool On = false, string? Voice = null, bool Apart = false);
-
-/// <summary>A button and what it does now.</summary>
-public sealed class Choice(string text, Func<Task> press)
-{
-    public Choice(string text, Action press) : this(text, () => { press(); return Task.CompletedTask; }) { }
-    public string Text { get; } = text;
-    public IAsyncRelayCommand Press { get; } = new AsyncRelayCommand(press, AsyncRelayCommandOptions.AllowConcurrentExecutions);
-}
+public sealed record AssistantChoice(bool Agreed = false, string? Voice = null, bool Apart = false);
 
 /// <summary>
-/// The tab where the player asks something out loud and hears the answer. It is always one screen with a title, a text and one to
-/// three buttons; what goes on decides which. The main one is always there, so that the gamepad does not lose its place.
+/// The tab where the player says something and hears the answer. What OmniKami understands by itself is for <see cref="Tuning"/>, and
+/// the rest for Claude, if the player wants to. It is always one <see cref="Page"/> with one to three buttons; what goes on decides
+/// which. The main one is always there, so that the gamepad does not lose its place.
 /// </summary>
 public sealed partial class AssistantModel : ObservableObject
 {
     public const string Mute = "no";
 
+    private readonly GameHub _hub;
     private readonly IHandheld _handheld;
     private readonly Func<string, string, TimeSpan, Task<string?>> _hear;
     private readonly Func<GameModel?> _game;
@@ -37,40 +34,48 @@ public sealed partial class AssistantModel : ObservableObject
     private readonly Action<Action> _onScreen;
     private readonly string _path;
     private readonly Conversation _conversation;
+    private readonly Tuning _tuning;
+    private readonly Choice _speak, _quiet;
     private AssistantChoice _choice;
     private Access? _missing; // what has to be solved before asking
+    private Page? _last; // what there was to read
+    private Trial? _told; // the change that the player already knows about
+    private bool _deciding; // about Claude, with something to go back to
     private CancellationTokenSource _all = new();
-    private CancellationTokenSource? _aloud; // what is being said, or is about to be
-    private string _asked = "", _answer = "", _offered = "";
+    private string _offered = "";
     private long _since;
     private bool _extra; // the player knows that it is being paid apart
 
     [ObservableProperty] public partial string Title { get; private set; } = "";
     [ObservableProperty] public partial string Text { get; private set; } = "";
-    /// <summary>While there is a voice, it is for making it quiet.</summary>
-    public Choice Main => Talking ? Quiet : Usual;
+    [ObservableProperty] public partial IReadOnlyList<Changes> Changes { get; private set; } = [];
+    /// <summary>While there is something to hear, it is for making it quiet.</summary>
+    public Choice Main => Talking || Saying is not null && !Thinking ? _quiet : Usual;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Main))] private partial Choice Usual { get; set; } = null!;
-    private Choice Quiet => field ??= new("Callar", () => GiveUp());
     [ObservableProperty] public partial Choice? Left { get; private set; }
     [ObservableProperty] public partial Choice? Right { get; private set; }
     /// <summary>The answer is on its way.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Awake))] public partial bool Thinking { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Awake), nameof(Main))] public partial bool Thinking { get; private set; }
     /// <summary>The answer is being heard.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Awake), nameof(Main))] public partial bool Talking { get; private set; }
     public bool Awake => Thinking || Talking;
     /// <summary>How loud its voice is, from 0 to 1.</summary>
     [ObservableProperty] public partial double Level { get; private set; }
+    /// <summary>There is something to hear, or there will be. Cancelling it makes it quiet.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Main))] private partial CancellationTokenSource? Saying { get; set; }
 
     /// <param name="hear">Listens to the player: what to ask, a hint, and how long a silence ends it.</param>
     /// <param name="game">The one that is open.</param>
     /// <param name="say">Something to tell the player that does not take the place of the answer.</param>
     /// <param name="onScreen">Runs something on the thread of the screen.</param>
-    public AssistantModel(IHandheld handheld, Func<string, string, TimeSpan, Task<string?>> hear, Func<GameModel?> game, Action<string> say, Action<Action> onScreen)
+    public AssistantModel(GameHub hub, Func<string, string, TimeSpan, Task<string?>> hear, Func<GameModel?> game, Action<string> say, Action<Action> onScreen)
     {
-        (_handheld, _hear, _game, _say, _onScreen) = (handheld, hear, game, say, onScreen);
-        _path = Path.Combine(handheld.DataFolder, "assistant.json");
+        (_hub, _handheld, _hear, _game, _say, _onScreen) = (hub, hub.Handheld, hear, game, say, onScreen);
+        _path = Path.Combine(_handheld.DataFolder, "assistant.json");
         _choice = SafeFile.Read<AssistantChoice>(_path) ?? new();
-        _conversation = new(handheld.Claude);
+        _conversation = new(_handheld.Claude);
+        (_speak, _quiet) = (new("Hablar", Talk), new("Callar", () => GiveUp()));
+        _tuning = new(hub, say, Tell, _speak);
         Rest();
     }
 
@@ -85,28 +90,57 @@ public sealed partial class AssistantModel : ObservableObject
         base.OnPropertyChanged(e);
     }
 
-    private void Show(string title, string text, Choice main, Choice? left = null, Choice? right = null) =>
-        (Usual, Title, Text, Left, Right) = (main, title, text, left, right);
+    // --- what there is to read ---
+
+    private void Show(Page page) => (Usual, Title, Text, Changes, Left, Right) = (page.Main, page.Title, page.Text, page.Changes ?? [], page.Left, page.Right);
 
     /// <summary>Nothing is going on.</summary>
     private void Rest()
     {
-        if (_missing is { } missing)
-            Show(missing switch { Access.Missing => "Me falta Claude Code", Access.SignedOut => "Falta entrar en tu cuenta", _ => "Ojo, esto no va con tu plan" }, Claude.WhatToDo(missing), new("Mirar otra vez", TurnOn),
-                missing switch { Access.Missing => new("Ver cómo", () => _handheld.OpenPage("https://code.claude.com/docs/en/setup")), Access.Apart => new("Me vale", () => On(apart: true)), _ => null },
-                new("Ahora no", TurnOff));
-        else if (!_choice.On)
-            Show("Pregunta sin soltar el mando", """
-                Preguntas hablando y Claude te contesta en voz alta. Usa el Claude Code que tienes instalado, con tu cuenta, y gasta de tu plan.
+        if (_last?.Stands?.Invoke() == false) _last = null;
+        _deciding = false;
+        Show(_missing is { } missing ? ToSolve(missing) : _last ?? (_choice.Agreed || _game() is not null ? Beginning : Terms()));
+    }
 
-                A Anthropic le llega por escrito lo que habláis y cómo va el juego: nombre, FPS, diagnóstico y el trofeo elegido. Claude Code añade tu cuenta, con su correo, un identificador de la consola y qué sistema usa. El sonido no sale de aquí.
-                """, new("Activar", TurnOn));
-        else if (_asked.Length == 0)
-            Show("¿Qué quieres saber?", _game() is null
-                    ? "«¿Qué es la generación de fotogramas?»\n«¿Qué juego de rol va bien en esta consola?»"
-                    : "«¿Por qué va a tirones?»\n«¿Me conviene limitarlo a cuarenta?»\n«¿Cómo consigo este trofeo?»",
-                new("Hablar", Talk), new(_choice.Voice switch { null => "Cambiar de voz", Mute => "Voz: ninguna", var name => $"Voz: {name}" }, NextVoice), new("Desactivar", TurnOff));
-        else Show($"«{_asked}»", _answer.Length > 0 ? _answer : "Lo hemos dejado aquí.", new("Hablar", Talk), _answer.Length > 0 && _choice.Voice != Mute ? new("Repetir", Repeat) : null, new("Empezar de cero", Forget));
+    private Page Beginning => new("¿Qué necesitas?", (_choice.Agreed, _game()) switch
+        {
+            (true, null) => "«¿Qué es la generación de fotogramas?»\n«¿Qué juego de rol va bien en esta consola?»",
+            (true, _) => "«Ponlo a cuarenta»\n«Que se vea mejor, aunque pierda FPS»\n«¿Por qué va a tirones?»\n«¿Cómo consigo este trofeo?»",
+            _ => "«Ponlo a cuarenta»\n«Va a tirones»\n«Se ve borroso»\n«Déjalo como estaba»",
+        },
+        _speak, new(_choice.Voice switch { null => "Cambiar de voz", Mute => "Voz: ninguna", var name => $"Voz: {name}" }, NextVoice),
+        _choice.Agreed ? new("Apagar Claude", TurnOff) : new("Preguntar a Claude", () => Decide()));
+
+    /// <param name="then">What to do as soon as it is on.</param>
+    private Page Terms(Func<Task>? then = null) => new("Pregunta sin soltar el mando", """
+        Preguntas hablando y Claude te contesta en voz alta. Usa el Claude Code que tienes instalado, con tu cuenta, y gasta de tu plan.
+
+        A Anthropic le llega por escrito lo que habláis y cómo va el juego: nombre, FPS, diagnóstico, gráficos, mods y trofeo. Claude Code añade tu cuenta, con su correo, un identificador de la consola y qué sistema usa. El sonido no sale de aquí.
+        """, new("Activar", () => TurnOn(then)));
+
+    private void Decide(Func<Task>? then = null)
+    {
+        Begin();
+        Show(Terms(then));
+        _deciding = true;
+    }
+
+    private Page ToSolve(Access missing) => new(
+        missing switch { Access.Missing => "Me falta Claude Code", Access.SignedOut => "Falta entrar en tu cuenta", _ => "Ojo, esto no va con tu plan" },
+        Claude.WhatToDo(missing), new("Mirar otra vez", () => TurnOn(null)),
+        missing switch { Access.Missing => new("Ver cómo", () => _handheld.OpenPage("https://code.claude.com/docs/en/setup")), Access.Apart => new("Me vale", () => On(apart: true)), _ => null },
+        new("Ahora no", TurnOff));
+
+    private Page Answered(string words, string text) => new($"«{words}»", text.Length > 0 ? text : "Lo hemos dejado aquí.", _speak,
+        text.Length > 0 && _choice.Voice != Mute ? new("Repetir", () => Tell(_last)) : null, new("Empezar de cero", Forget));
+
+    /// <summary>Shows it and reads it aloud. Null for the one at the beginning.</summary>
+    private Task Tell(Page? page)
+    {
+        var stop = Begin();
+        _last = page;
+        Rest();
+        return _last is null ? Task.CompletedTask : Say(new Sentences().Next(_last.Text, whole: true).ToAsyncEnumerable(), Aloud(stop));
     }
 
     /// <summary>What was going on ends here, whatever it was.</summary>
@@ -122,12 +156,52 @@ public sealed partial class AssistantModel : ObservableObject
 
     // --- asking and answering ---
 
-    private async Task Talk()
+    private Task Talk() => _choice.Agreed ? Ask(Hear) : Alone();
+
+    /// <summary>Listens to the player. What is understood without Claude is answered here.</summary>
+    /// <returns>What is left to answer, if there is something.</returns>
+    private async Task<string?> Hear(CancellationToken stop)
+    {
+        var hint = _choice.Agreed ? "Pregunta o pide lo que quieras." : "Pídeme un cambio, con pocas palabras.";
+        if (await _hear("Te escucho", hint, TimeSpan.FromSeconds(1.3)) is not { } words || stop.IsCancellationRequested) return null;
+        if (_game()?.Game is not { } game || _tuning.Obey(game, words, alone: !_choice.Agreed, seen => ToClaude(words, seen)) is not { } page) return words;
+        _ = Tell(page);
+        return null;
+    }
+
+    /// <summary>The same words, for Claude. If it is off, the player has to decide first.</summary>
+    private Choice ToClaude(string words, string? more = null)
+    {
+        Func<Task> ask = () => Ask(_ => Task.FromResult<string?>(words), more);
+        return _choice.Agreed ? new("Preguntar a Claude", ask) : new("Preguntar a Claude", () => Decide(ask));
+    }
+
+    private async Task Alone()
+    {
+        var stop = Begin();
+        try
+        {
+            if (await Hear(stop) is { } words)
+                await Tell(new($"«{words}»", "Eso no lo entiendo yo solo. Pídeme «ponlo a cuarenta», «va a tirones», «se ve borroso» o «déjalo como estaba». Lo demás se lo puedes preguntar a Claude.",
+                    _speak, ToClaude(words)));
+            else if (!stop.IsCancellationRequested) Rest();
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Fail(e, stop); }
+    }
+
+    /// <param name="hear">Gets the question once Claude is on its way.</param>
+    /// <param name="more">Something else that it has to know.</param>
+    private async Task Ask(Func<CancellationToken, Task<string?>> hear, string? more = null)
     {
         var stop = Begin();
         var ready = Channel.CreateUnbounded<string>();
         var sentences = new Sentences();
         var talking = Task.CompletedTask;
+        var words = "";
+        KnownGame? game = null;
+        Situation? now = null;
+        Proposal? proposal = null;
+        bool checkedIt = false;
         try
         {
             var answer = await _conversation.Ask(Listen, SoFar, _choice.Apart, stop);
@@ -136,49 +210,63 @@ public sealed partial class AssistantModel : ObservableObject
             {
                 if (_conversation.Extra && !_extra) _say("Has gastado lo de tu plan. Claude sigue porque tienes activado el uso extra, que se paga aparte.");
                 _extra = _conversation.Extra;
-                (_answer, Thinking, Text) = (answer, false, answer);
-                foreach (var sentence in sentences.Next(answer, whole: true)) ready.Writer.TryWrite(sentence);
+                Check(answer);
+                var mind = answer.Proposed is null ? "" : now is null ? "Para cambiar algo, abre antes el juego." : proposal is null ? "Ya está todo así: no hay nada que cambiar." : Proposals.Mind(proposal, now);
+                var text = $"{answer.Text}\n\n{mind}".Trim();
+                foreach (var sentence in sentences.Next(text, whole: true)) ready.Writer.TryWrite(sentence);
                 ready.Writer.Complete();
-                await talking;
-                stop.ThrowIfCancellationRequested();
+                Thinking = false;
+                _last = proposal is null ? Answered(words, text) : _tuning.Agree(game!, $"«{words}»", text, proposal, now!, _speak);
             }
             Rest();
+            await talking;
         }
         catch (OperationCanceledException) { } // whoever has stopped it shows what comes next
-        catch (Exception e) when (Trouble.Expected(e))
-        {
-            if (stop.IsCancellationRequested) return;
-            Begin();
-            _missing = (e as AssistantException)?.Found;
-            if (_missing is null) Show("No ha podido ser", Trouble.Text(e), new("Hablar", Talk)); else Rest();
-        }
+        catch (Exception e) when (Trouble.Expected(e)) { Fail(e, stop); }
 
         async Task<Question?> Listen()
         {
-            if (await _hear("Te escucho", "Pregúntame lo que quieras.", TimeSpan.FromSeconds(1.3)) is not { } asked || stop.IsCancellationRequested) return null;
-            (_asked, _answer, Thinking) = (asked, "", true);
-            Show($"«{asked}»", "Pensando…", new("Parar", () => GiveUp()));
+            if (await hear(stop) is not { } asked) return null;
+            (words, game) = (asked, _game()?.Game);
+            now = game is null ? null : _hub.SituationOf(game, _say);
+            (_last, Thinking) = (Answered(words, ""), true);
+            Show(new($"«{words}»", "Pensando…", new("Parar", () => GiveUp())));
             talking = Say(ready.Reader.ReadAllAsync(stop), Aloud(stop));
-            return new(asked, Facts.Of(_game()));
+            var facts = Facts.Of(_game(), game is null ? null : _hub.Saved(game.Profile.Id));
+            return new(words, more is null ? facts : [.. facts, more], now is null ? [] : Proposals.Choices(now));
         }
 
-        void SoFar(string text)
+        void SoFar(Answer answer)
         {
-            foreach (var sentence in sentences.Next(text, whole: false)) ready.Writer.TryWrite(sentence);
-            _onScreen(() => { if (Thinking && !stop.IsCancellationRequested) Text = _answer = text; });
+            Check(answer); // not a word of it is told before knowing that it can be done
+            foreach (var sentence in sentences.Next(answer.Text, whole: false)) ready.Writer.TryWrite(sentence);
+            _onScreen(() =>
+            {
+                if (!Thinking || stop.IsCancellationRequested) return;
+                if (proposal is not null && Changes.Count == 0) Changes = Tuning.ChangesOf(proposal, now!);
+                if (answer.Text.Length > 0) (_last, Text) = (Answered(words, answer.Text), answer.Text);
+            });
+        }
+
+        void Check(Answer answer)
+        {
+            if (checkedIt || answer.Proposed is not { } asked) return;
+            checkedIt = true;
+            try { proposal = now is null ? null : Proposals.Read(asked, now, _hub.Saved(game!.Profile.Id).Plan); }
+            catch (ProposalException e) { throw new AssistantException($"Claude quería un cambio que no puede ser, así que no he tocado nada. {e.Message}"); }
         }
     }
 
-    private async Task Repeat()
+    private void Fail(Exception e, CancellationToken stop)
     {
-        var stop = Begin();
-        Show(Title, Text, Quiet);
-        await Say(new Sentences().Next(_answer, whole: true).ToAsyncEnumerable(), Aloud(stop));
-        if (!stop.IsCancellationRequested) Rest();
+        if (stop.IsCancellationRequested) return;
+        Begin();
+        _missing = (e as AssistantException)?.Found;
+        if (_missing is null) Show(new("No ha podido ser", Trouble.Text(e), _speak)); else Rest();
     }
 
     /// <summary>There is something to say, or there will be. Asked for before getting it ready, so that <see cref="Hush"/> counts from now on.</summary>
-    private CancellationTokenSource Aloud(CancellationToken stop) => _aloud = CancellationTokenSource.CreateLinkedTokenSource(stop);
+    private CancellationTokenSource Aloud(CancellationToken stop) => Saying = CancellationTokenSource.CreateLinkedTokenSource(stop);
 
     /// <summary>Reads aloud, if that is what the player wants. Without a voice there is still the text, so it is no reason to stop.</summary>
     private async Task Say(IAsyncEnumerable<string> sentences, CancellationTokenSource aloud)
@@ -188,27 +276,27 @@ public sealed partial class AssistantModel : ObservableObject
             if (_choice.Voice != Mute) await Task.Run(async () =>
             {
                 using var mouth = _handheld.OpenMouth(_choice.Voice);
-                await new Talker(mouth, _handheld.Speaker).Say(sentences, level => _onScreen(() => { if (_aloud == aloud) (Talking, Level) = (true, level); }), aloud.Token);
+                await new Talker(mouth, _handheld.Speaker).Say(sentences, level => _onScreen(() => { if (Saying == aloud) (Talking, Level) = (true, level); }), aloud.Token);
             }, aloud.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
-        finally { if (_aloud == aloud) Hush(); }
+        finally { if (Saying == aloud) Hush(); }
     }
 
     /// <summary>Goes quiet. What it was saying can still be read.</summary>
     public void Hush()
     {
-        _aloud?.Cancel();
-        (_aloud, Talking, Level) = (null, false, 0);
+        Saying?.Cancel();
+        (Saying, Talking, Level) = (null, false, 0);
     }
 
     /// <summary>What B does: first the voice, and then the question.</summary>
     /// <returns>False if nothing was going on.</returns>
     public bool GiveUp()
     {
-        if (Thinking && !Talking) Begin();
-        else if (_aloud is not null) Hush();
+        if (Thinking && !Talking || Saying is null && _deciding) Begin();
+        else if (Saying is not null) Hush();
         else return false;
         if (!Thinking) Rest();
         return true;
@@ -221,46 +309,65 @@ public sealed partial class AssistantModel : ObservableObject
         Rest();
     }
 
-    /// <summary>Another game, or none. What was being read stays.</summary>
-    public void Refresh() { if (_asked.Length == 0 && !Awake) Rest(); }
+    /// <summary>The game may be another, or not as it was. What was being read stays, if it still makes sense.</summary>
+    public void Refresh()
+    {
+        if (_last?.Stands?.Invoke() == false) Leave();
+        else if (_last is null && !Awake) Rest();
+    }
+
+    /// <summary>Looks whether the last change has helped.</summary>
+    /// <returns>True if there is something to tell. Only once: after that it is here for when the player comes.</returns>
+    public bool Judge()
+    {
+        if (_missing is not null || _game()?.Game is not { } game || _hub.Saved(game.Profile.Id).Trial is not { } trial || trial == _told || _tuning.Verdict(game) is not { } page) return false;
+        (_told, _last) = (trial, page);
+        Rest();
+        return true;
+    }
 
     private void Forget()
     {
         Begin();
         _conversation.Forget();
-        (_asked, _answer) = ("", "");
+        _last = null;
         Rest();
     }
 
     // --- turning it on and off ---
 
-    private async Task TurnOn()
+    private async Task TurnOn(Func<Task>? then)
     {
         var stop = Begin();
-        Show("Un momento…", "", new("Parar", Leave));
+        Show(new("Un momento…", "", new("Parar", Leave)));
         try
         {
             var access = await Task.Run(() => Claude.Look(_handheld.Claude, TimeSpan.FromSeconds(20), stop), stop);
             if (stop.IsCancellationRequested) return;
-            if (access == Access.Plan) { On(apart: false); return; }
-            _missing = access;
-            Rest();
+            if (access != Access.Plan)
+            {
+                _missing = access;
+                Rest();
+                return;
+            }
+            On(apart: false);
+            if (then is not null) await then();
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (Trouble.Expected(e)) { if (!stop.IsCancellationRequested) Show("No ha podido ser", Trouble.Text(e), new("Otra vez", TurnOn)); }
+        catch (Exception e) when (Trouble.Expected(e)) { if (!stop.IsCancellationRequested) Show(new("No ha podido ser", Trouble.Text(e), new("Otra vez", () => TurnOn(then)))); }
     }
 
     private void On(bool apart)
     {
-        _missing = null;
-        Keep(_choice with { On = true, Apart = apart });
+        (_missing, _last) = (null, null);
+        Keep(_choice with { Agreed = true, Apart = apart });
     }
 
     private void TurnOff()
     {
         _missing = null;
         Forget();
-        Keep(_choice with { On = false });
+        Keep(_choice with { Agreed = false });
     }
 
     private async Task NextVoice()
@@ -275,8 +382,11 @@ public sealed partial class AssistantModel : ObservableObject
             Keep(_choice with { Voice = all[(now + 1) % all.Length] });
             await Say(new[] { $"Hola. Así sueno yo, {_choice.Voice}." }.ToAsyncEnumerable(), aloud);
         }
-        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
-        finally { if (_aloud == aloud) Hush(); }
+        catch (Exception e) when (Trouble.Expected(e))
+        {
+            _say(Trouble.Text(e));
+            if (Saying == aloud) Hush();
+        }
     }
 
     private void Keep(AssistantChoice choice)

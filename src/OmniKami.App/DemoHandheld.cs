@@ -22,8 +22,10 @@ public sealed class DemoHandheld : IHandheld
         public DriverState State { get; set; } = new(new(false, 60), new(false, 80), new(false, 50), new(false, 0));
         public string GpuName => "Demo";
         public IReadOnlyList<string> Problems => [];
+        /// <summary>What happens when it has to change something.</summary>
+        public Action Changing { get; set; } = () => { };
         public DriverState Read() => State;
-        public void Write(DriverState wanted) => State = wanted.Or(State);
+        public void Write(DriverState wanted) { Changing(); State = wanted.Or(State); }
         public (int Min, int Max) CapRange() => (15, 1000);
         public void Dispose() { }
     }
@@ -203,6 +205,7 @@ public sealed class DemoHandheld : IHandheld
     private int _claudes;
     /// <summary>How many are running.</summary>
     public int Claudes => Volatile.Read(ref _claudes);
+    public int TimesClaude { get; private set; }
 
     /// <summary>The lines of an answer, that comes word by word.</summary>
     public static IEnumerable<string> Answering(string text) =>
@@ -226,6 +229,7 @@ public sealed class DemoHandheld : IHandheld
                 return (ClaudeStatus.Contains("true") ? 0 : 1, "");
             }
             Interlocked.Increment(ref _claudes);
+            TimesClaude++;
             try
             {
                 using var asked = JsonDocument.Parse(await input.WaitAsync(stop));

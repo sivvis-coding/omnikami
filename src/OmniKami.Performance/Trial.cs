@@ -1,18 +1,32 @@
+using OmniKami.Games;
+
 namespace OmniKami.Performance;
 
-/// <summary>A change that has been made to see if it helps.</summary>
+/// <summary>A change that has been made to see if it helps, or several that nobody has judged in between.</summary>
 /// <param name="Before">How it ran until then.</param>
-public sealed record Trial(Goal Goal, FrameStats Before)
+/// <param name="What">What has changed, for the player.</param>
+/// <param name="Plan">To take it back: how the limit and the driver were,</param>
+/// <param name="Set">and the options of the game that have changed.</param>
+public sealed record Trial(Goal Goal, FrameStats Before, IReadOnlyList<string> What, GamePlan Plan, IReadOnlyDictionary<Option, string> Set)
 {
     /// <summary>Seconds of play that it takes to tell, before and after.</summary>
     public const int Enough = 60;
 
     /// <summary>
-    /// Null if measuring cannot tell: there was not enough before, or it is about generated frames, which look smoother
-    /// while the game itself runs a little worse.
+    /// Null if measuring cannot tell: it is not to go better, there was not enough before, or it is about generated frames, which
+    /// look smoother while the game itself runs a little worse.
     /// </summary>
-    public static Trial? Of(Proposal proposal, Situation now, FrameStats before) =>
-        before.Seconds < Enough || Advisor.Generates(now) != Advisor.Generates(proposal.On(now)) ? null : new(proposal.Goal, before);
+    /// <param name="plan">The one there is now.</param>
+    /// <param name="measured">With that plan.</param>
+    /// <param name="earlier">A change that nobody has judged yet. From now on they are judged together.</param>
+    public static Trial? Of(Proposal proposal, Situation now, GamePlan plan, FrameStats measured, Trial? earlier = null)
+    {
+        var before = earlier?.Before ?? measured;
+        if (proposal.Goal == Goal.Other || before.Seconds < Enough || Advisor.Generates(now) != Advisor.Generates(proposal.On(now))) return null;
+        var (atOnce, later) = Proposals.Changes(proposal, now);
+        var set = proposal.Set.Keys.Where(now.Settings.ContainsKey).ToDictionary(o => o, o => now.Settings[o]);
+        return new(proposal.Goal, before, [.. earlier?.What ?? [], .. atOnce, .. later], earlier?.Plan ?? plan, set.With(earlier?.Set));
+    }
 
     /// <returns>Null while there is not enough to tell.</returns>
     public Outcome? Judge(FrameStats after)

@@ -8,6 +8,7 @@ namespace OmniKami.Assistant;
 public sealed partial record Answer(string Text, IReadOnlyDictionary<string, string>? Proposed = null)
 {
     private const string Opening = "<propuesta>";
+    public bool Empty => this is { Text: "", Proposed: null };
 
     /// <summary>Takes apart what has been written until now. What is for the program never gets to the player, not even in part.</summary>
     /// <param name="whole">There is no more to come.</param>

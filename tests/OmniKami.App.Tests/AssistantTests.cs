@@ -25,7 +25,19 @@ public class AssistantTests
         return s;
     }
 
-    private static void TurnOn(Stage s) { s.Press(Pad.A); s.Until(() => It(s).Title == "¿Qué quieres saber?"); }
+    private static void TurnOn(Stage s)
+    {
+        ToTerms(s);
+        s.Press(Pad.A);
+        s.Until(() => It(s).Right?.Text == "Apagar Claude");
+    }
+    /// <summary>Beside a game there is something to do without Claude, so they are not the first thing.</summary>
+    private static void ToTerms(Stage s)
+    {
+        if (It(s).Main.Text == "Activar") return;
+        if (s.Focused!.Name != "MainButton") s.Press(Pad.RB, Pad.LB);
+        s.Press(Pad.Down, Pad.Right, Pad.A);
+    }
     private static AssistantModel It(Stage s) => s.Widget.Assistant;
     private static bool Answered(Stage s) => It(s) is { Awake: false, Left.Text: "Repetir" };
 
@@ -33,13 +45,14 @@ public class AssistantTests
     public void Does_nothing_until_the_player_says_so_knowing_what_is_sent()
     {
         using var s = There(on: false);
-        foreach (var what in new[] { "A Anthropic le llega", "gasta de tu plan", "lo que habláis", "con su correo" }) Assert.Contains(what, It(s).Text);
+        ToTerms(s);
+        foreach (var what in new[] { "A Anthropic le llega", "gasta de tu plan", "lo que habláis", "gráficos, mods", "con su correo" }) Assert.Contains(what, It(s).Text);
         Assert.Equal((0, 0), (s.Handheld.Claudes, s.Handheld.Voice.TimesOpened));
         s.Shot("assistant-off");
         TurnOn(s);
         Assert.Equal((0, 0), (s.Handheld.Claudes, s.Handheld.Voice.TimesOpened)); // nor then, until there is a question
         s.Press(Pad.Down, Pad.Right, Pad.A);
-        Assert.Contains("A Anthropic le llega", It(s).Text);
+        Assert.Equal("Preguntar a Claude", It(s).Right!.Text);
     }
 
     [AvaloniaFact]
@@ -65,7 +78,7 @@ public class AssistantTests
         s.Until(() => Answered(s) && !s.Widget.Hearing);
         Assert.Contains($"Tú: {Answer}", read);
         s.Press(Pad.Down, Pad.Right, Pad.A);
-        Assert.Equal(("¿Qué quieres saber?", "MainButton"), (It(s).Title, s.Focused!.Name)); // twice by mistake does not turn it off
+        Assert.Equal(("¿Qué necesitas?", "MainButton"), (It(s).Title, s.Focused!.Name)); // twice by mistake does not turn it off
     }
 
     [AvaloniaFact]
@@ -133,6 +146,7 @@ public class AssistantTests
         using var s = There(on: false);
         var writes = s.Handheld.ClaudeWrites;
         s.Handheld.ClaudeWrites = null;
+        ToTerms(s);
         s.Press(Pad.A);
         s.Until(() => It(s).Title == "Me falta Claude Code");
         Assert.Contains("winget install Anthropic.ClaudeCode", It(s).Text);
@@ -153,7 +167,7 @@ public class AssistantTests
         s.Until(() => It(s).Title == "Me falta Claude Code");
         Assert.Equal(0, s.Handheld.Voice.TimesOpened);
         s.Press(Pad.Down, Pad.Right, Pad.A);
-        Assert.Equal("Activar", It(s).Main.Text);
+        Assert.Equal("Activar", It(s).Main.Text); // and there is no game
     }
 
     [AvaloniaTheory, InlineData(false), InlineData(true)]
@@ -172,6 +186,7 @@ public class AssistantTests
             Assert.Equal(0, asked);
             s.Settle();
         }
+        if (!later) ToTerms(s);
         Found();
         s.Shot("assistant-apart");
         Found();
@@ -396,12 +411,13 @@ public class AssistantTests
     {
         using var s = There();
         var words = new TaskCompletionSource<string?>();
-        var it = new AssistantModel(s.Handheld, (_, _, _) => words.Task, () => null, _ => { }, run => run()) { Blink = TimeSpan.Zero };
+        var it = new AssistantModel(s.Hub, (_, _, _) => words.Task, () => null, _ => { }, run => run()) { Blink = TimeSpan.Zero };
         it.PressCommand.Execute(null);
         it.Leave();
         words.SetResult("¿Por qué va a tirones?");
+        s.Settle();
         s.Until(() => s.Handheld.Claudes == 0);
-        Assert.Equal((false, "¿Qué quieres saber?"), (it.Awake, it.Title));
+        Assert.Equal((false, "¿Qué necesitas?"), (it.Awake, it.Title));
     }
 
     [AvaloniaFact]
