@@ -71,11 +71,25 @@ public class ModInstallerTests
     }
 
     [Fact]
-    public void Refuses_to_replace_the_game_program()
+    public void Never_copies_programs_and_says_which_ones()
     {
         Write("m/Nioh3.exe", "virus");
-        Assert.Throws<ModException>(() => _mods.Install("x", Unpacked("m")));
+        Write("m/setup.bat", "virus");
+        Assert.Contains("instalador", Assert.Throws<ModException>(() => _mods.Install("x", Unpacked("m"))).Message);
+        Write("m/a.dll", "mod");
+        Assert.Equal(2, _mods.Install("x", Unpacked("m")).Skipped!.Count);
         Assert.Equal("game", Snapshot()["Nioh3.exe"]);
+        Assert.False(Snapshot().ContainsKey("setup.bat"));
+    }
+
+    [Fact]
+    public void Renames_what_the_mod_needs_renamed()
+    {
+        Write("m/OptiScaler.dll", "mod");
+        var mod = _mods.Install("x", Unpacked("m"), rename: new Dictionary<string, string> { ["OptiScaler.dll"] = "dxgi.dll" });
+        Assert.Equal("mod", Snapshot()["dxgi.dll"]);
+        _mods.Uninstall(mod.Id);
+        Assert.False(Snapshot().ContainsKey("dxgi.dll"));
     }
 
     [Fact]

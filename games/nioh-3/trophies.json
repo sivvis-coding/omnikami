@@ -2,232 +2,514 @@
   "$schema": "../../schemas/trophies.schema.json",
   "trophies": {
     "ACH_000": {
-      "name": "You Are Nioh"
+      "name": "You Are Nioh",
+      "how": "Consigue los otros 50 logros del juego base; los de las dos expansiones no hacen falta. Basta una partida: termina la historia y recoge después lo que falte en exploración libre o con el Pergamino de combate de los santuarios.",
+      "when": "Al final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_001": {
-      "name": "Answering to the People"
+      "name": "Answering to the People",
+      "how": "Completa los 39 mitos: 16 en Estados en Guerra, 12 en Heian y 11 en Bakumatsu. Sube cada zona a nivel de exploración 4 para verlos en el mapa. Vigila «Pergamino pictórico de yokai» (Heian) y «Busca de yokai raros» (Bakumatsu), que no se ven tan fácilmente.",
+      "when": "Durante la historia o después",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_002": {
-      "name": "Budding Talent"
+      "name": "Budding Talent",
+      "how": "Gasta amrita en cualquier santuario para subir de nivel. Llegarás al 10 en las primeras horas sin buscarlo.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_003": {
-      "name": "Grizzled Veteran"
+      "name": "Grizzled Veteran",
+      "how": "Sube de nivel en los santuarios con la amrita que ganas jugando. Si haces mitos y actividades además de la historia, suele llegar sin farmear.",
+      "when": "Historia, hacia la región 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_004": {
-      "name": "Wanderer in Time"
+      "name": "Wanderer in Time",
+      "how": "Termina la primera misión principal, «La caída del castillo de Edo». Es automático.",
+      "when": "Historia, primera misión",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/n/ni-oh-3.php"
     },
     "ACH_005": {
-      "name": "Guiding Mirror"
+      "name": "Guiding Mirror",
+      "how": "Completa la misión principal «El Purgatorio manifestado», cuyo jefe es Jakotsu-baba, y habla con Naotora Ii.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/n/ni-oh-3.php"
     },
     "ACH_006": {
-      "name": "The Old Tiger Departs"
+      "name": "The Old Tiger Departs",
+      "how": "Derrota a Shingen Takeda al final de la misión principal «La causa del tigre» y mira la escena posterior.",
+      "when": "Historia, final de la región 1",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/n/ni-oh-3.php"
     },
     "ACH_007": {
-      "name": "Unbreakable Cause"
+      "name": "Unbreakable Cause",
+      "how": "Derrota a Yoritomo Minamoto al final de la misión principal «Ciudad helada, árbol ardiente».",
+      "when": "Historia, final de la región 2",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/n/ni-oh-3.php"
     },
     "ACH_008": {
-      "name": "The Queen's Eyes Open"
+      "name": "The Queen's Eyes Open",
+      "how": "Completa «La aldea del Árbol Espiritual», la primera misión de la Antigüedad. El jefe es Kusanagi.",
+      "when": "Historia, región 3",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/n/ni-oh-3.php"
     },
     "ACH_009": {
-      "name": "What Must Be Done"
+      "name": "What Must Be Done",
+      "how": "Supera el combate final de la misión principal «Vástago de los dioses», en Bakumatsu.",
+      "when": "Historia, región 4",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/n/ni-oh-3.php"
     },
     "ACH_010": {
-      "name": "Delusion Destroyed"
+      "name": "Delusion Destroyed",
+      "how": "Derrota a Hiruko en la última misión, «Un final siniestro».",
+      "when": "Historia, última misión",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/n/ni-oh-3.php"
     },
     "ACH_011": {
-      "name": "As Shogun"
+      "name": "As Shogun",
+      "how": "Completa «Un final siniestro» y ve las escenas finales. La decisión que tomes no afecta al logro.",
+      "when": "Final de la historia",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3-p21.php"
     },
     "ACH_012": {
-      "name": "Crucible Arts Adopter"
+      "name": "Crucible Arts Adopter",
+      "how": "Equipa un arma del Purgatorio (icono de calavera roja) y mata enemigos con ella hasta llenar su barra de familiaridad. Farmear unos minutos cerca de un santuario suele bastar.",
+      "when": "En cualquier momento",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_013": {
-      "name": "Arts Proficiency"
+      "name": "Arts Proficiency",
+      "how": "En estilo Samurái, llena el indicador circular con ataques rápidos y remata con un ataque fuerte o un arte marcial mientras brilla. El golpe potenciado tiene que ser el que mata; repítelo 10 veces.",
+      "when": "En cualquier momento",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_014": {
-      "name": "Ninjutsu"
+      "name": "Ninjutsu",
+      "how": "En estilo Ninja, remata a 10 enemigos con herramientas de ninjutsu, como los shuriken. Los insectos voladores caen enseguida: prueba con las avispas junto al santuario «Cabo Caverna», en Tokaido.",
+      "when": "En cualquier momento",
+      "missable": false,
+      "source": "https://gamerbase.net/guias/nioh-3-707"
     },
     "ACH_015": {
-      "name": "Burst Break"
+      "name": "Burst Break",
+      "how": "Cuando un enemigo brille en rojo, pulsa el botón de cambio de estilo justo antes de que te alcance el golpe. Hazlo 10 veces; esquivar o bloquear no cuenta.",
+      "when": "En cualquier momento",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_016": {
-      "name": "Guardian Spirit's Aid"
+      "name": "Guardian Spirit's Aid",
+      "how": "Avanza en «Una invasión feroz» hasta derrotar a Shingen Takeda para desbloquear esta habilidad. Con ella cargada, úsala para cortar un ataque enemigo de brillo rojo.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_017": {
-      "name": "Yokai Manipulator"
+      "name": "Yokai Manipulator",
+      "how": "Purifica un núcleo de alma en un santuario y colócalo en una posición yang de la caja onmyo. Asigna su sello de invocación a un acceso rápido y úsalo. Si el núcleo aún está bloqueado, prueba con otro.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_018": {
-      "name": "Devotee"
+      "name": "Devotee",
+      "how": "Activa los 156 puntos entre santuarios con nombre y estatuas de bodhisattva. Haz también los que solo aparecen dentro de las misiones y los Purgatorios. Si te falta alguno, repite esas misiones con el Pergamino de combate.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_019": {
-      "name": "Explorer"
+      "name": "Explorer",
+      "how": "Sube una sola zona a nivel de exploración 4. Lo que más suma son las bases enemigas, los Purgatorios menores y los mitos.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_020": {
-      "name": "Masterful Pupil"
+      "name": "Masterful Pupil",
+      "how": "Gana un duelo contra un maestro del mundo abierto; tienes que ir sin acompañantes. El más bajo de nivel está en el lago Sanaru.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-all-master-locations/"
     },
     "ACH_021": {
-      "name": "A God Among Men"
+      "name": "A God Among Men",
+      "how": "Derrota a los 13 maestros: 4 en Estados en Guerra, 4 en Heian y 5 en Bakumatsu. Salen en el mapa con nivel de exploración 4. El último está tras una barrera de cristal rojo: haz el encargo de Thomas Glover en Shichijo, vence a Kasha y rómpela con el cañón.",
+      "when": "Bakumatsu o después",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-all-master-locations/"
     },
     "ACH_022": {
-      "name": "Armor's Real Value"
+      "name": "Armor's Real Value",
+      "how": "Equípate suficientes piezas de un mismo conjunto para que todas sus bonificaciones aparezcan activas en verde. Los conjuntos abundan más en Bakumatsu, así que bloquea las piezas para no venderlas por error.",
+      "when": "Más fácil en la región 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_023": {
-      "name": "Latest Masterpiece"
+      "name": "Latest Masterpiece",
+      "how": "Habla con la herrera de la Grieta Eterna y forja cualquier objeto. Si te faltan materiales, desarma equipo que no uses.",
+      "when": "Historia, al abrir la Grieta Eterna",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3-p5.php"
     },
     "ACH_024": {
-      "name": "Match Made in Heaven"
+      "name": "Match Made in Heaven",
+      "how": "Completa el mito «Una llama fuerte», que empieza con la herrera durante «La fortaleza del miraje». Después usa la extracción de almas con equipo sobrante y gasta ese mineral en combinar almas para subir de nivel otra pieza.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3_mitos-p2.php"
     },
     "ACH_025": {
-      "name": "Remodeler"
+      "name": "Remodeler",
+      "how": "En la herrería de la Grieta Eterna, elige remodelar, selecciona una pieza y cambia uno de sus atributos. Cambiar solo el aspecto no cuenta.",
+      "when": "Historia, al abrir la Grieta Eterna",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_026": {
-      "name": "Keen-Eyed"
+      "name": "Keen-Eyed",
+      "how": "Derriba un chijiko disparándole con arco o arma de fuego y acércate a acariciarlo.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://gamerbase.net/guias/nioh-3-707"
     },
     "ACH_027": {
-      "name": "Eagle-Eyed"
+      "name": "Eagle-Eyed",
+      "how": "Dispara y acaricia a los 43 chijiko: 21 en Estados en Guerra, 9 en Heian y 13 en Bakumatsu. Con nivel de exploración 4 se marcan en el mapa los de esa zona.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_028": {
-      "name": "Unimpeded"
+      "name": "Unimpeded",
+      "how": "Cruza al menos una veta espiritual de cada uno de los seis tipos: correr por la pared, romper rocas, trepar, gran salto, correr sobre el agua y gancho. Los espíritus se consiguen con la historia; el último, tras vencer a Shinsaku Takasugi en Bakumatsu.",
+      "when": "Historia, región 4",
+      "missable": false,
+      "source": "https://thegameslayer.com/guides/nioh-3-how-to-unlock-all-methods-to-traverse-spirit-veins-unimpeded-trophy/"
     },
     "ACH_029": {
-      "name": "Teamwork"
+      "name": "Teamwork",
+      "how": "Termina tres misiones con un acólito, un PNJ u otro jugador vivo a tu lado. En solitario, invoca acólitos en las tumbas azules y repite una misión corta.",
+      "when": "En cualquier momento",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_030": {
-      "name": "A Scampuss's Best Friend"
+      "name": "A Scampuss's Best Friend",
+      "how": "Encuentra a un sunekosuri, síguelo hasta que se detenga y quédate con la bola de pelo. Dásela al sunekosuri gigante de la Grieta Eterna; con una basta.",
+      "when": "Historia, al abrir la Grieta Eterna",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_031": {
-      "name": "Spa Healer"
+      "name": "Spa Healer",
+      "how": "Báñate en cualquier fuente termal. Hay una temprana cerca del santuario «Cabo Caverna», en Tokaido.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_032": {
-      "name": "Spa Lover"
+      "name": "Spa Lover",
+      "how": "Báñate en las 26 fuentes termales. Varias solo se alcanzan dentro de misiones: «Una invasión feroz», «Montaña sagrada profanada» (monte Kurama), «Raíces oscuras», «Templo maldito», «Vástago de los dioses» y «Un final siniestro». Puedes repetirlas con el Pergamino de combate y salir en cuanto te bañes.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-all-hot-spring-locations/"
     },
     "ACH_033": {
-      "name": "Kodama Leader"
+      "name": "Kodama Leader",
+      "how": "Guía a los 92 kodama: 50 en Estados en Guerra, 20 en Heian y 22 en Bakumatsu. Con nivel de exploración 4 salen en el mapa. Si uno no aparece en su sitio, viaja a otro mapa y vuelve, o reinicia el juego.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_034": {
-      "name": "Visiting the Six Jizo"
+      "name": "Visiting the Six Jizo",
+      "how": "Reza en los 20 grupos de seis jizo: 9 en Estados en Guerra, 4 en Heian y 7 en Bakumatsu. Algunos piden un donativo y a otros hay que devolverles una cabeza de piedra que está cerca.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_035": {
-      "name": "Scampuss Enthusiast"
+      "name": "Scampuss Enthusiast",
+      "how": "Acaricia a los 16 sunekosuri: 8 en Estados en Guerra, 3 en Heian y 5 en Bakumatsu. Acarícialos, síguelos hasta el final de su carrera y vuelve a acariciarlos.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_036": {
-      "name": "Soul Core Owner"
+      "name": "Soul Core Owner",
+      "how": "Consigue un núcleo de alma de un yokai fuerte y llévalo a un santuario sin morir por el camino. Al rezar quedará purificado.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/nioh-3-trophy-guide-roadmap/"
     },
     "ACH_037": {
-      "name": "Base Captured"
+      "name": "Base Captured",
+      "how": "Elimina a todos los enemigos de una base enemiga. Abrir el cofre grande no basta para capturarla.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_038": {
-      "name": "Total Control"
+      "name": "Total Control",
+      "how": "Captura las 26 bases enemigas: 11 en Estados en Guerra, 6 en Heian y 9 en Bakumatsu. Algunas solo se abren al completar ciertos mitos, así que haz estos primero.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_039": {
-      "name": "Lesser Crucible Cleanser"
+      "name": "Lesser Crucible Cleanser",
+      "how": "Supera todas las oleadas de un Purgatorio menor y rompe después la formación roja que queda.",
+      "when": "Historia, región 1",
+      "missable": false,
+      "source": "https://mapmaster.io/games/nioh-3/guides/Trophy"
     },
     "ACH_040": {
-      "name": "Lesser Crucible Eradicator"
+      "name": "Lesser Crucible Eradicator",
+      "how": "Purifica los 23 Purgatorios menores: 10 en Estados en Guerra, 6 en Heian y 7 en Bakumatsu. No te vayas tras la última oleada: hay que destruir la formación roja.",
+      "when": "Limpieza final",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_041": {
-      "name": "Kunimatsu's Pride"
+      "name": "Kunimatsu's Pride",
+      "how": "Ve al santuario «Cascada de Sengan», en Iinoya (Estados en Guerra), baja al río y usa la veta espiritual de la cascada. Vence al Demonio del Orgullo e interactúa con el espíritu que deja. Necesitas a Kurama Tengu.",
+      "when": "Mejor al terminar la historia",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3_demonios.php"
     },
     "ACH_042": {
-      "name": "Kunimatsu's Envy"
+      "name": "Kunimatsu's Envy",
+      "how": "En Hachijo (Heian), sube a la estructura junto al santuario «Templo de Anneibo», salta a la contigua y entra en la cueva. Vence al Demonio de la Envidia e interactúa con el espíritu. Lleva resistencia al fuego.",
+      "when": "Mejor al terminar la historia",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3_demonios.php"
     },
     "ACH_043": {
-      "name": "Kunimatsu's Obsession"
+      "name": "Kunimatsu's Obsession",
+      "how": "En Bakumatsu, viaja a «Templo de Mibu, puerta principal», baja las escaleras hasta «Afueras del templo abandonado» y cruza el puente. Vence al Demonio de la Obsesión e interactúa con el espíritu.",
+      "when": "Mejor al terminar la historia",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3_demonios.php"
     },
     "ACH_044": {
-      "name": "Senji Toyo"
+      "name": "Senji Toyo",
+      "how": "Tras «Montaña sagrada profanada», habla con la herrera para empezar «Los recuerdos de la espada». Llévale tres espadas de Heian: en la tumba del templo del acantilado de Hachijo, en un cofre de Sagano y en una casa junto a la puerta de Shunka.",
+      "when": "Historia, región 2",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3_mitos-p18.php"
     },
     "ACH_045": {
-      "name": "Ruckus in the Sanctuary"
+      "name": "Ruckus in the Sanctuary",
+      "how": "En «Santuario de plumas negras» (Sagano), dispara desde lejos a los cuervos en sus tres apariciones, sin acercarte antes, y derrota a Otoroshi al final. Si fallas, repite la misión con el Pergamino de combate.",
+      "when": "Historia, región 2",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3-p11.php"
     },
     "ACH_046": {
-      "name": "Pain, Pain, Go Away"
+      "name": "Pain, Pain, Go Away",
+      "how": "En «Un final siniestro», dispara desde lejos a Murakumo, el pájaro de rayos, cada una de las cuatro veces que aparece, hasta que huya. La última es entre los Purgatorios del Velo de la muerte. Si se te escapa alguna, repite la misión.",
+      "when": "Historia, última misión",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3-p21.php"
     },
     "ACH_047": {
-      "name": "Distant Memories"
+      "name": "Distant Memories",
+      "how": "En «Raíces oscuras», báñate antes del jefe final y espera a que Himiko termine de hablar. Luego repite «La aparición del Templo de Ryotan» con el Pergamino de combate (Estados en Guerra) y báñate en la fuente del estanque trasero, oculta tras un nurikabe.",
+      "when": "Desde la región 3",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_048": {
-      "name": "Like-Minded Friends"
+      "name": "Like-Minded Friends",
+      "how": "Completa «Pergamino pictórico de yokai» en Heian. Después, avanzada la historia de Bakumatsu, empieza «Busca de yokai raros» junto al santuario «Templo dilapidado», en Kiyomizu, y termínalo hablando otra vez con el espíritu.",
+      "when": "Historia, región 4",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3_mitos-p39.php"
     },
     "ACH_049": {
-      "name": "Dung Ball Roller"
+      "name": "Dung Ball Roller",
+      "how": "Completa el mito «Paraíso pútrido» en Hachijo (Heian). Luego baja por la escalerilla junto a la herrera de la Grieta Eterna y dale a Tatsumaro 30 bolas de estiércol; las nobles valen por dos. Farméalas con las avispas de «Cabo Caverna», en Tokaido.",
+      "when": "Déjalo para el final",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3_mitos-p24.php"
     },
     "ACH_050": {
-      "name": "Nothing Left to Learn"
+      "name": "Nothing Left to Learn",
+      "how": "Al llegar a Bakumatsu, habla con Munenori Yagyu y Hanzo Hattori en la Grieta Eterna. Completa sus misiones de entrenamiento anteriores y después la de veterano de cada uno, desde el Pergamino de combate.",
+      "when": "Historia, región 4",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/n/no3/ni-oh-3-p18.php"
     },
     "ACH_051": {
-      "name": "The One-Eyed Master"
+      "name": "The One-Eyed Master",
+      "how": "Con el juego base terminado, viaja a 1651 para empezar Auge del inframundo. Derrota a Jubei Yagyu, jefe de su primera misión, y acaba la conversación.",
+      "when": "Auge del inframundo, primera misión",
+      "missable": false,
+      "source": "https://nioh3guide.com/hell-rising-missions-myths-rewards"
     },
     "ACH_052": {
-      "name": "Devoted to Treason"
+      "name": "Devoted to Treason",
+      "how": "Derrota a Hanbei Kanai, el jefe final de la segunda misión principal de Auge del inframundo, en Chokodo.",
+      "when": "Auge del inframundo, segunda misión",
+      "missable": false,
+      "source": "https://nioh3guide.com/hell-rising-missions-myths-rewards"
     },
     "ACH_053": {
-      "name": "Regrets Unsettled"
+      "name": "Regrets Unsettled",
+      "how": "Derrota a Shosetsu Yui, jefe final de la tercera misión principal de Auge del inframundo, y termina la purificación y la conversación con tus aliados.",
+      "when": "Final de Auge del inframundo",
+      "missable": false,
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_054": {
-      "name": "Yagyu Shinkage Style Virtuoso"
+      "name": "Yagyu Shinkage Style Virtuoso",
+      "how": "Haz con Jubei el mito que busca lo que dejó Munenori Yagyu, disponible tras la primera misión de la expansión. Vence al sapo gigante y examina el altar antes de salir de la zona.",
+      "when": "Auge del inframundo, tras la primera misión",
+      "source": "https://nioh3guide.com/way-of-the-yagyu-walkthrough"
     },
     "ACH_055": {
-      "name": "Noble Bout"
+      "name": "Noble Bout",
+      "how": "Vence en solitario a los cuatro maestros: Masamori Nakane (Kanda), Mataemon Araki (dojo Marubashi), Mitsutaka Maeda (residencia Maeda de Kaga) y Raikei Denrinbo (oeste de Ueno). Los de Araki y Maeda se abren al completar los mitos de esos lugares.",
+      "when": "Auge del inframundo, tras la historia",
+      "source": "https://nioh3guide.com/hell-rising-master-locations"
     },
     "ACH_056": {
-      "name": "Savior of Keian"
+      "name": "Savior of Keian",
+      "how": "Completa los diez mitos de 1651 y vuelve a informar a quien te los encargó. Varios solo aparecen al avanzar en la segunda y la tercera misión principal, así que revisa el mapa al final.",
+      "when": "Auge del inframundo, tras la historia",
+      "source": "https://nioh3guide.com/hell-rising-missions-myths-rewards"
     },
     "ACH_057": {
-      "name": "Friend of the Keian Nigitama"
+      "name": "Friend of the Keian Nigitama",
+      "how": "El contador llega a 37 entre 25 kodama, 9 chijiko y los sunekosuri. Recorre Kanda, Koishikawa, Hongo/Yushima y Ueno, y guíate por ese contador, porque los listados de las guías no cuadran del todo.",
+      "when": "Auge del inframundo, tras la historia",
+      "source": "https://nioh3guide.com/hell-rising-kodama-chijiko-scampuss-locations"
     },
     "ACH_058": {
-      "name": "The Best Defense..."
+      "name": "The Best Defense...",
+      "how": "Compra las guías de artes marciales a los cuatro mercaderes sudama (Kanda, Koishikawa, Hongo/Yushima y Ueno). Llena la familiaridad de armas del Purgatorio de ambos tipos de hoko y aprende todos los nodos de los dos árboles; desbloquearlos sin aprenderlos no cuenta.",
+      "when": "Auge del inframundo, tras la historia",
+      "source": "https://nioh3guide.com/hoko-shield-martial-arts-handbook-locations"
     },
     "ACH_059": {
-      "name": "Paranormal Purifier"
+      "name": "Paranormal Purifier",
+      "how": "Haz el mito de Nobutsuna Matsudaira en la residencia Mito Tokugawa y vuelve a hablar con él para obtener el primer emaki. Ábrelos en un santuario, desde el Pergamino de combate, y supera todas las oleadas. Usa cinco distintos: según las guías, los repetidos no suman.",
+      "when": "Auge del inframundo, tras la primera misión",
+      "source": "https://nioh3guide.com/paranormal-purifier-trophy"
     },
     "ACH_060": {
-      "name": "One Thing After Another"
+      "name": "One Thing After Another",
+      "how": "Juega en el Viaje del iluminado y busca un enemigo con aura púrpura. Agota su ki y hazle un agarre mientras está vulnerable; según las notas del parche, también vale un contragolpe o destruir sus puntos débiles. Este viaje se abre al terminar una segunda partida (Nueva partida+) o al completar la historia de las dos expansiones.",
+      "when": "Viaje del iluminado",
+      "source": "https://www.psu.com/news/nioh-3-update-3-00-01-adds-support-for-bloody-insurrection-dlc-new-difficulty-modes-bug-fixes-full-patch-notes-listed/"
     },
     "ACH_061": {
-      "name": "Aid Offered"
+      "name": "Aid Offered",
+      "how": "Completa antes los mitos ligados a Jubei Yagyu y a Mitsukuni Tokugawa. Después repite «En el Ojo de la Tormenta» desde el principio, no desde un punto intermedio, y deja que se te unan Mitsukuni, Jubei y Rodrigo. Hay jugadores a los que no les aparecen todos: revisa los mitos y vuelve a empezarla.",
+      "when": "Auge del inframundo, tras sus mitos",
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_062": {
-      "name": "Taken in Stride"
+      "name": "Taken in Stride",
+      "how": "Juega sin conexión. Cerca de la máquina de viento del Purgatorio de Dokanyama, debilita a un enemigo normal sin matarlo, atráelo a la corriente y deja de atacar para que lo remate el viento. Evita quemaduras o venenos, porque podrían matarlo antes.",
+      "when": "Auge del inframundo, tercera misión",
+      "source": "https://nioh3guide.com/taken-in-stride-trophy"
     },
     "ACH_063": {
-      "name": "Keian's Enlightenment"
+      "name": "Keian's Enlightenment",
+      "how": "Cambia Auge del inframundo al Viaje del iluminado y vuelve a derrotar a Shosetsu Yui al final de esta misión. No valen las victorias en viajes anteriores. Este viaje se abre al terminar una segunda partida (Nueva partida+) o al completar la historia de las dos expansiones.",
+      "when": "Viaje del iluminado",
+      "source": "https://www.psu.com/news/nioh-3-update-3-00-01-adds-support-for-bloody-insurrection-dlc-new-difficulty-modes-bug-fixes-full-patch-notes-listed/"
     },
     "ACH_064": {
-      "name": "Light of Hope"
+      "name": "Light of Hope",
+      "how": "Con el juego base terminado, elige 1638 en el mapa para empezar Insurrección sangrienta. Shiro Amakusa es el primer gran jefe de Shimabara, en el campamento Tokugawa.",
+      "when": "Insurrección sangrienta, primera zona",
+      "source": "https://www.passionevideogiochi.it/nioh-3-boss-bloody-insurrection/"
     },
     "ACH_065": {
-      "name": "Blue-Eyed Samurai"
+      "name": "Blue-Eyed Samurai",
+      "how": "Sigue el objetivo principal por la costa y los barcos de Okitanawate hasta el samurái. Véncelo y quédate hasta que acabe la escena.",
+      "when": "Insurrección sangrienta, Okitanawate",
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_066": {
-      "name": "Despair and Determination"
+      "name": "Despair and Determination",
+      "how": "Derrota a Yamahime en las instalaciones subterráneas del monte Unzen y mira la escena con Shiro.",
+      "when": "Insurrección sangrienta, monte Unzen",
+      "source": "https://www.passionevideogiochi.it/nioh-3-boss-bloody-insurrection/"
     },
     "ACH_067": {
-      "name": "An Ancient Evil Dwells"
+      "name": "An Ancient Evil Dwells",
+      "how": "Derrota a Tsuchigumo dentro del castillo de Hara, siguiendo la misión principal.",
+      "when": "Insurrección sangrienta, castillo de Hara",
+      "source": "https://www.passionevideogiochi.it/nioh-3-boss-bloody-insurrection/"
     },
     "ACH_068": {
-      "name": "The End of Ambition"
+      "name": "The End of Ambition",
+      "how": "Vence a Rodrigo en la bahía de Shimabara, el último combate de la campaña, y no te saltes el final.",
+      "when": "Final de Insurrección sangrienta",
+      "source": "https://www.passionevideogiochi.it/nioh-3-boss-bloody-insurrection/"
     },
     "ACH_069": {
-      "name": "Answering to the People of Shimabara"
+      "name": "Answering to the People of Shimabara",
+      "how": "Completa los diez mitos de 1638. Algunos solo salen después de terminar la campaña, así que vuelve a Shimabara y comprueba en Progreso cuáles te faltan.",
+      "when": "Insurrección sangrienta, tras la historia",
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_070": {
-      "name": "Friend of the Shimabara Nigitama"
+      "name": "Friend of the Shimabara Nigitama",
+      "how": "Son 20 kodama, 8 chijiko y 3 sunekosuri. Sube cada zona a nivel de exploración 4 para verlos en el mapa. El último chijiko, en el castillo de Hara, se alcanza con una petición de Shiro posterior a la campaña.",
+      "when": "Insurrección sangrienta, tras la historia",
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_071": {
-      "name": "New Warrior of the West"
+      "name": "New Warrior of the West",
+      "how": "Vence a los cuatro: Yamada (campamento Tokugawa), Takanobu Ryuzoji (Okitanawate), Musashi Miyamoto (templo del monte Unzen) y Yoemon Mochizuki (sur del castillo de Hara). Los tres primeros aparecen al acabar los mitos relacionados con ellos; el último, tras vencer a Tsuchigumo.",
+      "when": "Insurrección sangrienta, tras la historia",
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_072": {
-      "name": "One Who Invites Carnage"
+      "name": "One Who Invites Carnage",
+      "how": "En el norte de Hinoe, al oeste del castillo de Shimabara, sube las escaleras tras el tori y sigue hasta la cueva. Derrota al enemigo que la guarda y cruza el portal que deja. No hace falta terminar la campaña.",
+      "when": "Insurrección sangrienta, Hinoe",
+      "source": "https://tposegaming.com/nioh-3-battlefield-of-carnage/"
     },
     "ACH_073": {
-      "name": "One Who Hungers for Battle"
+      "name": "One Who Hungers for Battle",
+      "how": "Entra en el campo de la masacre desde el menú de un santuario y supera los cuatro primeros estratos. En cada uno vence al menos a un comandante para poder retar al jefe; cuantos más elimines, más débil será. El tercero y el cuarto tienen la dificultad del Viaje del iluminado.",
+      "when": "Tras abrir el campo de la masacre",
+      "source": "https://tposegaming.com/nioh-3-battlefield-of-carnage/"
     },
     "ACH_074": {
-      "name": "A Sister’s Duty"
+      "name": "A Sister’s Duty",
+      "how": "Al terminar la campaña, acepta la petición de Joseph en la ciudad del castillo de Shimabara. Al resolverla, busca a Maria en el suroeste de Shijikibara para empezar este mito y síguelo hasta el final.",
+      "when": "Insurrección sangrienta, tras la historia",
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     },
     "ACH_075": {
-      "name": "Hot Spring Enthusiast"
+      "name": "Hot Spring Enthusiast",
+      "how": "Báñate con un PNJ de la expansión siguiéndote. Puedes hacerlo con Joseph, en la ciudad del castillo antes de cruzar la puerta oeste, o con Jubei, en las ruinas de la bahía de Shimabara antes de luchar contra Nue. Si dejas pasar los dos momentos, tendrás que hacerlo en otro viaje.",
+      "when": "Insurrección sangrienta, durante la historia",
+      "source": "https://thewayside.no/guides/trophies/nioh-3"
     }
   }
 }

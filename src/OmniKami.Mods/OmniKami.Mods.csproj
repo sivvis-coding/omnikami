@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
     <ProjectReference Include="../OmniKami.Games/OmniKami.Games.csproj" />
   </ItemGroup>
 </Project>

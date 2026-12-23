@@ -11,6 +11,7 @@ return args switch
     ["new-game", var app, var folder] when int.TryParse(app, out var id) => await NewGame.Create(id, folder),
     ["check-game", .. var names] => CheckGames(names),
     ["driver"] => ShowDriver(),
+    ["status"] => ShowStatus(),
     _ => Help(),
 };
 
@@ -20,6 +21,7 @@ static int Help()
         omnikami new-game <steam-app-id> [folder]   Create games/<folder> with the name and trophies from Steam
         omnikami check-game [folder...]             Check game folders and say how to fix them (all if none given)
         omnikami driver                             Show what the AMD driver offers. Changes nothing
+        omnikami status                             Show what is detected on this machine. Changes nothing
         """);
     return 2;
 }
@@ -56,5 +58,26 @@ static int ShowDriver()
     Console.WriteLine($"FPS limit: {s.Cap}  range {(s.Cap is null ? "-" : amd.CapRange())}");
     Console.WriteLine($"RSR:       {s.Rsr}\nRIS:       {s.Ris}\nAFMF:      {s.Afmf}");
     foreach (var p in amd.Problems) Console.WriteLine($"Problem:   {p}");
+    return 0;
+}
+
+static int ShowStatus()
+{
+    var steam = SteamLibrary.Installed();
+    var catalog = GameCatalog.Load(GameFolder.InDirectory(NewGame.GamesFolder()));
+    var known = catalog.Games.Select(g => new KnownGame(g, steam.FirstOrDefault(s => s.AppId == g.SteamAppId)?.Folder))
+        .Concat(steam.Where(s => catalog.Games.All(g => g.SteamAppId != s.AppId)).Select(s => new KnownGame(GameProfile.Generic(s.Name, "", s.AppId), s.Folder, s.Build))).ToArray();
+    using var amd = Adlx.TryOpen(out _);
+    var m = Machine.Now(amd?.Read() ?? new(), amd?.GpuName ?? "", [], null);
+    Console.WriteLine($"""
+        Steam:      {SteamLibrary.SteamFolder() ?? "not installed"}, {steam.Count} games
+        Running:    {GameWatcher.Find(known)?.Game.Profile.Name ?? "no game"}, among {GameWatcher.Programs().Count} programs
+        Measuring:  {new MeasurePermission(Path.Combine(Path.GetTempPath(), "omnikami-permission")).State()}
+        Power:      {(m.OnBattery ? "battery" : "plugged in")}, {m.PowerMode}
+        Since boot: {m.HoursSinceBoot} h, {(m.SleptSinceBoot ? "has slept" : "has not slept")}
+        Memory:     {m.FreeMemoryMb} MB free
+        GPU driver: {m.GpuDriver}
+        Helpers:    {(m.Helpers.Count > 0 ? string.Join(", ", m.Helpers) : "none")}
+        """);
     return 0;
 }

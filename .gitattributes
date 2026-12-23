@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.csv -text
+*.exe binary
+*.7z binary

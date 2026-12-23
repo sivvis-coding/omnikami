@@ -4,7 +4,10 @@ using System.Text.Json;
 namespace OmniKami.Mods;
 
 public sealed record InstalledFile(string Path, string Sha256, bool ReplacedOriginal);
-public sealed record InstalledMod(string Id, string Name, DateTimeOffset Installed, IReadOnlyList<InstalledFile> Files);
+/// <param name="ModId">Id in the game's mods.json, or null for a mod the player brought.</param>
+/// <param name="Skipped">Programs that came with it and were not copied.</param>
+public sealed record InstalledMod(
+    string Id, string Name, DateTimeOffset Installed, IReadOnlyList<InstalledFile> Files, string? ModId = null, IReadOnlyList<string>? Skipped = null);
 public sealed class ModException(string message) : Exception(message);
 
 /// <summary>
@@ -15,6 +18,9 @@ public sealed class ModException(string message) : Exception(message);
 /// <param name="store">Private folder for records and saved originals.</param>
 public sealed class ModInstaller(string gameDir, string store)
 {
+    // Mods are libraries and data. A program inside one is an installer or worse, and would run with the player's permissions.
+    private static readonly string[] Programs = [".exe", ".bat", ".cmd", ".ps1", ".msi", ".scr", ".com", ".vbs", ".lnk", ".reg", ".sh"];
+
     private readonly string _game = Path.GetFullPath(gameDir);
 
     public IReadOnlyList<InstalledMod> Installed() =>
@@ -25,19 +31,21 @@ public sealed class ModInstaller(string gameDir, string store)
 
     /// <param name="unpacked">Folder with the mod already extracted.</param>
     /// <param name="into">Subfolder of the game where it goes; empty for next to the executable.</param>
-    public InstalledMod Install(string name, string unpacked, string into = "")
+    /// <param name="rename">Files that change name: from the one in the download to the one in the game.</param>
+    public InstalledMod Install(string name, string unpacked, string into = "", IReadOnlyDictionary<string, string>? rename = null, string? modId = null)
     {
         if (!Directory.Exists(_game)) throw new ModException("No encuentro la carpeta del juego.");
         var root = ContentRoot(unpacked);
-        var files = Files(root).Select(f => (Source: f, Target: Path.Combine(into, Path.GetRelativePath(root, f)))).ToArray();
-        if (files.Length == 0) throw new ModException("El archivo no trae ningún fichero.");
+        var all = Files(root).Select(f => (Source: f, Target: Path.Combine(into, Renamed(Path.GetRelativePath(root, f), rename)))).ToArray();
+        var files = all.Where(f => !IsProgram(f.Target)).ToArray();
+        var skipped = all.Where(f => IsProgram(f.Target)).Select(f => f.Target).ToArray();
+        if (files.Length == 0)
+            throw new ModException(skipped.Length > 0 ? "Este archivo es un instalador, no un mod. No ejecuto programas." : "El archivo no trae ningún fichero.");
 
         var others = Installed();
         foreach (var (_, target) in files)
         {
-            var full = Inside(target);
-            if (Path.GetExtension(full).Equals(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(full))
-                throw new ModException($"Este mod quiere cambiar un programa del juego ({target}). No lo instalo.");
+            Inside(target);
             if (others.FirstOrDefault(m => m.Files.Any(f => SamePath(f.Path, target))) is { } owner)
                 throw new ModException($"Choca con «{owner.Name}»: los dos traen {target}. Quita ese primero.");
         }
@@ -45,7 +53,7 @@ public sealed class ModInstaller(string gameDir, string store)
         var id = $"{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}";
         var dir = Path.Combine(store, id);
         var mod = new InstalledMod(id, name, DateTimeOffset.Now,
-            [.. files.Select(f => new InstalledFile(f.Target, Hash(f.Source), File.Exists(Inside(f.Target))))]);
+            [.. files.Select(f => new InstalledFile(f.Target, Hash(f.Source), File.Exists(Inside(f.Target))))], modId, skipped);
 
         foreach (var f in mod.Files.Where(f => f.ReplacedOriginal)) Copy(Inside(f.Path), Path.Combine(dir, "original", f.Path));
         Directory.CreateDirectory(dir);
@@ -108,6 +116,11 @@ public sealed class ModInstaller(string gameDir, string store)
         return full.StartsWith(_game + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             ? full : throw new ModException($"El mod intenta salir de la carpeta del juego ({relative}).");
     }
+
+    private static bool IsProgram(string path) => Programs.Contains(Path.GetExtension(path).ToLowerInvariant());
+
+    private static string Renamed(string path, IReadOnlyDictionary<string, string>? rename) =>
+        rename?.FirstOrDefault(r => SamePath(r.Key, path)).Value ?? path;
 
     private static bool SamePath(string a, string b) =>
         string.Equals(a.Replace('\\', '/'), b.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
