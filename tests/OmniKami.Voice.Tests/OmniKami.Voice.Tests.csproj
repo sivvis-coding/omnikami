@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/OmniKami.Voice/OmniKami.Voice.csproj" />
+  </ItemGroup>
+</Project>
