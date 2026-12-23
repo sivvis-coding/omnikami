@@ -255,6 +255,17 @@ public class TuningTests
         Assert.EndsWith("Para cambiar algo, abre antes el juego.", It(s).Text);
     }
 
+    [AvaloniaTheory]
+    [InlineData("""<propuesta>{"limite":"45"}</propuesta>Te lo dejo en cuarenta y cinco.""", "Al momento: Límite de FPS: 60 → 45")]
+    [InlineData("Mejor no toques nada.", "")]
+    public void When_it_begins_again_the_last_proposal_is_the_one_that_counts(string again, string changes)
+    {
+        using var s = Playing(claude: true);
+        s.Handheld.ClaudeWrites = _ => [.. DemoHandheld.Answering("""<propuesta>{"limite":"40"}</propuesta>Te lo bajo a cuarenta.""").SkipLast(1), .. DemoHandheld.Answering(again)]; // the connection was lost
+        Say(s, "Haz que vaya más estable");
+        Assert.Equal((changes, changes.Length > 0 ? "Aplicar" : "Hablar"), (Listed(s), It(s).Main.Text));
+    }
+
     [AvaloniaFact]
     public void What_Claude_proposes_for_how_it_was_before_is_not_done()
     {
