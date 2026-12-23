@@ -45,26 +45,27 @@ public sealed class Conversation(RunClaude run)
     /// <summary>How long it may stay quiet. The tests do not have that long.</summary>
     internal TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(20);
 
+    /// <summary>What the plan gives is over, and the last answer has been paid with what the player has agreed to pay beyond it.</summary>
+    public bool Extra { get; private set; }
+
     public void Forget() => _past.Clear();
 
     /// <summary>Wakes Claude up at once, so that it is ready when the words are.</summary>
     /// <param name="listen">Gets what the player says, once there is somebody to answer it. Null if in the end it is nothing.</param>
     /// <param name="progress">The answer so far. Called from another thread.</param>
-    /// <param name="apart">The player knows that it is not a plan that pays. Otherwise it stops as soon as it is found out.</param>
+    /// <param name="apart">The player knows that it is not a plan that pays. Otherwise that is looked at before each question, since they may
+    /// have signed in to something else, and before waking it up: with some accounts, it already asks for something then.</param>
     /// <returns>The answer, or null if there was no question.</returns>
     /// <exception cref="AssistantException">It has not answered, and what to do.</exception>
     public async Task<string?> Ask(Func<Task<Question?>> listen, Action<string> progress, bool apart, CancellationToken stop)
     {
         var end = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var input = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var reply = new Reply(apart, text => { end.CancelAfter(Patience); progress(text); });
-        if (run(Arguments, input.Task, reply.Read, end.Token) is not { } running)
-        {
-            end.Dispose();
-            throw new AssistantException(Access.Missing);
-        }
+        var reply = new Reply(text => { end.CancelAfter(Patience); progress(text); });
+        var running = Wake();
         try
         {
+            if (running.IsFaulted) await running.ConfigureAwait(false); // it is not there, so there is nothing to listen for
             if (await listen().WaitAsync(stop).ConfigureAwait(false) is not { } question) return null;
             input.SetResult(Message(question));
             end.CancelAfter(Patience);
@@ -76,6 +77,7 @@ public sealed class Conversation(RunClaude run)
             }
             if (reply.Trouble is { } trouble) throw trouble;
             _past.Add((question.Words, reply.Text));
+            Extra = reply.Extra;
             return reply.Text;
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new AssistantException("Claude no contesta. Mira la conexión y vuelve a probar."); }
@@ -84,6 +86,12 @@ public sealed class Conversation(RunClaude run)
             // Once it has answered it leaves by itself. If it does not, it is ended.
             if (reply is { Over.IsCompleted: true, Trouble: null }) end.CancelAfter(TimeSpan.FromSeconds(5)); else end.Cancel();
             _ = running.ContinueWith(_ => end.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
+        async Task<(int Code, string Error)> Wake()
+        {
+            if (!apart && await Claude.Look(run, Patience, end.Token).ConfigureAwait(false) is var found and not Access.Plan) throw new AssistantException(found);
+            return await (run(Arguments, input.Task, reply.Read, end.Token) ?? throw new AssistantException(Access.Missing)).ConfigureAwait(false);
         }
     }
 
@@ -100,13 +108,14 @@ public sealed class Conversation(RunClaude run)
     }
 
     /// <summary>Makes sense of what Claude Code writes: one JSON object per line, most of them not for us.</summary>
-    private sealed class Reply(bool apart, Action<string> progress)
+    private sealed class Reply(Action<string> progress)
     {
         private readonly TaskCompletionSource _over = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private string? _error;
         private DateTimeOffset? _back;
 
         public string Text { get; private set; } = "";
+        public bool Extra { get; private set; }
         public AssistantException? Trouble { get; private set; }
         public Task Over => _over.Task;
 
@@ -116,9 +125,6 @@ public sealed class Conversation(RunClaude run)
             if (json?.RootElement is not { } said || Over.IsCompleted) return;
             switch (said.Word("type"))
             {
-                case "system" when !apart && said.Word("apiKeySource") is not (null or "none"): // this one may be paid for already, but no other
-                    End(new(Access.Apart));
-                    break;
                 case "stream_event" when said.Word("event", "type") == "message_start": // again, if the connection was lost half way
                     Text = "";
                     break;
@@ -129,8 +135,9 @@ public sealed class Conversation(RunClaude run)
                 case "assistant":
                     _error = said.Word("error") ?? _error;
                     break;
-                case "rate_limit_event" when said.Word("rate_limit_info", "status") == "rejected":
-                    if (said.Find("rate_limit_info", "resetsAt") is { ValueKind: JsonValueKind.Number } at) _back = DateTimeOffset.UnixEpoch.AddSeconds(Math.Clamp(at.GetDouble(), 0, 1e11)).ToLocalTime();
+                case "rate_limit_event":
+                    Extra = said.Find("rate_limit_info", "isUsingOverage") is { ValueKind: JsonValueKind.True };
+                    if (said.Word("rate_limit_info", "status") == "rejected" && said.Find("rate_limit_info", "resetsAt") is { ValueKind: JsonValueKind.Number } at) _back = DateTimeOffset.UnixEpoch.AddSeconds(Math.Clamp(at.GetDouble(), 0, 1e11)).ToLocalTime();
                     break;
                 case "result":
                     var last = said.Word("result")?.Trim() ?? "";

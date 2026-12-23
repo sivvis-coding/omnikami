@@ -208,7 +208,7 @@ public sealed class DemoHandheld : IHandheld
     /// <summary>The lines of an answer, that comes word by word.</summary>
     public static IEnumerable<string> Answering(string text) =>
     [
-        """{"type":"system","subtype":"init","apiKeySource":"none"}""",
+        """{"type":"system","subtype":"init"}""",
         """{"type":"stream_event","event":{"type":"message_start"}}""",
         .. text.Split(' ').Select((word, i) => JsonSerializer.Serialize(new { type = "stream_event", @event = new { delta = new { type = "text_delta", text = i == 0 ? word : " " + word } } })),
         JsonSerializer.Serialize(new { type = "result", is_error = false, result = text }),

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace OmniKami.Windows.Tests;
 
 public class ToolTests
@@ -88,9 +90,17 @@ public class ToolTests
         var never = new TaskCompletionSource<string>().Task;
         var (program, arguments) = Shell("echo mal 1>&2 & exit /b 4", "echo mal >&2; exit 4");
         Assert.Equal(4, (await Tool.Follow(program, arguments, _root, never, _ => { }, default).WaitAsync(Plenty)).Code);
-        (program, arguments) = Shell("ping -n 60 127.0.0.1", "echo a; sleep 60");
+        (program, arguments) = Shell("powershell -NoProfile -Command $PID; Start-Sleep 60", "echo $$; sleep 60");
         using var stop = new CancellationTokenSource();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Tool.Follow(program, arguments, _root, never, _ => stop.Cancel(), stop.Token).WaitAsync(Plenty));
+        int who = 0;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Tool.Follow(program, arguments, _root, never, l => { who = int.Parse(l); stop.Cancel(); }, stop.Token).WaitAsync(Plenty));
+        for (var clock = Stopwatch.StartNew(); IsThere(who); await Task.Delay(20)) Assert.True(clock.Elapsed < Plenty);
+
+        static bool IsThere(int process)
+        {
+            try { using var it = Process.GetProcessById(process); return !it.HasExited; }
+            catch (ArgumentException) { return false; }
+        }
     }
 
     [Fact]

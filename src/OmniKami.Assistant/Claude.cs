@@ -52,9 +52,9 @@ public static class Claude
     /// <summary>What the player has to do before asking, or to know.</summary>
     public static string WhatToDo(Access access) => access switch
     {
-        Access.Missing => "Se instala una sola vez, desde el escritorio. Abre una terminal y escribe:\n\nwinget install Anthropic.ClaudeCode\n\nDespués escribe «claude» y entra con tu cuenta.",
-        Access.SignedOut => "Sal al escritorio, abre una terminal, escribe «claude» y entra con tu cuenta. Luego vuelve aquí.",
-        Access.Apart => "Claude Code no entra con tu plan, sino con una clave o una cuenta de las que pagan por uso. Puede que ahí se cobre cada pregunta.\n\nSi no es lo que quieres, abre una terminal, escribe «claude» y entra con tu plan. Si Windows tiene puesta ANTHROPIC_API_KEY, quítala antes.",
+        Access.Missing => "Se instala una sola vez, desde el escritorio. Abre una terminal y escribe:\n\nwinget install Anthropic.ClaudeCode\n\nDespués, en otra terminal, escribe «claude auth login» y entra con tu cuenta.",
+        Access.SignedOut => "Sal al escritorio, abre una terminal, escribe «claude auth login» y entra con tu cuenta. Luego vuelve aquí.",
+        Access.Apart => "Claude Code no entra con tu plan, sino con una clave o una cuenta de las que pagan por uso. Puede que ahí se cobre cada pregunta.\n\nSi no es lo que quieres, abre una terminal, escribe «claude auth login» y entra con tu plan. Si Windows tiene puesta ANTHROPIC_API_KEY, quítala antes.",
         _ => "",
     };
 }

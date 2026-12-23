@@ -43,6 +43,7 @@ public sealed partial class AssistantModel : ObservableObject
     private CancellationTokenSource? _aloud; // what is being said, or is about to be
     private string _asked = "", _answer = "", _offered = "";
     private long _since;
+    private bool _extra; // the player knows that it is being paid apart
 
     [ObservableProperty] public partial string Title { get; private set; } = "";
     [ObservableProperty] public partial string Text { get; private set; } = "";
@@ -80,12 +81,12 @@ public sealed partial class AssistantModel : ObservableObject
     internal TimeSpan Blink { get; set; } = TimeSpan.FromSeconds(.4);
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Main) && Main.Text != _offered) (_offered, _since) = (Main.Text, Stopwatch.GetTimestamp());
+        if (e.PropertyName == nameof(Title) || e.PropertyName == nameof(Main) && Main.Text != _offered) (_offered, _since) = (Main.Text, Stopwatch.GetTimestamp());
         base.OnPropertyChanged(e);
     }
 
     private void Show(string title, string text, Choice main, Choice? left = null, Choice? right = null) =>
-        (Title, Text, Usual, Left, Right) = (title, text, main, left, right);
+        (Usual, Title, Text, Left, Right) = (main, title, text, left, right);
 
     /// <summary>Nothing is going on.</summary>
     private void Rest()
@@ -98,7 +99,7 @@ public sealed partial class AssistantModel : ObservableObject
             Show("Pregunta sin soltar el mando", """
                 Preguntas hablando y Claude te contesta en voz alta. Usa el Claude Code que tienes instalado, con tu cuenta, y gasta de tu plan.
 
-                A Anthropic le llega por escrito lo que habláis y cómo va el juego: nombre, FPS, diagnóstico y el trofeo elegido. Claude Code añade tu cuenta, con su correo, y un identificador de la consola. El sonido no sale de aquí.
+                A Anthropic le llega por escrito lo que habláis y cómo va el juego: nombre, FPS, diagnóstico y el trofeo elegido. Claude Code añade tu cuenta, con su correo, un identificador de la consola y qué sistema usa. El sonido no sale de aquí.
                 """, new("Activar", TurnOn));
         else if (_asked.Length == 0)
             Show("¿Qué quieres saber?", _game() is null
@@ -133,6 +134,8 @@ public sealed partial class AssistantModel : ObservableObject
             stop.ThrowIfCancellationRequested();
             if (answer is not null)
             {
+                if (_conversation.Extra && !_extra) _say("Has gastado lo de tu plan. Claude sigue porque tienes activado el uso extra, que se paga aparte.");
+                _extra = _conversation.Extra;
                 (_answer, Thinking, Text) = (answer, false, answer);
                 foreach (var sentence in sentences.Next(answer, whole: true)) ready.Writer.TryWrite(sentence);
                 ready.Writer.Complete();
@@ -273,6 +276,7 @@ public sealed partial class AssistantModel : ObservableObject
             await Say(new[] { $"Hola. Así sueno yo, {_choice.Voice}." }.ToAsyncEnumerable(), aloud);
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
+        finally { if (_aloud == aloud) Hush(); }
     }
 
     private void Keep(AssistantChoice choice)

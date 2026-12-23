@@ -12,13 +12,22 @@ public class ConversationTests
         public (int, string) Exit = (0, "");
         /// <summary>It goes on without a word instead of ending.</summary>
         public bool Hangs;
+        /// <summary>What it says about who pays. Null when it never does.</summary>
+        public string? Status = """{"loggedIn":true,"authMethod":"claude.ai"}""";
         public IReadOnlyList<string> Arguments = [];
+        public int Woken;
         public readonly ConcurrentQueue<string> Asked = [];
         public readonly TaskCompletionSource Stopped = new();
 
         public Task<(int, string)> Run(IReadOnlyList<string> arguments, Task<string> input, Action<string> line, CancellationToken stop)
         {
-            Arguments = arguments;
+            if (arguments[0] == "auth") return Task.Run(async () =>
+            {
+                if (Status is null) await Task.Delay(-1, stop);
+                line(Status!);
+                return (Status!.Contains("true") ? 0 : 1, "");
+            });
+            (Arguments, Woken) = (arguments, Woken + 1);
             stop.Register(() => Stopped.TrySetResult());
             return Task.Run(async () =>
             {
@@ -33,7 +42,6 @@ public class ConversationTests
     private static object Word(string text) => new { type = "stream_event", @event = new { type = "content_block_delta", delta = new { type = "text_delta", text } } };
     private static object Result(string text, bool failed = false) => new { type = "result", is_error = failed, result = text };
     private static readonly object Begins = new { type = "stream_event", @event = new { type = "message_start" } };
-    private static object Woken(string source) => new { type = "system", subtype = "init", apiKeySource = source };
     private static Func<Task<Question?>> Said(string words, params string[] facts) => () => Task.FromResult<Question?>(new(words, facts));
     private static Task<string?> Ask(Conversation c, Func<Task<Question?>>? what = null, bool apart = false) => c.Ask(what ?? Said("¿Qué tal?"), _ => { }, apart, default);
     /// <summary>What is read by Claude in the last question.</summary>
@@ -47,7 +55,7 @@ public class ConversationTests
     [Fact]
     public async Task Tells_the_answer_as_it_is_written()
     {
-        var claude = new Pretend("not for us", Woken("none"), Begins, Word("Va"), Word(" bien."), Result("Va bien."));
+        var claude = new Pretend("not for us", new { type = "system", subtype = "init" }, Begins, Word("Va"), Word(" bien."), Result("Va bien."));
         var soFar = new List<string>();
         Assert.Equal("Va bien.", await new Conversation(claude.Run).Ask(Said("¿Qué tal va?", "FPS: 60"), soFar.Add, false, default));
         Assert.Equal(["Va", "Va bien."], soFar);
@@ -80,7 +88,7 @@ public class ConversationTests
     [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1.5}}""")]
     [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9e300}}""")]
     [InlineData("""{"type":"rate_limit_event","rate_limit_info":[]}""")]
-    [InlineData("""{"type":"system","apiKeySource":null}""")]
+    [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"isUsingOverage":"yes"}}""")]
     [InlineData("[7]")]
     [InlineData("{")]
     public async Task No_line_that_it_does_not_understand_gets_in_the_way(string line) =>
@@ -96,6 +104,8 @@ public class ConversationTests
         Assert.Equal(("", "mcp__*", "default"), (After("--tools"), After("--disallowedTools"), After("--permission-mode")));
         Assert.Superset(new HashSet<string> { "-p", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands", "--no-session-persistence" }, arguments.ToHashSet());
         Assert.DoesNotContain(arguments, a => a.Contains("secreto")); // any program can see them
+        Assert.Equal(["ATTACHMENTS", "ENVIRONMENT_INFO", "CURRENT_DATE", "NONESSENTIAL_TRAFFIC"], Claude.Quietly.Select(q => q.Item1.Replace("CLAUDE_CODE_DISABLE_", "")));
+        Assert.All(Claude.Quietly, q => Assert.Equal("1", q.Item2));
     }
 
     [Fact]
@@ -134,18 +144,39 @@ public class ConversationTests
         Assert.DoesNotContain("@", Read(claude));
     }
 
-    [Theory, InlineData("ANTHROPIC_API_KEY"), InlineData("/login managed key")]
-    public async Task Stops_if_it_is_not_the_plan_that_pays_unless_the_player_knows(string source)
+    [Fact]
+    public async Task Looks_who_pays_before_each_question_unless_the_player_knows_that_it_is_not_the_plan()
     {
-        var claude = new Pretend(Woken(source), Word("Va bien."), Result("Va bien.")) { Hangs = true };
-        Assert.Equal(Access.Apart, (await Assert.ThrowsAsync<AssistantException>(() => Ask(new(claude.Run)))).Found);
-        await claude.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(4)); // at once, not when it wants to
-        Assert.Equal("Va bien.", await Ask(new(claude.Run), apart: true));
+        var claude = new Pretend(Result("Va bien."));
+        var conversation = new Conversation(claude.Run);
+        await Ask(conversation);
+        // They may sign in to something else between two questions.
+        foreach (var (status, access) in new[] { ("""{"loggedIn":true,"authMethod":"oauth_token"}""", Access.Apart), ("""{"loggedIn":false,"authMethod":"none"}""", Access.SignedOut) })
+        {
+            claude.Status = status;
+            Assert.Equal(access, (await Assert.ThrowsAsync<AssistantException>(() => Ask(conversation))).Found);
+        }
+        Assert.Equal(1, claude.Woken); // with some accounts, that already costs something
+        claude.Status = null;
+        Assert.Equal("Va bien.", await Ask(conversation, apart: true));
+    }
+
+    [Fact]
+    public async Task Tells_when_what_the_plan_gives_is_over_and_it_goes_on_being_paid_apart()
+    {
+        var claude = new Pretend();
+        var conversation = new Conversation(claude.Run);
+        foreach (var (status, extra) in new[] { ("rejected", true), ("rejected", false), ("allowed", false) })
+        {
+            claude.Lines = [new { type = "rate_limit_event", rate_limit_info = new { status, isUsingOverage = extra } }, Result("Va bien.")];
+            await Ask(conversation);
+            Assert.Equal(extra, conversation.Extra);
+        }
     }
 
     public static TheoryData<object[], string> Troubles => new()
     {
-        { [new { type = "assistant", error = "authentication_failed" }, Result("Not logged in · Please run /login", true)], "escribe «claude»" },
+        { [new { type = "assistant", error = "authentication_failed" }, Result("Not logged in · Please run /login", true)], "escribe «claude auth login»" },
         { [new { type = "assistant", error = "authentication_failed" }, Result("Invalid API key · Fix external API key", true)], "ANTHROPIC_API_KEY" },
         { [new { type = "assistant", error = "rate_limit" }, Result("You've hit your limit", true)], "Prueba más tarde" },
         { [new { type = "assistant", error = "billing_error" }, Result("Billing", true)], "pago" },
@@ -178,7 +209,7 @@ public class ConversationTests
     public async Task Does_not_wait_forever()
     {
         var claude = new Pretend(Word("Pues")) { Hangs = true };
-        var error = await Assert.ThrowsAsync<AssistantException>(() => Ask(new(claude.Run) { Patience = TimeSpan.FromMilliseconds(50) }));
+        var error = await Assert.ThrowsAsync<AssistantException>(() => Ask(new(claude.Run) { Patience = TimeSpan.FromMilliseconds(50) }, apart: true));
         Assert.Contains("conexión", error.Message);
         await claude.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
@@ -235,7 +266,7 @@ public class ConversationTests
     [Fact]
     public async Task Does_not_wait_forever_to_know_who_pays()
     {
-        var claude = new Pretend { Hangs = true };
+        var claude = new Pretend { Status = null };
         var error = await Assert.ThrowsAsync<AssistantException>(() => Claude.Look(claude.Run, TimeSpan.FromMilliseconds(50), default));
         Assert.Contains("Ábrelo una vez en una terminal", error.Message);
     }
