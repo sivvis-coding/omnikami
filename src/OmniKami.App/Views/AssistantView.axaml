@@ -21,7 +21,7 @@
       </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="1" Spacing="12" Margin="22,14,22,16">
-      <Button Name="MainButton" Classes="main fill" Content="{Binding Main.Text}" Command="{Binding Main.Press}" />
+      <Button Name="MainButton" Classes="main fill" Content="{Binding Main.Text}" Command="{Binding PressCommand}" />
       <UniformGrid Rows="1" ColumnSpacing="14">
         <Button Classes="fill" Content="{Binding Left.Text}" Command="{Binding Left.Press}" IsVisible="{Binding Left, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Classes="fill" Content="{Binding Right.Text}" Command="{Binding Right.Press}" IsVisible="{Binding Right, Converter={x:Static ObjectConverters.IsNotNull}}" />

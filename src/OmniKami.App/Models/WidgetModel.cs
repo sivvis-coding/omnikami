@@ -13,16 +13,15 @@ public sealed partial class WidgetModel : ObservableObject
     private readonly Action _hide, _openApp;
     private int _heard;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGame), nameof(Name), nameof(BackText), nameof(OnPerformance), nameof(OnTrophies), nameof(OnNothing))] public partial GameModel? Game { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGame), nameof(Name), nameof(BackText), nameof(OnPerformance), nameof(OnTrophies))] public partial GameModel? Game { get; private set; }
     [ObservableProperty] public partial string Toast { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnPerformance), nameof(OnTrophies), nameof(OnAssistant), nameof(OnNothing))] public partial int Tab { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnPerformance), nameof(OnTrophies), nameof(OnAssistant))] public partial int Tab { get; private set; }
     public bool HasGame => Game is not null;
     public string BackText => HasGame ? "Volver" : "Cerrar";
     public string Name => Game?.Name ?? "Ningún juego abierto";
     public bool OnPerformance => HasGame && Tab == 0;
     public bool OnTrophies => HasGame && Tab == 1;
     public bool OnAssistant => Tab == 2;
-    public bool OnNothing => !HasGame && !OnAssistant;
     /// <summary>The whole panel is for listening, until there are words or the player leaves it.</summary>
     [ObservableProperty] public partial bool Hearing { get; private set; }
     public ListenModel Voice { get; }
@@ -31,7 +30,7 @@ public sealed partial class WidgetModel : ObservableObject
     public WidgetModel(GameHub hub, ListenModel voice, Action<Action> onScreen, Action hide, Action openApp)
     {
         (_hub, Voice, _hide, _openApp) = (hub, voice, hide, openApp);
-        Assistant = new(hub, Hear, () => Game, Say, onScreen);
+        Assistant = new(hub.Handheld, Hear, () => Game, Say, onScreen);
         hub.Live += s => onScreen(() => Game?.Performance.Show(s));
         hub.Marked += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Trophies.CatchUp(); });
         hub.ActiveChanged += () => onScreen(() => { if (Shown) Refresh(); });
@@ -60,7 +59,8 @@ public sealed partial class WidgetModel : ObservableObject
         if (Tab == 1) _ = Game?.Trophies.Load();
     }
 
-    public void MoveTab(int by) { if (!Hearing) Pick($"{(Tab + by + 3) % 3}"); }
+    /// <returns>False while there are no tabs to be seen.</returns>
+    public bool MoveTab(int by) { if (!Hearing) Pick($"{(Tab + by + 3) % 3}"); return !Hearing; }
 
     private void Say(string message) { Toast = message; _hub.Remember(message); }
 
@@ -105,7 +105,7 @@ public sealed partial class WidgetModel : ObservableObject
     internal TimeSpan Glance { get; init; } = TimeSpan.FromSeconds(1.8);
 
     /// <returns>False if there is nothing to go back from, except the panel itself.</returns>
-    public bool Back() => Hearing ? Voice.GiveUp() : Assistant.GiveUp();
+    public bool Back() => Hearing ? Voice.GiveUp() : (OnAssistant || Assistant.Talking) && Assistant.GiveUp();
 
     [RelayCommand] private void Next() => Game?.Trophies.Move(1);
     [RelayCommand] private void Previous() => Game?.Trophies.Move(-1);

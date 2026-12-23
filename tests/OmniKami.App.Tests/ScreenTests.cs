@@ -456,6 +456,7 @@ public class ScreenTests
         Assert.False(s.Widget.HasGame);
         Assert.Equal("Ningún juego abierto", s.Widget.Name);
         s.Shot("10-widget-empty");
+        for (int i = 0; i < 3; i++) { s.Press(Pad.RB); Assert.NotNull(s.Focused); } // though two of them look the same
     }
 
     [AvaloniaFact]

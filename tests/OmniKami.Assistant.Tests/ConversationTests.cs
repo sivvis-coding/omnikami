@@ -32,8 +32,10 @@ public class ConversationTests
 
     private static object Word(string text) => new { type = "stream_event", @event = new { type = "content_block_delta", delta = new { type = "text_delta", text } } };
     private static object Result(string text, bool failed = false) => new { type = "result", is_error = failed, result = text };
-    private static Task<Question?> Said(string words, params string[] facts) => Task.FromResult<Question?>(new(words, facts));
-    private static Task<string?> Ask(Conversation c, Task<Question?>? what = null, CancellationToken stop = default) => c.Ask(what ?? Said("¿Qué tal?"), _ => { }, stop);
+    private static readonly object Begins = new { type = "stream_event", @event = new { type = "message_start" } };
+    private static object Woken(string source) => new { type = "system", subtype = "init", apiKeySource = source };
+    private static Func<Task<Question?>> Said(string words, params string[] facts) => () => Task.FromResult<Question?>(new(words, facts));
+    private static Task<string?> Ask(Conversation c, Func<Task<Question?>>? what = null, bool apart = false) => c.Ask(what ?? Said("¿Qué tal?"), _ => { }, apart, default);
     /// <summary>What is read by Claude in the last question.</summary>
     private static string Read(Pretend claude)
     {
@@ -45,23 +47,55 @@ public class ConversationTests
     [Fact]
     public async Task Tells_the_answer_as_it_is_written()
     {
-        var claude = new Pretend("not for us", new { type = "system", subtype = "init" }, Word("Va"), Word(" bien."), Result("Va bien."));
+        var claude = new Pretend("not for us", Woken("none"), Begins, Word("Va"), Word(" bien."), Result("Va bien."));
         var soFar = new List<string>();
-        Assert.Equal("Va bien.", await new Conversation(claude.Run).Ask(Said("¿Qué tal va?", "FPS: 60"), soFar.Add, default));
+        Assert.Equal("Va bien.", await new Conversation(claude.Run).Ask(Said("¿Qué tal va?", "FPS: 60"), soFar.Add, false, default));
         Assert.Equal(["Va", "Va bien."], soFar);
         Assert.Equal("<datos>\nFPS: 60\n</datos>\n<pregunta>\n¿Qué tal va?\n</pregunta>\n", Read(claude));
     }
+
+    /// <summary>All of it seen in Claude Code 2.1: the connection lost half way, and then without the way back; room at the beginning;
+    /// and an answer that did not fit.</summary>
+    public static TheoryData<object[], string[], string> Stumbles => new()
+    {
+        { [Begins, Word("Va a tirones. Pon"), Begins, Word("Pides"), Word(" mucho."), Result("Pides mucho.")], ["Va a tirones. Pon", "Pides", "Pides mucho."], "Pides mucho." },
+        { [Begins, Word("Va a tirones. Pon"), Result("Pides mucho.")], ["Va a tirones. Pon"], "Pides mucho." },
+        { [Begins, Word("\n\n"), Word("Va bien. "), Result("\n\nVa bien. ")], ["Va bien. "], "Va bien." },
+        { [Begins, Word("Va bien. "), Result("")], ["Va bien. "], "Va bien." },
+        { [Begins, Word("Va bien"), new { type = "assistant", error = "max_output_tokens" }, Result("Va bien")], ["Va bien"], "Va bien" },
+    };
+
+    [Theory, MemberData(nameof(Stumbles))]
+    public async Task Goes_on_after_a_stumble(object[] lines, string[] told, string answer)
+    {
+        var soFar = new List<string>();
+        Assert.Equal(answer, await new Conversation(new Pretend(lines).Run).Ask(Said("¿Qué tal?"), soFar.Add, false, default));
+        Assert.Equal(told, soFar);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"\ud83d"}}}""")] // half a character
+    [InlineData("""{"type":"stream_event","event":{"delta":{"type":"text_delta","text":7}}}""")]
+    [InlineData("""{"type":"stream_event","event":7}""")]
+    [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1.5}}""")]
+    [InlineData("""{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9e300}}""")]
+    [InlineData("""{"type":"rate_limit_event","rate_limit_info":[]}""")]
+    [InlineData("""{"type":"system","apiKeySource":null}""")]
+    [InlineData("[7]")]
+    [InlineData("{")]
+    public async Task No_line_that_it_does_not_understand_gets_in_the_way(string line) =>
+        Assert.Equal("Va bien.", await Ask(new(new Pretend(line, Word("Va"), line, Word(" bien."), Result("Va bien."), line).Run)));
 
     [Fact]
     public async Task Can_do_nothing_but_talk_and_leaves_no_trace()
     {
         var claude = new Pretend(Result("Sí."));
-        await Ask(new(claude.Run), Said("algo secreto", "un dato"));
+        await Ask(new(claude.Run), Said("algo secreto", "un dato secreto"));
         var arguments = claude.Arguments;
         string After(string name) => arguments[arguments.ToList().IndexOf(name) + 1];
-        Assert.Equal(("", "mcp__*"), (After("--tools"), After("--disallowedTools")));
+        Assert.Equal(("", "mcp__*", "default"), (After("--tools"), After("--disallowedTools"), After("--permission-mode")));
         Assert.Superset(new HashSet<string> { "-p", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands", "--no-session-persistence" }, arguments.ToHashSet());
-        Assert.DoesNotContain(arguments, a => a.Contains("secreto") || a.Contains("dato\"")); // any program can see them
+        Assert.DoesNotContain(arguments, a => a.Contains("secreto")); // any program can see them
     }
 
     [Fact]
@@ -89,19 +123,39 @@ public class ConversationTests
         Assert.Single(read.Split("</pregunta>")[1..]);
     }
 
-    public static TheoryData<string, object[], string> Troubles => new()
+    [Fact]
+    public async Task No_file_comes_along_because_somebody_wrote_its_name()
     {
-        { "no session", [new { type = "assistant", error = "authentication_failed" }, Result("Not logged in · Please run /login", true)], "escribe «claude»" },
-        { "bad key", [new { type = "assistant", error = "authentication_failed" }, Result("Invalid API key · Fix external API key", true)], "ANTHROPIC_API_KEY" },
-        { "plan spent", [new { type = "assistant", error = "rate_limit" }, Result("You've hit your limit", true)], "Prueba más tarde" },
-        { "not paid", [new { type = "assistant", error = "billing_error" }, Result("Billing", true)], "pago" },
-        { "too many people", [new { type = "assistant", error = "overloaded" }, Result("Overloaded", true)], "saturado" },
-        { "something new", [Result("A new kind of trouble", true)], "A new kind of trouble" },
-        { "nothing", [Result("  ")], "de otra manera" },
+        // After an @, Claude Code puts what is inside, wherever it is.
+        var claude = new Pretend(Result("Mira @~/secreto.txt."));
+        var conversation = new Conversation(claude.Run);
+        for (int i = 0; i < 2; i++) await Ask(conversation, Said(@"¿Y @C:\secreto.txt?", "Guía: mira @\"~/mi secreto.txt\""));
+        Assert.Equal(4, Read(claude).Split("secreto.txt").Length - 1); // the question before and its answer too
+        Assert.DoesNotContain("@", Read(claude));
+    }
+
+    [Theory, InlineData("ANTHROPIC_API_KEY"), InlineData("/login managed key")]
+    public async Task Stops_if_it_is_not_the_plan_that_pays_unless_the_player_knows(string source)
+    {
+        var claude = new Pretend(Woken(source), Word("Va bien."), Result("Va bien.")) { Hangs = true };
+        Assert.Equal(Access.Apart, (await Assert.ThrowsAsync<AssistantException>(() => Ask(new(claude.Run)))).Found);
+        await claude.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(4)); // at once, not when it wants to
+        Assert.Equal("Va bien.", await Ask(new(claude.Run), apart: true));
+    }
+
+    public static TheoryData<object[], string> Troubles => new()
+    {
+        { [new { type = "assistant", error = "authentication_failed" }, Result("Not logged in · Please run /login", true)], "escribe «claude»" },
+        { [new { type = "assistant", error = "authentication_failed" }, Result("Invalid API key · Fix external API key", true)], "ANTHROPIC_API_KEY" },
+        { [new { type = "assistant", error = "rate_limit" }, Result("You've hit your limit", true)], "Prueba más tarde" },
+        { [new { type = "assistant", error = "billing_error" }, Result("Billing", true)], "pago" },
+        { [new { type = "assistant", error = "overloaded" }, Result("Overloaded", true)], "saturado" },
+        { [Result("A new kind of trouble", true)], "A new kind of trouble" },
+        { [Result("  ")], "de otra manera" },
     };
 
     [Theory, MemberData(nameof(Troubles))]
-    public async Task Says_what_to_do_when_there_is_no_answer(string what, object[] lines, string told)
+    public async Task Says_what_to_do_when_there_is_no_answer(object[] lines, string told)
     {
         var claude = new Pretend(lines);
         var conversation = new Conversation(claude.Run);
@@ -109,7 +163,6 @@ public class ConversationTests
         claude.Lines = [Result("Ahora sí.")];
         Assert.Equal("Ahora sí.", await Ask(conversation)); // and it can be asked again
         Assert.DoesNotContain("<antes>", Read(claude));
-        Assert.NotEmpty(what);
     }
 
     [Fact]
@@ -135,37 +188,55 @@ public class ConversationTests
     {
         var claude = new Pretend { Exit = (1, "error: unknown option '--safe-mode'\n  at line 3\n") };
         Assert.EndsWith("Detalle técnico: error: unknown option '--safe-mode'", (await Assert.ThrowsAsync<AssistantException>(() => Ask(new(claude.Run)))).Message);
-        RunClaude missing = (_, _, _, _) => null;
-        Assert.Contains("No encuentro Claude Code", (await Assert.ThrowsAsync<AssistantException>(() => Ask(new(missing)))).Message);
+        Assert.Equal(Access.Missing, (await Assert.ThrowsAsync<AssistantException>(() => Ask(new((_, _, _, _) => null)))).Found);
     }
 
     [Fact]
     public async Task Goes_away_when_there_is_nothing_to_ask_or_the_player_leaves()
     {
         var claude = new Pretend(Result("Sí."));
-        Assert.Null(await Ask(new(claude.Run), Task.FromResult<Question?>(null)));
+        Assert.Null(await Ask(new(claude.Run), () => Task.FromResult<Question?>(null)));
         await claude.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         claude = new(Word("Pues")) { Hangs = true };
         using var stop = new CancellationTokenSource();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Conversation(claude.Run).Ask(Said("Hola"), _ => stop.Cancel(), stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Conversation(claude.Run).Ask(Said("Hola"), _ => stop.Cancel(), false, stop.Token));
         await claude.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
     [Theory]
     [InlineData(0, """{"loggedIn":true,"authMethod":"claude.ai"}""", Access.Plan)]
-    [InlineData(0, """{"loggedIn":true,"authMethod":"api_key"}""", Access.Key)]
+    [InlineData(0, """{"loggedIn":true,"authMethod":"api_key"}""", Access.Apart)]
+    [InlineData(0, """{"loggedIn":true,"authMethod":"oauth_token"}""", Access.Apart)]
+    [InlineData(0, """{"loggedIn":true,"authMethod":"third_party"}""", Access.Apart)]
+    [InlineData(0, """{"loggedIn":true}""", Access.Apart)]
     [InlineData(1, """{"loggedIn":false,"authMethod":"none"}""", Access.SignedOut)]
-    [InlineData(0, "Logged in.", Access.Plan)]
     public async Task Looks_who_pays_before_asking_anything(int code, string says, Access access)
     {
         RunClaude claude = (arguments, _, line, _) =>
         {
             Assert.Equal(["auth", "status"], arguments);
-            foreach (var l in says.Split(',')) line(l == says ? l : l + (l.EndsWith('}') ? "" : ","));
+            foreach (var l in says.Replace(",", ",\n").Split('\n')) line(l);
             return Task.FromResult((code, ""));
         };
-        Assert.Equal(access, await Claude.Look(claude, default));
-        Assert.Equal(Access.Missing, await Claude.Look((_, _, _, _) => null, default));
+        Assert.Equal(access, await Claude.Look(claude, TimeSpan.FromSeconds(10), default));
+        Assert.Equal(Access.Missing, await Claude.Look((_, _, _, _) => null, TimeSpan.FromSeconds(10), default));
+    }
+
+    [Theory, InlineData("Logged in."), InlineData("{}"), InlineData("[]"), InlineData("")]
+    public async Task One_that_cannot_tell_who_pays_is_not_asked(string says)
+    {
+        RunClaude claude = (_, _, line, _) => { line(says); return Task.FromResult((1, "error: unknown command 'auth'\n")); };
+        var error = await Assert.ThrowsAsync<AssistantException>(() => Claude.Look(claude, TimeSpan.FromSeconds(10), default));
+        Assert.Contains("«claude update»", error.Message);
+        Assert.Contains("unknown command 'auth'", error.Message);
+    }
+
+    [Fact]
+    public async Task Does_not_wait_forever_to_know_who_pays()
+    {
+        var claude = new Pretend { Hangs = true };
+        var error = await Assert.ThrowsAsync<AssistantException>(() => Claude.Look(claude.Run, TimeSpan.FromMilliseconds(50), default));
+        Assert.Contains("Ábrelo una vez en una terminal", error.Message);
     }
 }

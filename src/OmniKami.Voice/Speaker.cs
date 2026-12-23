@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using static OmniKami.Voice.Wave;
 
 namespace OmniKami.Voice;
 
@@ -15,7 +16,7 @@ public sealed partial class Speaker : ISpeaker
             {
                 device ??= new(sound.Rate);
                 device.Start(sound.Samples);
-                for (var clock = Stopwatch.StartNew(); !device.Done; await Task.Delay(40, stop).ConfigureAwait(false))
+                for (var clock = Stopwatch.StartNew(); !device.Over; await Task.Delay(40, stop).ConfigureAwait(false))
                 {
                     int now = (int)(clock.Elapsed.TotalSeconds * sound.Rate);
                     // Headphones that go away may take the end of it with them.
@@ -36,54 +37,54 @@ public sealed partial class Speaker : ISpeaker
 
     private sealed unsafe partial class Device : IDisposable
     {
-        private const uint Default = uint.MaxValue, ForTalking = 0x10, Finished = 1;
         private readonly nint _device;
         private readonly Header* _header = (Header*)NativeMemory.AllocZeroed((nuint)sizeof(Header));
 
         public Device(int rate)
         {
-            var format = new Format { Tag = 1, Channels = 1, Rate = (uint)rate, BytesPerSecond = (uint)rate * 2, BlockAlign = 2, Bits = 16 };
-            if (waveOutOpen(out _device, Default, format, 0, 0, ForTalking) is var error and not 0)
+            if (waveOutOpen(out _device, Default, At(rate), 0, 0, ForTalking) is var error and not 0)
             {
                 NativeMemory.Free(_header);
                 throw Failed(error);
             }
         }
 
-        public bool Done => (Volatile.Read(ref _header->Flags) & Finished) != 0;
+        public bool Over => (Volatile.Read(ref _header->Flags) & Done) != 0;
 
         public void Start(short[] samples)
         {
-            Clear();
-            var bytes = MemoryMarshal.AsBytes(samples.AsSpan());
-            *_header = new() { Data = (byte*)NativeMemory.Alloc((nuint)bytes.Length + 1), Length = (uint)bytes.Length };
-            bytes.CopyTo(new(_header->Data, bytes.Length));
-            uint error = waveOutPrepareHeader(_device, _header, (uint)sizeof(Header));
+            uint error = Clear();
+            if (error == 0)
+            {
+                *_header = new() { Data = (short*)NativeMemory.Alloc((nuint)samples.Length + 1, sizeof(short)), Length = (uint)samples.Length * sizeof(short) };
+                samples.CopyTo(new Span<short>(_header->Data, samples.Length));
+                error = waveOutPrepareHeader(_device, _header, (uint)sizeof(Header));
+            }
             if (error == 0) error = waveOutWrite(_device, _header, (uint)sizeof(Header));
             if (error != 0) throw Failed(error);
         }
 
-        private void Clear()
+        /// <returns>Not zero if Windows may still be reading it. Then it is better to lose that memory than to free it.</returns>
+        private uint Clear()
         {
-            if (_header->Data is null) return;
-            waveOutUnprepareHeader(_device, _header, (uint)sizeof(Header));
+            if (_header->Data is null) return 0;
+            uint error = waveOutUnprepareHeader(_device, _header, (uint)sizeof(Header));
+            if (error != 0) return error;
             NativeMemory.Free(_header->Data);
             _header->Data = null;
+            return 0;
         }
 
         /// <summary>Goes quiet at once.</summary>
         public void Dispose()
         {
             waveOutReset(_device);
-            Clear();
+            if (Clear() == 0) NativeMemory.Free(_header);
             waveOutClose(_device);
-            NativeMemory.Free(_header);
         }
 
         private static VoiceException Failed(uint error) => new($"No puedo sonar. Mira que haya altavoces o auriculares. Detalle técnico: waveOut {error}");
 
-        [StructLayout(LayoutKind.Sequential, Pack = 1)] private struct Format { public ushort Tag, Channels; public uint Rate, BytesPerSecond; public ushort BlockAlign, Bits, Extra; }
-        [StructLayout(LayoutKind.Sequential)] private struct Header { public byte* Data; public uint Length, Recorded; public nint User; public uint Flags, Loops; public nint Next, Reserved; }
         [LibraryImport("winmm.dll")] private static partial uint waveOutOpen(out nint device, uint id, in Format format, nint tell, nint instance, uint flags);
         [LibraryImport("winmm.dll")] private static partial uint waveOutPrepareHeader(nint device, Header* header, uint size);
         [LibraryImport("winmm.dll")] private static partial uint waveOutUnprepareHeader(nint device, Header* header, uint size);

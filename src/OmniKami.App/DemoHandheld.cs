@@ -187,19 +187,18 @@ public sealed class DemoHandheld : IHandheld
         public void Dispose() => Loaded = false;
     }
 
-    private DemoMouth? _mouth;
-    public DemoMouth Mouth => _mouth ??= new(Voice);
-    public List<string> AllVoices { get; } = ["Helena", "Laura", "Pablo"];
-    public IReadOnlyList<string> Voices() => AllVoices;
+    public DemoMouth Mouth => field ??= new(Voice);
+    public Func<IReadOnlyList<string>> AllVoices { get; set; } = () => ["Helena", "Laura", "Pablo"];
+    public IReadOnlyList<string> Voices() => AllVoices();
     public IMouth OpenMouth(string? voice)
     {
-        if (AllVoices.Count == 0) throw new VoiceException("Windows no tiene ninguna voz en español.");
+        if (Voices().Count == 0) throw new VoiceException("Windows no tiene ninguna voz en español.");
         (Mouth.Name, Mouth.Loaded) = (voice, true);
         return Mouth;
     }
     public ISpeaker Speaker => Mouth;
 
-    /// <summary>What Claude Code writes once it has something to read. Null when it is not installed.</summary>
+    /// <summary>What Claude Code writes, given what it reads. Null when it is not installed.</summary>
     public Func<string, IEnumerable<string>>? ClaudeWrites { get; set; } = _ => Answering("Va a tirones porque la gráfica no llega a los sesenta que le pides. Ponle el límite a cuarenta en la pestaña FPS y verás que se queda estable.");
     public string ClaudeStatus { get; set; } = """{"loggedIn":true,"authMethod":"claude.ai"}""";
     private int _claudes;
@@ -209,6 +208,8 @@ public sealed class DemoHandheld : IHandheld
     /// <summary>The lines of an answer, that comes word by word.</summary>
     public static IEnumerable<string> Answering(string text) =>
     [
+        """{"type":"system","subtype":"init","apiKeySource":"none"}""",
+        """{"type":"stream_event","event":{"type":"message_start"}}""",
         .. text.Split(' ').Select((word, i) => JsonSerializer.Serialize(new { type = "stream_event", @event = new { delta = new { type = "text_delta", text = i == 0 ? word : " " + word } } })),
         JsonSerializer.Serialize(new { type = "result", is_error = false, result = text }),
     ];
@@ -228,8 +229,8 @@ public sealed class DemoHandheld : IHandheld
             Interlocked.Increment(ref _claudes);
             try
             {
-                var asked = await input.WaitAsync(stop);
-                foreach (var l in writes(asked)) { await Task.Delay(60 / Voice.Speed, stop); line(l); }
+                using var asked = JsonDocument.Parse(await input.WaitAsync(stop));
+                foreach (var l in writes(asked.RootElement.GetProperty("message").GetProperty("content").GetString()!)) { await Task.Delay(60 / Voice.Speed, stop); line(l); }
                 return (0, "");
             }
             finally { Interlocked.Decrement(ref _claudes); }

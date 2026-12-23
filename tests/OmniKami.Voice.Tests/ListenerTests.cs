@@ -6,12 +6,13 @@ public class ListenerTests
     private sealed class Tape(params (double Seconds, float Sound)[] parts) : IMicrophone
     {
         public double Played;
-        public bool Closed;
+        public bool Opened, Closed;
         public Action<double>? At;
         public string? Breaks;
 
         public IDisposable Open(Action<float[]> heard, Action<string> broke)
         {
+            Opened = true;
             _ = Task.Run(() =>
             {
                 foreach (var (seconds, sound) in parts)
@@ -160,6 +161,15 @@ public class ListenerTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Listen(tape, stop: stop.Token));
         Assert.True(tape.Closed);
         Assert.Empty(_ear.Answers);
+    }
+
+    [Fact]
+    public async Task Whoever_has_gone_already_is_not_listened_to()
+    {
+        var tape = new Tape((1, Talk));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Listen(tape, stop: new(true)));
+        Assert.Equal("", await Listen(tape, enough: new(true)));
+        Assert.False(tape.Opened);
     }
 
     [Fact]

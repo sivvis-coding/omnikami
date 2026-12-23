@@ -25,7 +25,7 @@ public partial class WidgetWindow : PadWindow
     }
 
     private WidgetModel? Model => DataContext as WidgetModel;
-    protected override void ChangeTab(int by) => Model?.MoveTab(by);
+    protected override bool ChangeTab(int by) => Model?.MoveTab(by) == true;
     protected override bool Back() { if (Model?.Back() != true) Leave(); return true; }
     protected override void Talk() => Model?.NoteCommand.Execute(null);
 

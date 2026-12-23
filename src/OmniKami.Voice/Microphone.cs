@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using static OmniKami.Voice.Wave;
 
 namespace OmniKami.Voice;
 
@@ -22,9 +23,8 @@ public sealed unsafe partial class Microphone : IMicrophone
 
         public Recording(Action<float[]> heard, Action<string> broke)
         {
-            var format = new Format { Tag = 1, Channels = 1, Rate = Listener.Rate, BytesPerSecond = Listener.Rate * 2, BlockAlign = 2, Bits = 16 };
-            const uint default_ = uint.MaxValue, ForTalking = 0x10, TellByEvent = 0x50000;
-            uint error = waveInOpen(out _device, default_, format, _full.SafeWaitHandle.DangerousGetHandle(), 0, ForTalking | TellByEvent);
+            const uint TellByEvent = 0x50000;
+            uint error = waveInOpen(out _device, Default, At(Listener.Rate), _full.SafeWaitHandle.DangerousGetHandle(), 0, ForTalking | TellByEvent);
             for (int i = 0; i < Blocks && error == 0; i++)
             {
                 _headers[i] = new() { Data = _sound + i * Samples, Length = Samples * sizeof(short) };
@@ -73,21 +73,20 @@ public sealed unsafe partial class Microphone : IMicrophone
 
         private void Free()
         {
+            bool mine = true;
             if (_device != 0)
             {
                 waveInReset(_device);
-                for (int i = 0; i < Blocks; i++) waveInUnprepareHeader(_device, _headers + i, (uint)sizeof(Header));
+                for (int i = 0; i < Blocks; i++) mine &= waveInUnprepareHeader(_device, _headers + i, (uint)sizeof(Header)) == 0;
                 waveInClose(_device);
             }
+            _full.Dispose();
+            if (!mine) return; // Windows may still be writing there, so it is better to lose that memory than to free it
             NativeMemory.Free(_headers);
             NativeMemory.Free(_sound);
-            _full.Dispose();
         }
     }
 
-    private const uint Done = 1;
-    [StructLayout(LayoutKind.Sequential, Pack = 1)] private struct Format { public ushort Tag, Channels; public uint Rate, BytesPerSecond; public ushort BlockAlign, Bits, Extra; }
-    [StructLayout(LayoutKind.Sequential)] private struct Header { public short* Data; public uint Length, Recorded; public nint User; public uint Flags, Loops; public nint Next, Reserved; }
     [LibraryImport("winmm.dll")] private static partial uint waveInOpen(out nint device, uint id, in Format format, nint tell, nint instance, uint flags);
     [LibraryImport("winmm.dll")] private static partial uint waveInPrepareHeader(nint device, Header* header, uint size);
     [LibraryImport("winmm.dll")] private static partial uint waveInUnprepareHeader(nint device, Header* header, uint size);

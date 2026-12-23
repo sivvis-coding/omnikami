@@ -29,7 +29,7 @@ public partial class MainWindow : PadWindow
     }
 
     private MainModel? Model => DataContext as MainModel;
-    protected override void ChangeTab(int by) => Model?.MoveTab(by);
+    protected override bool ChangeTab(int by) => Model?.MoveTab(by) == true;
     protected override bool Back() => Model?.Back() == true;
     protected override void Talk() => Model?.Talk();
 

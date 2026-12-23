@@ -37,6 +37,7 @@ public sealed class Conversation(RunClaude run)
         "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
         // Only talk, only this, and leave no trace.
         "--tools", "", "--strict-mcp-config", "--disallowedTools", "mcp__*", "--safe-mode", "--disable-slash-commands", "--no-session-persistence",
+        "--permission-mode", "default", // the player may use one that sends their own rules
     ];
 
     private readonly List<(string Asked, string Answered)> _past = [];
@@ -47,42 +48,41 @@ public sealed class Conversation(RunClaude run)
     public void Forget() => _past.Clear();
 
     /// <summary>Wakes Claude up at once, so that it is ready when the words are.</summary>
-    /// <param name="listening">What the player says. Null if in the end it is nothing.</param>
+    /// <param name="listen">Gets what the player says, once there is somebody to answer it. Null if in the end it is nothing.</param>
     /// <param name="progress">The answer so far. Called from another thread.</param>
+    /// <param name="apart">The player knows that it is not a plan that pays. Otherwise it stops as soon as it is found out.</param>
     /// <returns>The answer, or null if there was no question.</returns>
     /// <exception cref="AssistantException">It has not answered, and what to do.</exception>
-    public async Task<string?> Ask(Task<Question?> listening, Action<string> progress, CancellationToken stop)
+    public async Task<string?> Ask(Func<Task<Question?>> listen, Action<string> progress, bool apart, CancellationToken stop)
     {
         var end = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var input = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var reply = new Reply(text => { end.CancelAfter(Patience); progress(text); });
+        var reply = new Reply(apart, text => { end.CancelAfter(Patience); progress(text); });
         if (run(Arguments, input.Task, reply.Read, end.Token) is not { } running)
         {
             end.Dispose();
-            throw new AssistantException("No encuentro Claude Code en esta consola. ¿Lo has quitado?");
+            throw new AssistantException(Access.Missing);
         }
-        bool over = false;
         try
         {
-            if (await listening.WaitAsync(stop).ConfigureAwait(false) is not { } question) return null;
+            if (await listen().WaitAsync(stop).ConfigureAwait(false) is not { } question) return null;
             input.SetResult(Message(question));
             end.CancelAfter(Patience);
             await Task.WhenAny(reply.Over, running).ConfigureAwait(false);
-            over = reply.Over.IsCompleted;
-            if (!over)
+            if (!reply.Over.IsCompleted)
             {
                 var error = (await running.ConfigureAwait(false)).Error.Trim().Split('\n')[0].Trim();
                 throw new AssistantException($"Claude Code se ha cerrado sin contestar. Si hace tiempo que no lo actualizas, prueba con «claude update». Detalle técnico: {error}");
             }
-            if (reply.Trouble is { } trouble) throw new AssistantException(trouble);
+            if (reply.Trouble is { } trouble) throw trouble;
             _past.Add((question.Words, reply.Text));
             return reply.Text;
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new AssistantException("Claude no contesta. Mira la conexión y vuelve a probar."); }
         finally
         {
-            // Once it has answered it leaves by itself, but not forever.
-            if (over) end.CancelAfter(TimeSpan.FromSeconds(5)); else end.Cancel();
+            // Once it has answered it leaves by itself. If it does not, it is ended.
+            if (reply is { Over.IsCompleted: true, Trouble: null }) end.CancelAfter(TimeSpan.FromSeconds(5)); else end.Cancel();
             _ = running.ContinueWith(_ => end.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
     }
@@ -95,68 +95,67 @@ public sealed class Conversation(RunClaude run)
         Part("pregunta", [question.Words]);
         return JsonSerializer.Serialize(new { type = "user", message = new { role = "user", content = all.ToString() } }) + "\n";
 
-        // Nothing inside can pretend that its part is over.
-        void Part(string name, IEnumerable<string> lines) => all.Append($"<{name}>\n").AppendJoin('\n', lines.Select(l => l.Replace('<', ' ').Replace('>', ' '))).Append($"\n</{name}>\n");
+        // Nothing inside can pretend that its part is over, nor bring a file: Claude Code puts its content in place of @ and its name.
+        void Part(string name, IEnumerable<string> lines) => all.Append($"<{name}>\n").AppendJoin('\n', lines.Select(l => l.Replace('<', ' ').Replace('@', ' '))).Append($"\n</{name}>\n");
     }
 
     /// <summary>Makes sense of what Claude Code writes: one JSON object per line, most of them not for us.</summary>
-    private sealed class Reply(Action<string> progress)
+    private sealed class Reply(bool apart, Action<string> progress)
     {
         private readonly TaskCompletionSource _over = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private string? _error;
         private DateTimeOffset? _back;
 
         public string Text { get; private set; } = "";
-        public string? Trouble { get; private set; }
+        public AssistantException? Trouble { get; private set; }
         public Task Over => _over.Task;
 
         public void Read(string line)
         {
-            try
+            using var json = Json.Parse(line); // some lines are not for a program to read
+            if (json?.RootElement is not { } said || Over.IsCompleted) return;
+            switch (said.Word("type"))
             {
-                using var json = JsonDocument.Parse(line);
-                var said = json.RootElement;
-                switch (Word(said, "type"))
-                {
-                    case "stream_event" when Word(said, "event", "delta", "type") == "text_delta":
-                        progress(Text += Word(said, "event", "delta", "text"));
-                        break;
-                    case "assistant":
-                        _error = Word(said, "error") ?? _error;
-                        break;
-                    case "rate_limit_event" when Word(said, "rate_limit_info", "status") == "rejected":
-                        if (Find(said, "rate_limit_info", "resetsAt") is { ValueKind: JsonValueKind.Number } at) _back = DateTimeOffset.FromUnixTimeSeconds(at.GetInt64()).ToLocalTime();
-                        break;
-                    case "result":
-                        bool failed = Find(said, "is_error") is { ValueKind: JsonValueKind.True };
-                        var last = Word(said, "result")?.Trim() ?? "";
-                        if (failed || _error is not null) Trouble = Explained(last);
-                        else if ((Text = last.Length > 0 ? last : Text.Trim()).Length == 0) Trouble = "Claude no ha sabido qué decir. Pregúntaselo de otra manera.";
-                        _over.TrySetResult();
-                        break;
-                }
+                case "system" when !apart && said.Word("apiKeySource") is not (null or "none"): // this one may be paid for already, but no other
+                    End(new(Access.Apart));
+                    break;
+                case "stream_event" when said.Word("event", "type") == "message_start": // again, if the connection was lost half way
+                    Text = "";
+                    break;
+                case "stream_event" when said.Word("event", "delta", "type") == "text_delta":
+                    Text = (Text + said.Word("event", "delta", "text")).TrimStart();
+                    if (Text.Length > 0) progress(Text);
+                    break;
+                case "assistant":
+                    _error = said.Word("error") ?? _error;
+                    break;
+                case "rate_limit_event" when said.Word("rate_limit_info", "status") == "rejected":
+                    if (said.Find("rate_limit_info", "resetsAt") is { ValueKind: JsonValueKind.Number } at) _back = DateTimeOffset.UnixEpoch.AddSeconds(Math.Clamp(at.GetDouble(), 0, 1e11)).ToLocalTime();
+                    break;
+                case "result":
+                    var last = said.Word("result")?.Trim() ?? "";
+                    if (said.Find("is_error") is { ValueKind: JsonValueKind.True }) End(_error == "authentication_failed" && !last.Contains("API key") ? new(Access.SignedOut) : new(Explained(last)));
+                    else if ((Text = last.Length > 0 ? last : Text.Trim()).Length == 0) End(new("Claude no ha sabido qué decir. Pregúntaselo de otra manera."));
+                    else End(null);
+                    break;
             }
-            catch (JsonException) { } // not for a program to read
+        }
+
+        private void End(AssistantException? trouble)
+        {
+            Trouble = trouble;
+            _over.TrySetResult();
         }
 
         private string Explained(string said) => _error switch
         {
-            "authentication_failed" when said.Contains("API key") => "La clave ANTHROPIC_API_KEY que tienes puesta en Windows no vale. Quítala para usar tu plan, o pon una buena.",
-            "authentication_failed" => "Claude Code no tiene la sesión iniciada. Sal al escritorio, abre una terminal, escribe «claude» y entra con tu cuenta.",
+            "authentication_failed" => "La clave ANTHROPIC_API_KEY que tienes puesta en Windows no vale. Quítala para usar tu plan, o pon una buena.",
             "rate_limit" => _back is { } back
                 ? $"Has gastado lo que te da tu plan de Claude. Vuelve a haber {(back.Date == DateTime.Today ? "" : $"el {back:dddd} ")}a las {back:H:mm}."
                 : "Has gastado lo que te da tu plan de Claude por ahora. Prueba más tarde.",
             "billing_error" => "Tu cuenta de Claude tiene un problema de pago. Míralo en claude.ai.",
             "overloaded" or "server_error" => "Claude está saturado ahora mismo. Prueba en un momento.",
-            _ => $"Claude no ha podido contestar. Detalle técnico: {said}",
+            _ => $"Claude no ha podido contestar. Prueba otra vez dentro de un momento. Detalle técnico: {said}",
         };
-
-        private static string? Word(JsonElement from, params ReadOnlySpan<string> path) => Find(from, path) is { ValueKind: JsonValueKind.String } word ? word.GetString() : null;
-        private static JsonElement? Find(JsonElement from, params ReadOnlySpan<string> path)
-        {
-            foreach (var name in path)
-                if (from.ValueKind != JsonValueKind.Object || !from.TryGetProperty(name, out from)) return null;
-            return from;
-        }
     }
 }

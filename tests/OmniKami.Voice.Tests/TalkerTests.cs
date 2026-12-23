@@ -77,11 +77,24 @@ public class TalkerTests
     }
 
     [Fact]
+    public void Begins_again_when_it_is_another_text()
+    {
+        var sentences = new Sentences();
+        Assert.Equal(["Va a tirones porque pides sesenta."], sentences.Next("Va a tirones porque pides sesenta. Ponle", whole: false));
+        Assert.Empty(sentences.Next("Pides", whole: false));
+        Assert.Equal(["Pides sesenta y la gráfica no llega."], sentences.Next("Pides sesenta y la gráfica no llega. ", whole: false));
+        Assert.Empty(sentences.Next("Pides sesenta y la gráfica no llega.", whole: true)); // the same one, though it has lost its end
+        Assert.Equal(["Baja la resolución."], sentences.Next("Baja la resolución.", whole: true));
+    }
+
+    [Fact]
     public void The_silence_at_the_end_is_left_out()
     {
         short[] talk = [.. Enumerable.Repeat((short)3000, 24000)], quiet = new short[24000];
         Assert.Equal(24000 + 6000, WindowsMouth.Trimmed([.. talk, .. quiet]).Length);
         Assert.Equal(24000, WindowsMouth.Trimmed(talk).Length);
-        Assert.Equal((0, 1), (Speaker.Loudness(quiet), Speaker.Loudness([.. talk.Select(s => (short)(s * 5))])));
     }
+
+    [Fact]
+    public void How_loud_it_is_goes_from_nothing_to_one() => Assert.Equal((0, 1), (Speaker.Loudness(new short[1000]), Speaker.Loudness([.. Enumerable.Repeat((short)15000, 1000)])));
 }

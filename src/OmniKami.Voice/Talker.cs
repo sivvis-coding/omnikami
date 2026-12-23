@@ -52,21 +52,22 @@ public sealed partial class Sentences
 {
     // A voice makes no sense of a couple of words by themselves, so they go with what follows.
     private const int Least = 20;
-    private int _from;
+    private string _said = "";
 
-    /// <param name="text">All of it, from the beginning.</param>
+    /// <param name="text">All of it, from the beginning. If it is another one, that is where it goes on.</param>
     /// <param name="whole">Nothing else is coming, so what is left is a sentence too.</param>
     /// <returns>Those that have been finished since the last time.</returns>
     public IEnumerable<string> Next(string text, bool whole)
     {
-        foreach (Match end in End().Matches(text, _from))
-            if (end.Index - _from >= Least) yield return Cut(end.Index + end.Length);
-        if (whole && text[_from..].Trim().Length > 0) yield return Cut(text.Length);
+        if (!text.StartsWith(_said, StringComparison.Ordinal)) _said = "";
+        foreach (Match end in End().Matches(text, _said.Length))
+            if (end.Index - _said.Length >= Least) yield return Cut(end.Index + end.Length);
+        if (whole && text[_said.Length..].Trim().Length > 0) yield return Cut(text.Length);
 
         string Cut(int to)
         {
-            var sentence = text[_from..to].Trim();
-            _from = to;
+            var sentence = text[_said.Length..to].Trim();
+            _said = text[..to].TrimEnd(); // the space after it may not be there the next time
             return sentence;
         }
     }

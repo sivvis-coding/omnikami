@@ -19,7 +19,7 @@ public sealed class WindowsMouth : IMouth
         try
         {
             _voice = New("SAPI.SpVoice");
-            _voice.Voice = (all.FirstOrDefault(t => t.Name == name) is { Name: not null } one ? one : all[0]).Token;
+            _voice.Voice = all.FirstOrDefault(t => t.Name == name, all[0]).Token;
         }
         catch (Exception e) { throw Explained(e); }
     }
@@ -69,7 +69,7 @@ public sealed class WindowsMouth : IMouth
     }
 
     private static dynamic New(string name) => Activator.CreateInstance(Type.GetTypeFromProgID(name, throwOnError: true)!)!;
-    private static VoiceException Explained(Exception e) => e as VoiceException ?? new($"Windows no me deja usar su voz. Detalle técnico: {e.Message}");
+    private static VoiceException Explained(Exception e) => e as VoiceException ?? new($"Windows no me deja usar esta voz. Prueba con otra. Detalle técnico: {e.Message}");
 
     public void Dispose() { } // Windows lets go of it by itself
 }

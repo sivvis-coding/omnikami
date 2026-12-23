@@ -53,6 +53,9 @@ public sealed class Listener(IMicrophone microphone, IEar ear, TimeSpan silence)
         void Ask() => (asked, work) = (last, ear.Understand(Between(from, last + Margin)));
         async Task Answer() => (text, until, work) = (await work!, asked, null);
 
+        // The player may have gone while this was on its way.
+        stop.ThrowIfCancellationRequested();
+        if (enough.IsCancellationRequested) return "";
         try
         {
             using (enough.Register(() => blocks.Writer.TryComplete()))

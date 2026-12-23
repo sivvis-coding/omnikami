@@ -105,10 +105,16 @@ public sealed class Stage : IDisposable
         var w = new WidgetWindow();
         w.DataContext = new WidgetModel(Hub, Voice, OnScreen, w.Leave, () => { }) { Glance = TimeSpan.FromMilliseconds(50) };
         Window = w;
+        Widget.Assistant.Blink = TimeSpan.Zero;
         w.Toggle();
         Settle();
         return this;
     }
+
+    public void Toggle() { ((WidgetWindow)Window!).Toggle(); Settle(); }
+
+    /// <summary>The first words of what is being said are on the screen.</summary>
+    public bool HalfSaid => Voice.Detail.Length > 0 && Handheld.Voice.Says.StartsWith(Voice.Detail);
 
     private static void OnScreen(Action a) { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }
 

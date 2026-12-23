@@ -48,7 +48,7 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 ## What leaves your machine
 
 - **What you publish**, once you have read it and said yes. It goes with your own GitHub account, through the [GitHub CLI](https://cli.github.com); OmniKami never sees your key.
-- **What you ask Claude**, only if you turn it on: the question in writing, what was said before it, the name of the game, how it runs and the trophy you are looking at, unless it is hidden. It goes to Anthropic through your own Claude Code, and counts against your own plan.
+- **What you ask Claude**, only if you turn it on: what the two of you say, in writing, the name of the game, how it runs and the trophy on that tab, unless it is hidden. It goes to Anthropic through your own Claude Code, which adds whose account it is, with its mail address, and which installation it comes from. Nothing that is on your disk goes along, and turning it off forgets what was said. It counts against your own plan. If it is a key that pays, or an account that pays for what it uses, OmniKami tells you first.
 - **Never your voice.** It is turned into words here, on the processor, and the sound is not kept. The microphone is open only while the screen says so.
 - Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech.
 

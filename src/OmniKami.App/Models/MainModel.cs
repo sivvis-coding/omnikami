@@ -218,5 +218,6 @@ public sealed partial class MainModel : ObservableObject
         _voice.Leave();
     }
 
-    public void MoveTab(int by) => (Screen as GameModel)?.MoveTab(by);
+    /// <returns>False if there are no tabs here.</returns>
+    public bool MoveTab(int by) { (Screen as GameModel)?.MoveTab(by); return InGame; }
 }

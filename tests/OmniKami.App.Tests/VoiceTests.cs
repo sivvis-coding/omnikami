@@ -22,8 +22,6 @@ public class VoiceTests
         return s;
     }
 
-    private static void Toggle(Stage s) { ((WidgetWindow)s.Window!).Toggle(); s.Settle(); }
-
     private static IReadOnlyList<Report> Noted(Stage s) => s.Hub.Reports.Pending();
 
     // --- noting something from a game ---
@@ -52,7 +50,7 @@ public class VoiceTests
         using var s = Playing();
         s.Handheld.Voice.Speed = 5; // the silence would take a while
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
+        s.Until(() => s.HalfSaid);
         s.Press(Pad.A);
         s.Until(() => !s.Handheld.Voice.IsOpen);
         s.Until(() => Noted(s).Count == 1);
@@ -64,7 +62,7 @@ public class VoiceTests
         using var s = Playing();
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
+        s.Until(() => s.HalfSaid);
         s.Press(Pad.Right, Pad.Down);
         Assert.Equal("FirstButton", s.Focused!.Name); // it is not even there for the A button
         s.Press(Pad.B);
@@ -82,12 +80,12 @@ public class VoiceTests
         using var s = Playing();
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
-        Toggle(s);
+        s.Until(() => s.HalfSaid);
+        s.Toggle();
         s.Until(() => !s.Handheld.Voice.IsOpen);
         s.Until(() => Noted(s).Count == 1);
         Assert.False(s.Handheld.Voice.Loaded);
-        Toggle(s);
+        s.Toggle();
         Assert.False(s.Widget.Hearing);
         Assert.True(s.Window!.IsVisible); // what was going on does not close it again
     }
@@ -100,11 +98,11 @@ public class VoiceTests
         s.Handheld.Voice.Speed = 5;
         s.Handheld.Voice.Thinking = understand.Wait;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("El juego") && s.Voice.Level > .3); // in the second half
+        s.Until(() => s.HalfSaid && s.Voice.Level > .3); // in the second half
         understand.Reset();
-        Toggle(s);
+        s.Toggle();
         s.Until(() => !s.Handheld.Voice.IsOpen);
-        Toggle(s);
+        s.Toggle();
         s.Press(Pad.Y, Pad.B); // B is about the new one
         Assert.Empty(Noted(s));
         understand.Set();
@@ -139,7 +137,7 @@ public class VoiceTests
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y); // the same as the first button: again
         s.Until(() => s.Voice.Level > .3);
-        Toggle(s);
+        s.Toggle();
         s.Until(() => told == "Instala eso.");
     }
 
@@ -156,7 +154,7 @@ public class VoiceTests
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y);
         s.Until(() => s.Voice.Level > .3);
-        Toggle(s);
+        s.Toggle();
         s.Until(() => told.StartsWith("No he podido apuntarlo."));
     }
 
@@ -187,9 +185,9 @@ public class VoiceTests
         s.Until(() => s.Voice.Percent == 43);
         Assert.True(s.Voice.Fetching);
         s.Shot("voice-fetching");
-        Toggle(s);
+        s.Toggle();
         s.Until(() => !s.Widget.Hearing);
-        Toggle(s);
+        s.Toggle();
         s.Press(Pad.Y);
         s.Until(() => s.Voice.Fetching);
         arrives.SetResult();
@@ -292,7 +290,7 @@ public class VoiceTests
         s.Handheld.Voice.Speed = 5;
         s.Handheld.Voice.Thinking = understand.Wait;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("El juego") && s.Voice.Level > .3);
+        s.Until(() => s.HalfSaid && s.Voice.Level > .3);
         understand.Reset();
         s.Press(Pad.A); // that is all
         s.Until(() => !s.Handheld.Voice.IsOpen && !s.Voice.Open);
@@ -306,6 +304,25 @@ public class VoiceTests
         s.Until(() => Noted(s).Count == 2);
         Assert.StartsWith("El juego", Noted(s)[0].Text);
         Assert.Equal("Y ahora no se oye nada.", Noted(s)[1].Text);
+    }
+
+    [AvaloniaTheory, InlineData(Pad.LB), InlineData(Pad.RB)]
+    public void Where_there_are_no_tabs_their_buttons_do_not_move_anything(Pad shoulder)
+    {
+        using var s = Later("El mapa no carga.");
+        s.Handheld.GitHubSays = _ => throw new InvalidOperationException("Nobody said yes.");
+        foreach (var ask in new[] { s.Reports.DeleteCommand, s.Reports.PublishCommand })
+        {
+            ask.Execute(null);
+            s.Settle();
+            s.Press(shoulder, Pad.A);
+            Assert.Equal(Doing.Nothing, s.Reports.Doing);
+            Assert.Single(Noted(s));
+        }
+        s.Press(Pad.B, Pad.B);
+        Assert.IsType<LibraryModel>(s.Main.Screen);
+        s.Press(Pad.Right, shoulder, Pad.A);
+        Assert.Equal("Plain", s.Game.Name);
     }
 
     [AvaloniaFact]
@@ -399,7 +416,7 @@ public class VoiceTests
         using var s = Later("El mapa no carga dentro de una casa.");
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.Y);
-        s.Until(() => s.Voice.Detail.StartsWith("El juego"));
+        s.Until(() => s.HalfSaid);
         s.Main.Away(); // something else has come to the front
         s.Until(() => !s.Reports.IsTalking);
         Assert.False(s.Handheld.Voice.IsOpen);

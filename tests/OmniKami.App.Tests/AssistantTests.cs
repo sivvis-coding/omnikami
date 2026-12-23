@@ -28,20 +28,18 @@ public class AssistantTests
     private static void TurnOn(Stage s) { s.Press(Pad.A); s.Until(() => It(s).Title == "¿Qué quieres saber?"); }
     private static AssistantModel It(Stage s) => s.Widget.Assistant;
     private static bool Answered(Stage s) => It(s) is { Awake: false, Left.Text: "Repetir" };
-    private static void Toggle(Stage s) { ((WidgetWindow)s.Window!).Toggle(); s.Settle(); }
 
     [AvaloniaFact]
     public void Does_nothing_until_the_player_says_so_knowing_what_is_sent()
     {
         using var s = There(on: false);
-        Assert.Contains("Se envía a Anthropic", It(s).Text);
-        Assert.Contains("Gasta de tu plan", It(s).Text);
+        foreach (var what in new[] { "A Anthropic le llega", "gasta de tu plan", "lo que habláis", "con su correo" }) Assert.Contains(what, It(s).Text);
         Assert.Equal((0, 0), (s.Handheld.Claudes, s.Handheld.Voice.TimesOpened));
         s.Shot("assistant-off");
         TurnOn(s);
         Assert.Equal((0, 0), (s.Handheld.Claudes, s.Handheld.Voice.TimesOpened)); // nor then, until there is a question
         s.Press(Pad.Down, Pad.Right, Pad.A);
-        Assert.Contains("Se envía a Anthropic", It(s).Text);
+        Assert.Contains("A Anthropic le llega", It(s).Text);
     }
 
     [AvaloniaFact]
@@ -65,7 +63,7 @@ public class AssistantTests
         s.Press(Pad.A);
         s.Until(() => s.Voice.Open);
         s.Until(() => Answered(s) && !s.Widget.Hearing);
-        Assert.Contains("Ponle el l", read);
+        Assert.Contains($"Tú: {Answer}", read);
         s.Press(Pad.Down, Pad.Right, Pad.A);
         Assert.Equal(("¿Qué quieres saber?", "MainButton"), (It(s).Title, s.Focused!.Name)); // twice by mistake does not turn it off
     }
@@ -76,7 +74,7 @@ public class AssistantTests
         using var s = There();
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.A);
-        s.Until(() => s.Voice.Detail.StartsWith("¿Por"));
+        s.Until(() => s.HalfSaid);
         s.Press(Pad.A); // enough
         s.Until(() => It(s).Talking);
         s.Press(Pad.B);
@@ -116,13 +114,13 @@ public class AssistantTests
         using var s = There();
         s.Handheld.Voice.Speed = 5;
         s.Press(Pad.A);
-        s.Until(() => s.Voice.Detail.StartsWith("¿Por"));
+        s.Until(() => s.HalfSaid);
         if (when != "listening") { s.Press(Pad.A); s.Until(() => It(s).Thinking); }
         if (when == "talking") s.Until(() => It(s).Talking);
-        Toggle(s);
+        s.Toggle();
         s.Until(() => s.Handheld is { Claudes: 0, Voice: { IsOpen: false, Loaded: false }, Mouth.Loaded: false });
         int said = s.Handheld.Mouth.Said.Count;
-        Toggle(s);
+        s.Toggle();
         s.Settle();
         Assert.Equal((false, false, "Hablar"), (It(s).Awake, s.Widget.Hearing, It(s).Main.Text));
         Assert.Equal(said, s.Handheld.Mouth.Said.Count);
@@ -130,27 +128,85 @@ public class AssistantTests
     }
 
     [AvaloniaFact]
-    public void Says_what_is_missing()
+    public void Says_what_is_missing_until_it_is_there()
     {
         using var s = There(on: false);
         var writes = s.Handheld.ClaudeWrites;
         s.Handheld.ClaudeWrites = null;
         s.Press(Pad.A);
-        s.Until(() => It(s).Text.Contains("winget install Anthropic.ClaudeCode"));
+        s.Until(() => It(s).Title == "Me falta Claude Code");
+        Assert.Contains("winget install Anthropic.ClaudeCode", It(s).Text);
         s.Shot("assistant-missing");
+        // Following the steps takes the player away from here, and back.
+        s.Toggle();
+        s.CloseGame();
+        s.Toggle();
+        Assert.Equal("Me falta Claude Code", It(s).Title);
         (s.Handheld.ClaudeWrites, s.Handheld.ClaudeStatus) = (writes, """{"loggedIn":false,"authMethod":"none"}""");
         s.Press(Pad.A);
         s.Until(() => It(s).Title == "Falta entrar en tu cuenta");
-        s.Handheld.ClaudeStatus = """{"loggedIn":true,"authMethod":"api_key"}""";
+        s.Handheld.ClaudeStatus = """{"loggedIn":true,"authMethod":"claude.ai"}""";
         s.Press(Pad.A);
-        s.Until(() => It(s).Text.Contains("ANTHROPIC_API_KEY"));
-        Assert.Equal("Me vale", It(s).Main.Text); // it may be what the player wants, but not without knowing it
-        s.Press(Pad.A);
-        Assert.Equal("Hablar", It(s).Main.Text);
+        s.Until(() => It(s).Main.Text == "Hablar");
         s.Handheld.ClaudeWrites = null; // and one day it is no longer there
         s.Press(Pad.A);
-        s.Until(() => It(s).Text.StartsWith("No encuentro Claude Code"));
+        s.Until(() => It(s).Title == "Me falta Claude Code");
         Assert.Equal(0, s.Handheld.Voice.TimesOpened);
+        s.Press(Pad.Down, Pad.Right, Pad.A);
+        Assert.Equal("Activar", It(s).Main.Text);
+    }
+
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public void Somebody_else_does_not_pay_without_the_player_knowing(bool later)
+    {
+        using var s = There(on: later);
+        const string plan = """{"loggedIn":true,"authMethod":"claude.ai"}""", key = """{"loggedIn":true,"authMethod":"api_key"}""";
+        s.Handheld.ClaudeStatus = key;
+        s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering(Answer).Prepend("""{"type":"system","subtype":"init","apiKeySource":"ANTHROPIC_API_KEY"}""");
+        void Found()
+        {
+            s.Press(Pad.A);
+            s.Until(() => It(s).Title == "Ojo, esto no va con tu plan");
+            Assert.Equal(("Mirar otra vez", "Me vale"), (It(s).Main.Text, It(s).Left!.Text)); // not by pressing twice by mistake
+            Assert.Empty(s.Handheld.Mouth.Said);
+            s.Settle();
+        }
+        Found();
+        s.Shot("assistant-apart");
+        Found();
+        s.Press(Pad.Down, Pad.A); // that is all right
+        s.Press(Pad.A);
+        s.Until(() => Answered(s));
+        s.ShowWidget(); // as if the app had been opened again
+        s.Press(Pad.LB, Pad.A);
+        s.Until(() => Answered(s));
+
+        // Turned on again, it is the plan again.
+        s.Press(Pad.Down, Pad.Right, Pad.A);
+        s.Press(Pad.Down, Pad.Right, Pad.A);
+        s.Handheld.ClaudeStatus = plan;
+        s.Handheld.Mouth.Said.Clear();
+        TurnOn(s);
+        Found();
+    }
+
+    [AvaloniaFact]
+    public void Turning_it_off_forgets_what_was_said()
+    {
+        using var s = There();
+        string read = "";
+        var writes = s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering(Answer); };
+        s.Press(Pad.A);
+        s.Until(() => Answered(s));
+        s.Handheld.ClaudeWrites = null;
+        s.Press(Pad.A);
+        s.Until(() => It(s).Title == "Me falta Claude Code");
+        s.Press(Pad.Down, Pad.Right, Pad.A);
+        s.Handheld.ClaudeWrites = writes;
+        TurnOn(s);
+        s.Press(Pad.A);
+        s.Until(() => Answered(s));
+        Assert.DoesNotContain("Jugador:", read);
     }
 
     [AvaloniaFact]
@@ -175,14 +231,26 @@ public class AssistantTests
     }
 
     [AvaloniaFact]
+    public void The_connection_may_be_lost_while_it_talks()
+    {
+        using var s = There();
+        // What Claude Code writes then: it begins another answer.
+        s.Handheld.ClaudeWrites = _ => [.. DemoHandheld.Answering("Va a tirones porque pides sesenta y no llega. Ponle un límite.").SkipLast(1), .. DemoHandheld.Answering("Pides mucho.")];
+        s.Press(Pad.A);
+        s.Until(() => Answered(s));
+        Assert.Equal("Pides mucho.", It(s).Text);
+        Assert.Equal(["Va a tirones porque pides sesenta y no llega.", "Pides mucho."], s.Handheld.Mouth.Said);
+    }
+
+    [AvaloniaFact]
     public void Without_a_voice_it_can_still_be_read()
     {
         using var s = There();
-        s.Handheld.AllVoices.Clear();
+        s.Handheld.AllVoices = () => [];
         s.Press(Pad.A);
         s.Until(() => Answered(s));
         Assert.Equal((Answer, "Windows no tiene ninguna voz en español."), (It(s).Text, s.Widget.Toast));
-        s.Handheld.AllVoices.Add("Helena");
+        s.Handheld.AllVoices = () => ["Helena"];
         s.Handheld.Mouth.Sounding = () => throw new Voice.VoiceException("Conecta unos altavoces.");
         s.Press(Pad.A);
         s.Until(() => s.Widget.Toast == "Conecta unos altavoces.");
@@ -219,7 +287,7 @@ public class AssistantTests
         s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering(Answer); };
         s.Press(Pad.A);
         s.Until(() => Answered(s));
-        Assert.Contains("Ning\\u00FAn juego abierto", read);
+        Assert.Contains("Ningún juego abierto", read);
 
         s.StartGame("Full");
         s.Press(Pad.RB, Pad.RB); // the trophies, on the one that shows nothing until the player wants to
@@ -249,6 +317,71 @@ public class AssistantTests
         s.Handheld.Voice.Speed = 50;
         s.Until(() => !s.Window!.IsVisible);
         Assert.Single(s.Hub.Reports.Pending());
+    }
+
+    [AvaloniaTheory, InlineData("answer"), InlineData("voices"), InlineData("mouth")]
+    public void What_is_on_its_way_does_not_talk_over_the_player(string late)
+    {
+        using var s = There();
+        using var wait = new ManualResetEventSlim();
+        var voices = s.Handheld.AllVoices;
+        int waiting = 0;
+        void Wait() { Interlocked.Increment(ref waiting); wait.Wait(); }
+        if (late == "answer") s.Handheld.ClaudeWrites = _ => { Wait(); return DemoHandheld.Answering(Answer); };
+        else s.Handheld.AllVoices = () => { Wait(); return voices(); };
+        if (late == "voices") s.Press(Pad.Down); // to choose one of them
+        s.Press(Pad.A);
+        s.Until(() => waiting > 0);
+        s.Handheld.Voice.Speed = 1;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Open);
+        wait.Set();
+        for (int i = 0; i < 40; i++) { Thread.Sleep(5); s.Settle(); }
+        Assert.True(s.Handheld.Voice.IsOpen);
+        Assert.Empty(s.Handheld.Mouth.Said);
+        Assert.False(It(s).Talking);
+    }
+
+    [AvaloniaFact]
+    public void The_main_button_does_not_do_what_it_has_just_become()
+    {
+        using var s = There();
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.A);
+        s.Until(() => It(s).Talking);
+        It(s).Blink = TimeSpan.FromHours(1);
+        s.Press(Pad.A); // it was to make it stop thinking
+        Assert.True(It(s).Talking);
+        s.Handheld.Voice.Speed = 50;
+        s.Until(() => Answered(s));
+        s.Press(Pad.A); // and this one to make it quiet
+        Assert.False(s.Widget.Hearing);
+        It(s).Blink = TimeSpan.Zero;
+        s.Press(Pad.A);
+        Assert.True(s.Widget.Hearing);
+    }
+
+    [AvaloniaFact]
+    public void On_another_tab_B_stops_what_can_be_heard_and_then_gives_the_game_back()
+    {
+        using var s = There();
+        using var wait = new ManualResetEventSlim();
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.A);
+        s.Until(() => It(s).Talking);
+        s.Press(Pad.RB);
+        Assert.True(It(s).Talking); // it can be listened to while looking at the FPS
+        s.Press(Pad.B);
+        Assert.Equal((true, false), (s.Window!.IsVisible, It(s).Talking));
+
+        s.Until(() => Answered(s));
+        s.Handheld.ClaudeWrites = _ => { wait.Wait(); return DemoHandheld.Answering(Answer); };
+        s.Press(Pad.LB, Pad.A);
+        s.Until(() => It(s).Thinking);
+        s.Press(Pad.RB, Pad.B);
+        Assert.False(s.Window.IsVisible);
+        wait.Set();
+        s.Until(() => s.Handheld.Claudes == 0);
     }
 
     [AvaloniaFact]

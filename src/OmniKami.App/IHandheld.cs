@@ -119,7 +119,7 @@ public sealed class WindowsHandheld : IHandheld
         if (Tool.Find("claude.exe", [Under(Environment.SpecialFolder.UserProfile, @".local\bin"), .. winget]) is not { } claude) return null;
         // In a folder with nothing in it, so there is nothing around for it to read. Away from the screen, because Windows may want to
         // look at the program before starting it.
-        return Task.Run(() => Tool.Follow(claude, arguments, Path.Combine(DataFolder, "claude"), input, line, stop), stop);
+        return Task.Run(() => Tool.Follow(claude, arguments, Path.Combine(DataFolder, "claude"), input, line, stop, Assistant.Claude.Quietly), stop);
     }
 
     public Task<(int Code, string Output, string Error)>? GitHub(IReadOnlyList<string> arguments, string input) =>

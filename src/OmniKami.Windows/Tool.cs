@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
@@ -22,20 +23,16 @@ public static class Tool
     public static async Task<(int Code, string Output, string Error)> Run(
         string program, IEnumerable<string> arguments, string input, TimeSpan patience, CancellationToken stop, params (string Name, string Value)[] environment)
     {
-        using var process = Start(program, arguments, Path.GetDirectoryName(program)!, environment);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(patience);
+        var output = new StringBuilder();
         try
         {
-            var (output, error) = (process.StandardOutput.ReadToEndAsync(limit.Token), process.StandardError.ReadToEndAsync(limit.Token));
-            await Type(process, input, limit.Token).ConfigureAwait(false);
-            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
-            return (process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
+            var (code, error) = await Follow(program, arguments, Path.GetDirectoryName(program)!, Task.FromResult(input), line => output.AppendLine(line), limit.Token, environment).ConfigureAwait(false);
+            return (code, output.ToString(), error);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
-            process.Kill(entireProcessTree: true);
-            stop.ThrowIfCancellationRequested();
             return (-1, "", $"{Path.GetFileName(program)} no ha respondido en {patience.TotalSeconds:0} segundos.");
         }
     }
@@ -46,47 +43,38 @@ public static class Tool
     /// <param name="line">Called from another thread, one at a time.</param>
     /// <param name="stop">Ends it, whatever it is doing.</param>
     public static async Task<(int Code, string Error)> Follow(
-        string program, IEnumerable<string> arguments, string folder, Task<string> input, Action<string> line, CancellationToken stop)
+        string program, IEnumerable<string> arguments, string folder, Task<string> input, Action<string> line, CancellationToken stop, params (string Name, string Value)[] environment)
     {
-        Directory.CreateDirectory(folder);
-        using var process = Start(program, arguments, folder);
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        var start = new ProcessStartInfo(program, arguments)
+        {
+            WorkingDirectory = Directory.CreateDirectory(folder).FullName, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardInputEncoding = utf8, StandardOutputEncoding = utf8, StandardErrorEncoding = utf8,
+        };
+        foreach (var (name, value) in environment) start.Environment[name] = value;
+        using var process = Process.Start(start)!;
         try
         {
             var error = process.StandardError.ReadToEndAsync(stop);
             var reading = Task.Run(async () => { while (await process.StandardOutput.ReadLineAsync(stop).ConfigureAwait(false) is { } l) line(l); }, stop);
             // One that ends before being asked does not have to wait for the question.
-            if (await Task.WhenAny(input, reading).ConfigureAwait(false) == input) await Type(process, await input.ConfigureAwait(false), stop).ConfigureAwait(false);
+            if (await Task.WhenAny(input, reading).ConfigureAwait(false) == input)
+                try
+                {
+                    await process.StandardInput.WriteAsync((await input.ConfigureAwait(false)).AsMemory(), stop).ConfigureAwait(false);
+                    process.StandardInput.Close();
+                }
+                catch (IOException) { } // it has ended without reading it, and says why
             await reading.ConfigureAwait(false);
             await process.WaitForExitAsync(stop).ConfigureAwait(false);
             return (process.ExitCode, await error.ConfigureAwait(false));
         }
         catch
         {
-            process.Kill(entireProcessTree: true);
+            try { process.Kill(entireProcessTree: true); }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException or AggregateException) { } // it was leaving; what matters is why
             throw;
         }
-    }
-
-    private static Process Start(string program, IEnumerable<string> arguments, string folder, params (string Name, string Value)[] environment)
-    {
-        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        var start = new ProcessStartInfo(program, arguments)
-        {
-            WorkingDirectory = folder, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardInputEncoding = utf8, StandardOutputEncoding = utf8, StandardErrorEncoding = utf8,
-        };
-        foreach (var (name, value) in environment) start.Environment[name] = value;
-        return Process.Start(start)!;
-    }
-
-    private static async Task Type(Process process, string input, CancellationToken stop)
-    {
-        try
-        {
-            await process.StandardInput.WriteAsync(input.AsMemory(), stop).ConfigureAwait(false);
-            process.StandardInput.Close();
-        }
-        catch (IOException) { } // it has ended without reading it, and says why
     }
 }

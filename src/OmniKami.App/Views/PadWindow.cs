@@ -16,7 +16,8 @@ public abstract class PadWindow : Window
     /// <summary>Null means "start at the top".</summary>
     protected Point? LastFocus { get; set; }
 
-    protected abstract void ChangeTab(int by);
+    /// <returns>False if there is nowhere to go now.</returns>
+    protected abstract bool ChangeTab(int by);
     /// <summary>False if there is nowhere to go back to.</summary>
     protected abstract bool Back();
     /// <summary>What Y is for: the player wants to say something.</summary>
@@ -87,13 +88,13 @@ public abstract class PadWindow : Window
         else if (!writing && e.Key is Key.Y) { Talk(); e.Handled = true; }
     }
 
-    private void MoveTab(int by) { ChangeTab(by); StartAtTop(); }
-
-    /// <summary>What is on the screen is for something else now, even if there are buttons that are still there.</summary>
-    protected void StartAtTop()
+    private void MoveTab(int by)
     {
+        if (!ChangeTab(by)) return;
+        // What is on the screen is for something else now, even if there are buttons that are still there.
         LastFocus = null;
         FocusManager?.Focus(null);
+        Dispatcher.UIThread.Post(KeepFocus, DispatcherPriority.Background); // even if nothing has moved
     }
 
     private void KeepFocus()
