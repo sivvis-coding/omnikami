@@ -39,6 +39,13 @@ public sealed partial class PerformanceModel : ObservableObject
 
     [ObservableProperty] public partial string Headline { get; private set; } = "";
     [ObservableProperty] public partial string Detail { get; private set; } = "";
+    /// <summary>The number on the display, and whether there is one to show.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FpsText))] public partial string Fps { get; private set; } = "";
+    [ObservableProperty] public partial bool HasNumbers { get; private set; }
+    [ObservableProperty] public partial string CapText { get; private set; } = "";
+    [ObservableProperty] public partial IReadOnlyList<double> Recent { get; private set; } = [];
+    [ObservableProperty] public partial int? Wanted { get; private set; }
+    public string FpsText => $"{Fps} FPS";
     [ObservableProperty] public partial int Custom { get; private set; } = 45;
     [ObservableProperty] public partial Symptom? Symptom { get; private set; }
     [ObservableProperty] public partial bool CanUndo { get; private set; }
@@ -163,11 +170,13 @@ public sealed partial class PerformanceModel : ObservableObject
         {
             _stats = history[^1].Stats;
             var verdict = Diagnosis.Explain(history[^1], history);
-            Headline = $"Última partida: {_stats.AvgFps:0} FPS";
+            Headline = "Última partida";
+            Display(_stats, history[^1].FinalCap, history[^1].ChosenFps, []);
             Detail = verdict.Summary;
         }
         else
         {
+            HasNumbers = false;
             Headline = "Aún no lo he visto en marcha";
             Detail = "Elige los FPS, abre el juego y juega unos minutos. Yo mido mientras tanto.";
         }
@@ -208,16 +217,26 @@ public sealed partial class PerformanceModel : ObservableObject
         NothingToAdvise = Advice.Count == 0;
     }
 
+    private void Display(FrameStats stats, int? cap, int? wanted, IReadOnlyList<double> recent) =>
+        (HasNumbers, Fps, CapText, Wanted, Recent) = (true, $"{stats.AvgFps:0}", cap is { } c ? $"límite {c}" : "sin límite", wanted, recent);
+
     private void Describe(LiveState live)
     {
         if (live.Stats.Frames == 0)
         {
+            HasNumbers = false;
             Headline = "Midiendo…";
             Detail = live.Message.Length > 0 ? live.Message : "Vuelve al juego y dame unos segundos de partida.";
             return;
         }
-        var cap = live.Cap is { } c ? $" · límite {c}" : " · sin límite";
-        Headline = $"{live.Stats.AvgFps:0} FPS{cap}";
+        Display(live.Stats, live.Cap, live.Plan.Target, Session?.Recent(Views.Bars.Count) ?? []);
+        Headline = live switch
+        {
+            { Cap: null } => "Sin límite",
+            { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"Ajustado a {now}",
+            { Cap: { } now } when live.Stats.AvgFps < now * .97 => $"No llega a {now}",
+            _ => "Va estable",
+        };
         Detail = live switch
         {
             { Message.Length: > 0 } => live.Message,

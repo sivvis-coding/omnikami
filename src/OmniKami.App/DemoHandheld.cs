@@ -1,3 +1,4 @@
+using OmniKami.Games;
 using OmniKami.Performance;
 using OmniKami.Trophies;
 using OmniKami.Windows;
@@ -44,9 +45,10 @@ public sealed class DemoHandheld : IHandheld
     public static DemoHandheld Sample()
     {
         var d = new DemoHandheld();
-        d.Library.Add(new(3681010, "Nioh 3", Path.Combine(d.DataFolder, "Nioh3"), null));
-        d.Library.Add(new(1, "Otro juego", Path.Combine(d.DataFolder, "Other"), null));
-        d.Running.Add(new(1, Path.Combine(d.DataFolder, "Nioh3", "Nioh3.exe"), 1, true, true));
+        var games = GameCatalog.Load(GameHub.BuiltInGames()).Games.Where(g => g.SteamAppId is not null).OrderByDescending(g => g.Mods.Count).ToArray();
+        foreach (var g in games) d.Library.Add(new(g.SteamAppId!.Value, g.Name, Path.Combine(d.DataFolder, g.Id), null));
+        d.Library.Add(new(1, "Otro juego", Path.Combine(d.DataFolder, "other"), null));
+        if (games.Length > 0) d.Running.Add(new(1, Path.Combine(d.DataFolder, games[0].Id, games[0].Exe), 1, true, true));
         return d;
     }
 

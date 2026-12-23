@@ -1,13 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:m="using:OmniKami.App.Models" x:Class="OmniKami.App.Views.MainWindow" x:DataType="m:MainModel"
-        Title="OmniKami" Width="1280" Height="720" MinWidth="900" MinHeight="560" WindowState="Maximized"
+        xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.MainWindow" x:DataType="m:MainModel"
+        Title="OmniKami" Icon="/Assets/omnikami.ico" Width="1280" Height="720" MinWidth="900" MinHeight="560" WindowState="Maximized"
         XYFocus.NavigationModes="Enabled">
   <Grid RowDefinitions="*,Auto">
-    <ContentControl Content="{Binding Screen}" Margin="32,22,32,10" />
-    <Border Grid.Row="1" Background="{StaticResource Ink}" Padding="32,10">
+    <ContentControl Content="{Binding Screen}" />
+    <Border Grid.Row="1" Background="{x:Static v:Palette.Ink}" BorderBrush="{x:Static v:Palette.Mustard}" BorderThickness="0,4,0,0" Padding="32,9">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Name="Toast" Text="{Binding Toast}" Foreground="White" VerticalAlignment="Center" MaxLines="3" />
-        <TextBlock Grid.Column="1" Text="A elegir   ·   B volver   ·   LB / RB pestañas" Foreground="White" VerticalAlignment="Center" Margin="24,0,0,0" FontSize="16" />
+        <TextBlock Name="Toast" Text="{Binding Toast}" Foreground="White" FontWeight="Bold" VerticalAlignment="Center" MaxLines="3" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="24,0,0,0">
+          <Border Classes="pad"><TextBlock Text="A" /></Border><TextBlock Classes="hint" Text="elegir" />
+          <Border Classes="pad"><TextBlock Text="B" /></Border><TextBlock Classes="hint" Text="volver" />
+          <Border Classes="pad wide"><TextBlock Text="LB" /></Border><Border Classes="pad wide"><TextBlock Text="RB" /></Border><TextBlock Classes="hint" Text="pestañas" Margin="0" />
+        </StackPanel>
       </Grid>
     </Border>
   </Grid>

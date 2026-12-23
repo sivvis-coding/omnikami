@@ -1,14 +1,39 @@
-# OmniKami
+<h1 align="center">OmniKami オムニカミ</h1>
 
-One app for the ROG Xbox Ally X on Windows 11, driven with the gamepad:
+<p align="center">Make your games run well, mod them and finish their trophies, without leaving the sofa.<br>
+For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 
-- **Performance** – pick 30, 40, 60, any other number or no limit. It measures the game, holds a frame rate the handheld can really keep, and tells you what to change.
-- **Mods** – install and remove them, leaving the game exactly as it was.
-- **Trophies** – what you are missing, how to get it, and which one to go for next.
+![A game being measured and kept at a steady frame rate](docs/images/performance.png)
 
-It works with any game. A game with its own folder in [`games/`](games) gets tailored advice, and adding one needs no code.
+> **Early days.** It runs on Windows 11 and reads a real Radeon driver, but it **has not been tested on the handheld yet**. Advice nobody has tried on it says so. The interface is in Spanish for now.
 
-> **Early days.** This is being built in the open and has not been tested on the handheld yet.
+## What it does
+
+**性能 Performance.** Pick 30, 40, 60, any other number or no limit. OmniKami measures the frames while you play. If the game cannot hold your choice, it settles on one it can really keep, and climbs back when things improve. Tell it what bothers you, *it looks blurry* or *it stutters*, and it answers with what to change and why: the game's own settings, RIS, RSR, AFMF, OptiScaler or Lossless Scaling. What it can change itself is one button away.
+
+**改造 Mods.** Download a mod from its page and OmniKami finds it, checks it and installs it. Removing it leaves the game as it was. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
+
+**実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
+
+| | |
+|---|---|
+| ![The guide for a trophy](docs/images/trophies.png) | ![The games on this machine](docs/images/library.png) |
+
+## Any game, and adding one needs no code
+
+Every game works from the start: limit, measuring, driver options, mods and trophies. A folder in [`games/`](games) adds the rest: its graphics options, tailored advice, recommended mods and trophy guides. It is only data, and [the guide](docs/add-a-game.md) is short enough to hand to an AI assistant.
+
+## Everything can be undone
+
+- The original is written to disk **before** the driver, a settings file or a game folder is touched. If the app or the machine dies, it is put back the next time.
+- The driver goes back to how it was when the game closes.
+- Nothing leaves your machine. The only request is to Steam's public trophy list, without saying who you are.
+
+## Try it
+
+Download `OmniKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases). Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `OmniKami.exe --demo`.
+
+To measure, Windows asks for a permission once. OmniKami explains it and adds your user to the *Performance Log Users* group. You have to sign out and in again afterwards.
 
 ## Build
 
@@ -16,8 +41,13 @@ Needs the .NET 10 SDK.
 
 ```
 dotnet test
+dotnet run --project src/OmniKami.App -- --demo
 ```
 
-## About
+It is a modular monolith: one program made of modules that cannot reach into each other, and tests that make sure of it. [`AGENTS.md`](AGENTS.md) is the map.
 
-A personal project, not related to any other product called Omni, nor to ASUS, AMD, Valve or any game studio. MIT licensed.
+## Thanks
+
+[PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. Typefaces: Dela Gothic One, Zen Maru Gothic and DSEG.
+
+A personal project, not related to any other product called Omni, nor to ASUS, AMD, Valve or any game studio. [MIT](LICENSE) licensed.

@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:m="using:OmniKami.App.Models" x:Class="OmniKami.App.Views.ModsView" x:DataType="m:ModsModel">
+             xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.ModsView" x:DataType="m:ModsModel">
   <UserControl.Resources>
     <DataTemplate x:Key="Mod" DataType="m:ModCard">
       <Border Classes="card" Margin="0,0,0,12">
@@ -7,9 +7,9 @@
           <StackPanel Spacing="3">
             <TextBlock Classes="title" Text="{Binding Name}" /><TextBlock Text="{Binding What}" />
             <TextBlock Classes="note" Text="{Binding Risk}" IsVisible="{Binding HasRisk}" />
-            <TextBlock Text="{Binding State}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding State}" Classes="strong" />
           </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="18,0,0,0">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center" Margin="18,0,0,0">
             <Button Content="Abrir página" Command="{Binding OpenCommand}" IsVisible="{Binding CanOpen}" />
             <Button Classes="main" Content="{Binding InstallText}" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" />
             <Button Content="Quitar" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
@@ -18,15 +18,15 @@
       </Border>
     </DataTemplate>
   </UserControl.Resources>
-  <ScrollViewer Padding="6">
+  <ScrollViewer Padding="12">
     <StackPanel Spacing="14">
       <Border Classes="card" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Warning}" /></Border>
       <StackPanel Spacing="10" IsVisible="{Binding HasRecommended}">
-        <TextBlock Classes="title" Text="Recomendados para este juego" />
+        <v:Heading Seal="推奨" Text="Recomendados para este juego" />
         <ItemsControl ItemsSource="{Binding Recommended}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
       <StackPanel Spacing="10" IsVisible="{Binding HasOthers}">
-        <TextBlock Classes="title" Text="Otros, instalados o en tus Descargas" />
+        <v:Heading Seal="その他" Text="Otros, instalados o en tus Descargas" />
         <ItemsControl ItemsSource="{Binding Others}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
       <TextBlock IsVisible="{Binding Empty}" Text="No hay mods recomendados para este juego. Descarga uno en .zip, .7z o .rar y aparecerá aquí para instalarlo." />

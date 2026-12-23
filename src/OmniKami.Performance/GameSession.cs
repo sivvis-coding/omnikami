@@ -86,6 +86,9 @@ public sealed class GameSession
     /// <summary>Everything measured so far, as one.</summary>
     public FrameStats Overall { get { lock (_lock) return FrameStats.Combine(_history); } }
 
+    /// <summary>Average FPS of the last windows, oldest first.</summary>
+    public IReadOnlyList<double> Recent(int count) { lock (_lock) return [.. _history.TakeLast(count).Select(s => s.AvgFps)]; }
+
     public Session Snapshot()
     {
         lock (_lock)

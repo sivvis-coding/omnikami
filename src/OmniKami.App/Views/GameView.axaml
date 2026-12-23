@@ -1,12 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.GameView" x:DataType="m:GameModel">
-  <Grid RowDefinitions="Auto,*">
+  <Grid RowDefinitions="Auto,*" Margin="32,18,32,8">
     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
       <TextBlock Classes="big" Text="{Binding Name}" MaxLines="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="6">
-        <Button Content="Rendimiento" Classes.chosen="{Binding Tab, Converter={x:Static v:Is.Zero}}" Click="Go" Tag="0" />
-        <Button Content="Mods" Classes.chosen="{Binding Tab, Converter={x:Static v:Is.One}}" Click="Go" Tag="1" />
-        <Button Content="Trofeos" Classes.chosen="{Binding Tab, Converter={x:Static v:Is.Two}}" Click="Go" Tag="2" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" Margin="6,6,6,10">
+        <Button Classes.chosen="{Binding Tab, Converter={x:Static v:Is.Zero}}" Click="Go" Tag="0" AutomationProperties.Name="Rendimiento"><StackPanel Orientation="Horizontal" Spacing="9"><TextBlock Text="性能" FontSize="20" /><TextBlock Text="Rendimiento" /></StackPanel></Button>
+        <Button Classes.chosen="{Binding Tab, Converter={x:Static v:Is.One}}" Click="Go" Tag="1" AutomationProperties.Name="Mods"><StackPanel Orientation="Horizontal" Spacing="9"><TextBlock Text="改造" FontSize="20" /><TextBlock Text="Mods" /></StackPanel></Button>
+        <Button Classes.chosen="{Binding Tab, Converter={x:Static v:Is.Two}}" Click="Go" Tag="2" AutomationProperties.Name="Trofeos"><StackPanel Orientation="Horizontal" Spacing="9"><TextBlock Text="実績" FontSize="20" /><TextBlock Text="Trofeos" /></StackPanel></Button>
       </StackPanel>
     </Grid>
     <v:PerformanceView Grid.Row="1" DataContext="{Binding Performance}" IsVisible="{Binding $parent[UserControl].((m:GameModel)DataContext).Tab, Converter={x:Static v:Is.Zero}}" />

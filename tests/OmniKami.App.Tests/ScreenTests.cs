@@ -86,14 +86,17 @@ public class ScreenTests
         Assert.Equal("Midiendo…", s.Game.Performance.Headline);
         foreach (var f in s.Handheld.Play(22)) s.Hub.Session!.Add(f);
         s.Settle();
-        Assert.Contains("límite 40", s.Game.Performance.Headline);
+        Assert.Equal("Ajustado a 40", s.Game.Performance.Headline);
+        Assert.Equal("límite 40", s.Game.Performance.CapText);
         foreach (var f in s.Handheld.Play(6)) s.Hub.Session!.Add(f);
         s.Settle();
         Assert.StartsWith("No aguanta 60", s.Game.Performance.Detail);
         s.Shot("3-playing");
         foreach (var f in s.Handheld.Play(150)) s.Hub.Session!.Add(f);
         s.CloseGame();
-        Assert.StartsWith("Última partida: 4", s.Game.Performance.Headline);
+        Assert.Equal("Última partida", s.Game.Performance.Headline);
+        Assert.StartsWith("4", s.Game.Performance.Fps);
+        s.Shot("7-after");
         Assert.False(s.Handheld.Amd.State.Cap!.Value.On);
     }
 

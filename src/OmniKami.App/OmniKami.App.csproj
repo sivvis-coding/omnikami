@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>OmniKami</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('Assets/omnikami.ico')">Assets/omnikami.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- One file to download and open. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -21,6 +22,7 @@
     <!-- The game folders travel inside the program. -->
     <EmbeddedResource Include="../../games/**/*.json" LogicalName="games/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="OmniKami.App.Tests" />
+    <AvaloniaResource Include="Assets/*.ttf;Assets/*.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OmniKami.Games/OmniKami.Games.csproj" />

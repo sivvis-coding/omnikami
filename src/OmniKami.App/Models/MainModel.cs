@@ -7,6 +7,9 @@ namespace OmniKami.App.Models;
 public sealed record GameTile(KnownGame Game, bool Open, bool Installed)
 {
     public string Name => Game.Profile.Name;
+    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
+    // Always the same colour for the same game.
+    public Avalonia.Media.IBrush Colour => (Name.Sum(c => c) % 3) switch { 0 => Views.Palette.Vermilion, 1 => Views.Palette.Teal, _ => Views.Palette.Ink };
     public string State => Open ? "Abierto ahora" : !Installed ? "No instalado" : Game.Profile.Tailored ? "Con ficha propia" : "";
 }
 

@@ -13,7 +13,8 @@ public partial class MainWindow : Window
 {
     private readonly Gamepad _pad = new();
     private readonly DispatcherTimer _padTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private Point _lastFocus, _libraryFocus;
+    /// <summary>Null means "start at the top".</summary>
+    private Point? _lastFocus, _libraryFocus;
 
     public MainWindow()
     {
@@ -72,7 +73,7 @@ public partial class MainWindow : Window
         if (Model is not { } model) return;
         // A game starts at the top; the library, at the game you come from.
         model.PropertyChanging += (_, c) => { if (c.PropertyName == nameof(MainModel.Screen) && model.Screen is LibraryModel) _libraryFocus = _lastFocus; };
-        model.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(MainModel.Screen)) _lastFocus = model.Screen is LibraryModel ? _libraryFocus : default; };
+        model.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(MainModel.Screen)) _lastFocus = model.Screen is LibraryModel ? _libraryFocus : null; };
     }
 
     private void Shortcuts(object? sender, KeyEventArgs e)
@@ -84,18 +85,20 @@ public partial class MainWindow : Window
         else if (!writing && e.Key is Key.E or Key.PageDown) { MoveTab(1); e.Handled = true; }
     }
 
-    private void MoveTab(int by) { _lastFocus = new(0, 150); Model?.MoveTab(by); } // each tab starts at the top
+    private void MoveTab(int by) { _lastFocus = null; Model?.MoveTab(by); }
 
     private void KeepFocus()
     {
         if (FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } and InputElement { IsEffectivelyEnabled: true } and not Window) return;
-        var nearest = this.GetVisualDescendants().OfType<InputElement>()
+        var nearest = this.GetVisualDescendants().OfType<Control>()
             .Where(c => c is Button or ListBoxItem or TextBox && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && c.Bounds.Width > 0)
             .Where(c => c is not Button { TemplatedParent: not null }) // parts of scroll bars and the like
-            .MinBy(c => Distance(Center(c), _lastFocus));
+            .OrderBy(c => _lastFocus is { } last ? Distance(Center(c), last) : Top(c)).ThenBy(c => Center(c).X).FirstOrDefault();
         nearest?.Focus(NavigationMethod.Directional);
     }
 
     private Point Center(Visual v) => v.TranslatePoint(new(v.Bounds.Width / 2, v.Bounds.Height / 2), this) ?? default;
+    // The tabs are at the top of everything, but nobody comes to press them.
+    private double Top(Control c) => c is Button { Tag: string } ? double.MaxValue : Math.Round(Center(c).Y / 20);
     private static double Distance(Point a, Point b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
 }
