@@ -95,6 +95,33 @@ public class GameCatalogTests
         Assert.False(g.Tailored);
     }
 
+    [Fact]
+    public void Another_store_can_have_another_program_and_settings_file()
+    {
+        var game = new GameProfile
+        {
+            Id = "g", Name = "G", Exe = "G-Win64.exe", Settings = new("%APPDATA%/a.ini", SettingsFormat.Ini, new Dictionary<Option, OptionMap>()),
+            OtherVersions = [new("G-WinGDK.exe", "%APPDATA%/b.ini"), new("G-Epic.exe")],
+        };
+        Assert.Equal(["G-Win64.exe", "G-WinGDK.exe", "G-Epic.exe"], game.Exes);
+        Assert.Equal(["%APPDATA%/a.ini", "%APPDATA%/b.ini"], game.SettingsPaths(null));
+        Assert.Equal(["%APPDATA%/b.ini", "%APPDATA%/a.ini"], game.SettingsPaths("g-wingdk.exe"));
+        Assert.Equal(["%APPDATA%/a.ini", "%APPDATA%/b.ini"], game.SettingsPaths("G-Epic.exe"));
+        Assert.Empty(GameProfile.Generic("x", "", 1).Exes);
+    }
+
+    [Theory]
+    [InlineData("""{"exe":"dir/G.exe"}""", "otherVersions[0].exe")]
+    [InlineData("""{"exe":"G2.exe","settingsPath":"C:/Windows/win.ini"}""", "otherVersions[0].settingsPath")]
+    [InlineData("""{"exe":"G2.exe","settingsPath":"%APPDATA%/../x.ini"}""", "otherVersions[0].settingsPath")]
+    [InlineData("""{"exe":"G2.exe","settingsPath":"%APPDATA%/x.exe"}""", "otherVersions[0].settingsPath")]
+    public void Other_versions_are_held_to_the_same_rules(string version, string field)
+    {
+        var json = $$"""{"id":"g","name":"G","exe":"G.exe","otherVersions":[{{version}}],"settings":{"path":"%APPDATA%/a.ini","format":"ini","options":{"shadows":{"key":"A/B","values":["0"]} } } }""";
+        var errors = GameCatalog.Load([new GameFolder("g", f => f == "game.json" ? json : null)]).Errors;
+        Assert.Contains(errors, e => e.Field == field);
+    }
+
     // --- the real folders and their schemas ---
 
     private static string Root()
@@ -118,6 +145,7 @@ public class GameCatalogTests
     [InlineData("game", typeof(SettingsFile), "/properties/settings")]
     [InlineData("game", typeof(OptionMap), "/$defs/option")]
     [InlineData("game", typeof(RecipeStep), "/$defs/step")]
+    [InlineData("game", typeof(OtherVersion), "/properties/otherVersions/items")]
     [InlineData("game", typeof(When), "/$defs/step/properties/when")]
     [InlineData("mods", typeof(ModInfo), "/properties/mods/items")]
     [InlineData("trophies", typeof(TrophyGuide), "/properties/trophies/additionalProperties")]

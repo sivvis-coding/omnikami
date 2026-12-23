@@ -46,7 +46,7 @@ public class ModuleTests
                      from name in names
                      where text.Contains(name, StringComparison.OrdinalIgnoreCase)
                      select $"{Path.GetRelativePath(Root, file)}: {name}";
-        Assert.Empty(guilty);
+        Assert.True(!guilty.Any(), "src/ must work for any game, so it cannot name one. Move what is specific to games/<id>/:\n" + string.Join("\n", guilty));
     }
 
     [Fact]

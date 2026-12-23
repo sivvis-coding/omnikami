@@ -1,0 +1,388 @@
+{
+  "$schema": "../../schemas/trophies.schema.json",
+  "trophies": {
+    "LUMIERE": {
+      "name": "Lumière",
+      "how": "Termina el prólogo. Es parte de la historia: sale solo.",
+      "when": "Prólogo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "SPRING_MEADOWS": {
+      "name": "Spring Meadows",
+      "how": "Completa la zona «Praderas primaverales». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "FLYING_WATERS": {
+      "name": "Flying Waters",
+      "how": "Completa la zona «Aguas voladoras». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ANCIENT_SANCTUARY": {
+      "name": "Ancient Sanctuary",
+      "how": "Completa la zona «Santuario ancestral». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "GESTRAL_VILLAGE": {
+      "name": "Gestral Village",
+      "how": "Completa la zona «Aldea gestral». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ESQUIES_NEST": {
+      "name": "Esquie's Nest",
+      "how": "Completa la zona «Nido de Esquie». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 5",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "STONE_WAVE_CLIFFS": {
+      "name": "Stone Wave Cliffs",
+      "how": "Completa la zona «Acantilado Rompeolas». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 6",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "FORGOTTEN_BATTLEFIELD": {
+      "name": "Forgotten Battlefield",
+      "how": "Completa la zona «Campo de batalla olvidado». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 7",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "GRANDIS_STATION": {
+      "name": "Monoco's Station",
+      "how": "Completa la zona «Estación de Monoco». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 8",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "OLD_LUMIERE": {
+      "name": "Old Lumière",
+      "how": "Completa la zona «Vieja Lumière». Es parte de la historia: sale solo.",
+      "when": "Historia, zona 9",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "FIRST_AXON": {
+      "name": "First Axon",
+      "how": "Derrota a uno de los dos axones. Están en «Visages» y «Sirene», que se abren tras Vieja Lumière. Puedes elegir el orden, pero «Visages» es más fácil para empezar.",
+      "when": "Historia, acto 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "SECOND_AXON": {
+      "name": "Second Axon",
+      "how": "Derrota al axón que te quede, en «Visages» o «Sirene». Es parte de la historia.",
+      "when": "Historia, acto 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "MONOLITH": {
+      "name": "Monolith",
+      "how": "Llega al Monolito después de vencer a los dos axones. Es parte de la historia: sale solo.",
+      "when": "Historia, acto 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "PAINTRESS": {
+      "name": "Paintress",
+      "how": "Vence a la jefa del final del Monolito. Te da el picto «Painted Power», que permite pasar de 9999 de daño: equípalo cuanto antes.",
+      "when": "Historia, final del Monolito",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "BACK_TO_LUMIERE": {
+      "name": "Back to Lumière",
+      "how": "Sigue la historia después del Monolito. Sale solo.",
+      "when": "Historia, entre el acto 2 y el 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "THE_END": {
+      "name": "The End",
+      "how": "Llega al desenlace de la historia. Después puedes cargar la partida y seguir explorando para completar lo que falte.",
+      "when": "Final de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ESQUIE_UPGRADES": {
+      "name": "Plane, Train, and Submarine",
+      "how": "Todas llegan con la historia menos la de bucear, que se consigue al alcanzar el nivel de relación 6 con Esquie en el campamento.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "JOURNALS": {
+      "name": "Follow The Trail",
+      "how": "Reúne los 49 diarios, que brillan en azul claro. Uno necesita la llave «Old Key»: se cambia por una ficha en el tercer puesto de la izquierda, en el festival del prólogo. Desde la versión 1.5.0 también está en la zona final.",
+      "when": "Durante la historia o después",
+      "missable": false,
+      "source": "https://steamcommunity.com/games/1903340/announcements/detail/491585297311596634"
+    },
+    "NEVRON_QUESTS": {
+      "name": "Aiding the Enemy",
+      "how": "Completa las 10 misiones de los nevrones blancos y habla con cada uno hasta que no diga nada nuevo, o no contará. No los mates, salvo al que te lo pide en el acto 3: perderías una gran recompensa.",
+      "when": "Durante la historia o después",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "SIMON": {
+      "name": "Peace At Last",
+      "how": "Es el jefe más difícil, en «Renoir's Drafts», y hace falta bucear con Esquie. Tiene dos fases y elimina para siempre a los caídos: lleva lúminas que los revivan al instante. En la segunda, cerca de la mitad de vida, elimina a todo el equipo: remátalo de un gran golpe justo antes.",
+      "when": "Lo último, con el equipo al máximo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "GESTRAL_BEACH": {
+      "name": "Gestral Games",
+      "how": "Gana los 5 minijuegos de las zonas «Gestral Beach» del mapa. Se repiten sin límite. En el de la balsa basta con superar los dos primeros niveles.",
+      "when": "Durante la historia o después",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "CLEA": {
+      "name": "Clea",
+      "how": "Está al fondo de «Flying Manor», adonde se llega volando con Esquie. Se cura cuando te alcanza, así que esquiva todo lo que puedas. Es débil al daño de vacío.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ENDLESS_TOWER": {
+      "name": "“Endless”",
+      "how": "Gana los 33 combates de la torre: 11 pisos de 3, en los acantilados del suroeste. Hazlos poco a poco: también ayudan a conseguir casi todas las habilidades de Monoco.",
+      "when": "Acto 3 o después de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LOST_GESTRALS": {
+      "name": "Lost Gestrals",
+      "how": "Encuentra a los 9 gestrales pequeños repartidos por el mapa. El primero está de camino al Nido de Esquie; para los últimos hay que volar.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "SERPENPHARE": {
+      "name": "À On",
+      "how": "Vuela sobre «White Sands», al este del mapa. Absorbe tus PA y se llena de escudos: lleva habilidades que rompan escudos o recuperen PA, y esquiva su explosión.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "SPRONG": {
+      "name": "Sprong",
+      "how": "Es el gigante que está en el agua, al oeste de «Blades' Graveyard». Da el picto «Cheater», que permite jugar dos turnos seguidos y facilita los demás jefes opcionales.",
+      "when": "Hacia el final de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "PAINTING_WORKSHOP": {
+      "name": "Noir et Blanc",
+      "how": "Entra al taller por sus tres accesos. En cada uno, supera los saltos, recoge el objeto que te da el niño y colócalo en la estatua. Con los tres se abre la puerta del jefe.",
+      "when": "Durante la historia o después",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "SCIEL_RELATIONSHIP": {
+      "name": "Sciel",
+      "how": "Habla con ella en el campamento cada vez que haya una escena nueva. Lo que respondas da igual.",
+      "when": "Desde el acto 2; termina en el 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "MONOCO_RELATIONSHIP": {
+      "name": "Monoco",
+      "how": "Habla con él en el campamento cada vez que haya una escena nueva. Lo que respondas da igual.",
+      "when": "Desde el acto 2; termina en el 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "MAELLE_RELATIONSHIP": {
+      "name": "Maelle",
+      "how": "Habla con ella en el campamento. En la última escena, la del nivel 7, elige la opción de decir la verdad: si mientes, pierdes el logro y su último ataque de gradiente. Si te equivocas, carga un guardado anterior.",
+      "when": "Desde el acto 2; termina en el 3",
+      "missable": true,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LUNE_RELATIONSHIP": {
+      "name": "Lune",
+      "how": "Habla con ella en el campamento cada vez que haya una escena nueva. Lo que respondas da igual.",
+      "when": "Desde el acto 2; termina en el 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ESQUIE_RELATIONSHIP": {
+      "name": "Esquie",
+      "how": "Habla con él en el campamento cada vez que haya una escena nueva. Con el nivel 6 también aprende a bucear.",
+      "when": "Desde el acto 2; termina en el 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "WEAPON_FIRST_UPGRADE": {
+      "name": "Weapon Upgrade",
+      "how": "Tras Aguas voladoras, habla en el campamento con el personaje que mejora armas y sube una con materiales. Conseguir un arma repetida también la sube, pero no cuenta.",
+      "when": "Historia, después de la zona 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "WEAPON_FULL_UPGRADE": {
+      "name": "Weapon Mastery",
+      "how": "Sube un arma al nivel 33. El último nivel pide un «Perfect Chroma Catalyst», que dan seguro algunos jefes opcionales del final, como el Serpenfaro.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "FIRST_LUMINA_POINT": {
+      "name": "Lumina",
+      "how": "Tras Aguas voladoras, gasta un «Colour of Lumina» en el campamento, con el mismo personaje que mejora las armas.",
+      "when": "Historia, después de la zona 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LEVEL_33": {
+      "name": "Expeditioner",
+      "how": "Llega solo hacia la mitad de la historia. Basta con un personaje.",
+      "when": "Mitad de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LEVEL_66": {
+      "name": "Trailbreaker",
+      "how": "Basta con un personaje. Llega solo si haces zonas opcionales en el acto 3.",
+      "when": "Hacia el final",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LEVEL_99": {
+      "name": "Survivor",
+      "how": "Con todo lo demás hecho rondarás el 90. Para el resto, repite el combate contra el mercader gestral de «Renoir's Drafts», junto a la bandera «Golden Tree»: sin recibir daño da unos 2,1 millones de experiencia.",
+      "when": "Al final",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "GUSTAVE_OVERCHARGE": {
+      "name": "Overcharge",
+      "how": "Hazlo contra el mimo del prólogo: carga la Sobrecarga hasta 10 y úsala para romper su muro. Así sale a la vez que el logro del mimo.",
+      "when": "Prólogo",
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LUNE_STAINS": {
+      "name": "Perfect Flow",
+      "how": "Empieza con «Ice Lance» y alterna con «Immolation»: cada una gasta el borrón que deja la otra. Vale con las habilidades del principio.",
+      "when": "Desde la zona 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "MAELLE_STANCES": {
+      "name": "Synergy",
+      "how": "Primero marca al enemigo, por ejemplo disparándole con el picto «Marking Shots», de Aguas voladoras. Luego pon a Maelle en pose virtuosa y usa Perforación. «Last Chance» la pone en esa pose al momento.",
+      "when": "Desde la zona 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "SCIEL_FORETELL": {
+      "name": "Maximisation",
+      "how": "Lo más fácil es usar el arma «Chation», que cae en el Acantilado Rompeolas. Durante Crepúsculo, usa «Focused Foretell» para llegar a 20 de Augurio y gástalo de un solo ataque.",
+      "when": "Desde la zona 6",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "VERSO_PERFECTION": {
+      "name": "Perfection",
+      "how": "Usa «Perfect Break»: si provoca Ruptura, subes directamente al rango S. Recibir daño te baja de rango.",
+      "when": "Cuando Verso esté en el grupo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "MONOCO_WHEEL": {
+      "name": "Wheel Control",
+      "how": "Lleva una habilidad de cada máscara y usa siempre la que coincida con la rueda. Si te faltan PA, que otro personaje le dé un tinte de energía entre turnos.",
+      "when": "Acto 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "PETANK_ALPHA": {
+      "name": "Carreau Parfait",
+      "how": "Está en la gran explanada del este, adonde se llega volando. Persíguelo hacia el sur hasta su plataforma. Los petanks que invoca sí huyen: atúrdelos y acaba con ellos primero.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ALL_MONOCO_SKILLS": {
+      "name": "Feet Collection",
+      "how": "Monoco aprende al derrotar enemigos con él en el equipo: son 45 habilidades. Llévalo siempre, o recupera la mayoría en la Torre Infinita.",
+      "when": "Del acto 2 al final",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ALL_CHARACTERS": {
+      "name": "Expedition 33",
+      "how": "Sale solo cuando se une Monoco, el último del grupo.",
+      "when": "Historia, zona 8",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LVL3_GRADIENT_ATTACK": {
+      "name": "Chroma Proficiency",
+      "how": "Sube a nivel 7 la relación con un personaje para desbloquear su ataque. En un combate largo, llena la barra de gradiente hasta 3 gastando PA y úsalo.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ALL_SONGS": {
+      "name": "Connoisseur",
+      "how": "Hay dos discos delicados: el del mimo del prólogo y el de la escena del piano en el campamento, tras el primer axón. Si pierdes uno todavía puedes llegar a 33, porque hay uno repetido en la zona final. Si pierdes los dos, no.",
+      "when": "Durante la historia o después",
+      "missable": true,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "PAINT_CAGE": {
+      "name": "Paint Cage",
+      "how": "Dispara a los tres puntos de pintura que hay alrededor de la jaula. La primera está al empezar Aguas voladoras, con su explicación.",
+      "when": "Historia, zona 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "BREAK": {
+      "name": "Time to Spill Some Ink",
+      "how": "Llena la barra amarilla del enemigo y remata con una habilidad que provoque Ruptura. Puede salir ya contra el mimo del prólogo.",
+      "when": "Prólogo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "NO_DAMAGE_BOSS": {
+      "name": "Professional",
+      "how": "Los enemigos cromáticos cuentan como jefes; los mimos, no. Deja sin matar al Lancelier cromático de las Praderas primaverales y vuelve a por él cuando tengas mucho más nivel.",
+      "when": "Al final, si no sale antes",
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "OPTIONAL_CAMP": {
+      "name": "Curious",
+      "how": "En el campamento, usa la hoguera y elige ir a ver a los demás. Aparece a partir de Aguas voladoras.",
+      "when": "Historia, después de la zona 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "ESQUIE_UNLOCK": {
+      "name": "Legend",
+      "how": "Completa el Nido de Esquie. Es parte de la historia: sale solo.",
+      "when": "Historia, zona 5",
+      "missable": false,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    },
+    "LUMIERE_MIME": {
+      "name": "A Peculiar Encounter",
+      "how": "En la primera parte del prólogo, recorre la calle principal hasta el fondo sin bajar al muelle. Está a la derecha, junto al escenario con bailarines. Los mimos de otras zonas no cuentan; si se te pasa, tendrás que empezar otra partida.",
+      "when": "Prólogo, primera parte",
+      "missable": true,
+      "source": "https://www.powerpyx.com/clair-obscur-expedition-33-trophy-guide-roadmap/"
+    }
+  }
+}

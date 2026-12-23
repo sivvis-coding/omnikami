@@ -52,6 +52,19 @@ public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : 
         open(game);
     }
 
+    public string StartText => hub.Handheld.StartsWithWindows ? "Arrancar con Windows: sí" : "Arrancar con Windows: no";
+    public bool Starts => hub.Handheld.StartsWithWindows;
+    [RelayCommand]
+    private void ToggleStart()
+    {
+        hub.Handheld.StartsWithWindows = !hub.Handheld.StartsWithWindows;
+        OnPropertyChanged(nameof(StartText));
+        OnPropertyChanged(nameof(Starts));
+    }
+
+    public event Action? QuitAsked;
+    [RelayCommand] private void Quit() => QuitAsked?.Invoke();
+
     /// <summary>True if there was something to close.</summary>
     public bool Back() { if (!Choosing) return false; Choosing = false; return true; }
 }

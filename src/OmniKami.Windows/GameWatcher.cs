@@ -25,7 +25,7 @@ public static unsafe partial class GameWatcher
          from p in programs
          let name = System.IO.Path.GetFileName(p.Path.Replace('\\', '/'))
          where game.Profile.Exe.Length > 0
-             ? name.Equals(game.Profile.Exe, StringComparison.OrdinalIgnoreCase)
+             ? game.Profile.Exes.Contains(name, StringComparer.OrdinalIgnoreCase)
              : game.Folder is { } folder && Under(p.Path, folder) && !NotTheGame.Any(n => name.Contains(n, StringComparison.OrdinalIgnoreCase))
          orderby p.InFront descending, p.HasWindow descending, p.Memory descending
          select new RunningGame(game, p.Id, p.Path, p.InFront)).FirstOrDefault();

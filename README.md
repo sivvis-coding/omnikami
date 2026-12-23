@@ -7,6 +7,16 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 
 > **Early days.** It runs on Windows 11 and reads a real Radeon driver, but it **has not been tested on the handheld yet**. Advice nobody has tried on it says so. The interface is in Spanish for now.
 
+<img align="right" width="230" src="docs/images/widget.png" alt="The widget: frame rate, limit and advice in a panel on the right of the screen">
+
+## A widget over your game
+
+Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, and the trophy you are after with its guide. **B** takes you back to playing.
+
+It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time OmniKami waits by the clock. It can start with Windows if you ask it to.
+
+Games in *exclusive* full screen cannot be covered. Borderless works.
+
 ## What it does
 
 **性能 Performance.** Pick 30, 40, 60, any other number or no limit. OmniKami measures the frames while you play. If the game cannot hold your choice, it settles on one it can really keep, and climbs back when things improve. Tell it what bothers you, *it looks blurry* or *it stutters*, and it answers with what to change and why: the game's own settings, RIS, RSR, AFMF, OptiScaler or Lossless Scaling. What it can change itself is one button away.

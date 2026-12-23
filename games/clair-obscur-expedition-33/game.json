@@ -1,0 +1,83 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "clair-obscur-expedition-33",
+  "name": "Clair Obscur: Expedition 33",
+  "exe": "SandFall-Win64-Shipping.exe",
+  "steamAppId": 1903340,
+  "antiCheat": "none",
+  "otherVersions": [
+    {
+      "exe": "SandFall-WinGDK-Shipping.exe",
+      "settingsPath": "%LOCALAPPDATA%/Sandfall/Saved/Config/WinGDK/GameUserSettings.ini"
+    }
+  ],
+  "alwaysHas": [
+    "upscaler",
+    "sharpness"
+  ],
+  "settings": {
+    "path": "%LOCALAPPDATA%/Sandfall/Saved/Config/Windows/GameUserSettings.ini",
+    "format": "ini",
+    "options": {
+      "frameGeneration": {
+        "key": "/Script/SandFall.ConfigurableGameUserSettings/CurrentSelectedFrameGenerationMode",
+        "values": [
+          "0",
+          "17"
+        ],
+        "off": "0"
+      }
+    }
+  },
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Elige TSR en vez de XeSS",
+        "why": "En otra consola portátil, TSR en su modo bajo se vio mucho mejor que XeSS en el más rápido, que dejaba fallos en la imagen. A cambio, TSR deja algo de estela. Se cambia en los gráficos del juego.",
+        "source": "https://www.rpgsite.net/feature/17274-clair-obscur-expedition-33-steam-deck-recommended-settings-thank-you-update-performance-impressions"
+      },
+      {
+        "title": "Cambia sombras por resolución",
+        "why": "En una prueba con una gráfica de sobremesa, las sombras en Épico costaban hasta un 15 % de los FPS. Bájalas en el menú del juego y usa lo que ganes para subir la calidad del escalado.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://www.switchbladegaming.com/game-settings/expedition-33-pc-settings/"
+      },
+      {
+        "title": "Quita los filtros de imagen",
+        "why": "El desenfoque de movimiento, el grano y la aberración cromática ensucian la imagen. Los tres se apagan en los gráficos del juego.",
+        "source": "https://www.rpgsite.net/feature/17274-clair-obscur-expedition-33-steam-deck-recommended-settings-thank-you-update-performance-impressions"
+      },
+      {
+        "title": "Prueba FSR si te aparece",
+        "why": "La versión 1.5.0 añadió FSR 4, más nítido, solo para gráficas compatibles. No está confirmado que la de esta consola lo sea: míralo en el tipo de escalado del menú.",
+        "source": "https://steamcommunity.com/games/1903340/announcements/detail/491585297311596634"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Prueba con 30 FPS",
+        "why": "En pruebas anteriores a la salida de la consola, a 1080p y en bajo se quedaba entre 27 y 30 FPS en el primer nivel. Un límite que se mantiene se nota más suave que uno que sube y baja.",
+        "when": {
+          "realFpsBelow": 40
+        },
+        "source": "https://www.notebookcheck.net/Asus-ROG-Xbox-Ally-X-Digital-Foundry-cautions-gamers-as-handheld-console-s-performance-is-reportedly-uninspiring.1103840.0.html"
+      },
+      {
+        "title": "Baja sombras, efectos y vegetación",
+        "why": "Son los ajustes que más FPS costaban en una prueba con una gráfica de sobremesa. Bájalos un nivel en el menú del juego.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://www.switchbladegaming.com/game-settings/expedition-33-pc-settings/"
+      },
+      {
+        "title": "Instala ClairObscurFix",
+        "why": "Las cinemáticas van fijas a 30 FPS y el cambio se nota si juegas a más. Este mod quita ese tope y puede reducir los tirones de cámara.",
+        "mod": "clair-obscur-fix",
+        "source": "https://codeberg.org/Lyall/ClairObscurFix"
+      }
+    ]
+  }
+}

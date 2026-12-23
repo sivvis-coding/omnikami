@@ -32,6 +32,17 @@ public class AdvisorTests
     private static FrameStats Stats(double fps, Limit limit) => FrameStats.Empty with { Frames = 500, AvgFps = fps, CapableFps = fps, Limit = limit };
     private static Situation At(double fps, Limit limit, GameProfile? game = null, DriverState? driver = null, Dictionary<Option, string>? settings = null, int? target = 60, string[]? helpers = null, string[]? mods = null) =>
         new(game ?? Rich, Stats(fps, limit), driver ?? Off, settings ?? (game == Plain ? [] : Usual), target, helpers ?? [], mods ?? []);
+    [Fact]
+    public void The_driver_does_not_repeat_what_the_game_always_does()
+    {
+        var game = GameProfile.Generic("G", "g.exe", null) with { AlwaysHas = [Option.Upscaler, Option.Sharpness] };
+        var off = new DriverState(new(false, 60), new(false, 80), new(false, 50), new(false, 0));
+        Assert.DoesNotContain(Titles(At(40, Limit.Gpu, game, off), Symptom.Blurry), t => t.Contains("RSR") || t.Contains("RIS"));
+        Assert.Contains("Activa RIS al 50 %", Titles(At(40, Limit.Gpu, game with { AlwaysHas = [] }, off), Symptom.Blurry));
+        var on = off with { Rsr = new(true, 80), Ris = new(true, 50) };
+        Assert.Equal(["Apaga RSR", "Apaga RIS"], Titles(At(40, Limit.Gpu, game, on)).Take(2));
+    }
+
     private static string[] Titles(Situation s, Symptom? symptom = null) => [.. Advisor.Advise(s, symptom).Select(a => a.Title)];
 
     [Fact]

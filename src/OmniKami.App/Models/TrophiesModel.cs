@@ -67,6 +67,14 @@ public sealed partial class TrophiesModel : ObservableObject
 
     partial void OnSelectedChanged(TrophyRow? value) => OnPropertyChanged(string.Empty); // everything about the selected one
 
+    /// <summary>To the next or the previous one in the list, going round.</summary>
+    public void Move(int by)
+    {
+        if (Rows.Count == 0) return;
+        int at = Rows.ToList().FindIndex(r => r.Id == Selected?.Id);
+        Selected = Rows[(at + by + Rows.Count) % Rows.Count];
+    }
+
     [RelayCommand] private void Pick(string filter) { Filter = Enum.Parse<TrophyFilter>(filter); Show(); }
 
     [RelayCommand]

@@ -19,7 +19,7 @@ internal static class NewGame
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         string name;
-        IReadOnlyList<Trophy> trophies;
+        IReadOnlyList<Trophy> trophies, spanish;
         try
         {
             var reply = JsonNode.Parse(await http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={appId}&l=english&filters=basic"));
@@ -30,6 +30,7 @@ internal static class NewGame
             }
             name = found;
             trophies = await new SteamTrophies(http).Fetch(appId, "english");
+            spanish = await new SteamTrophies(http).Fetch(appId, "spanish");
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -61,9 +62,15 @@ internal static class NewGame
             - Everything. Nobody has tried this on the handheld yet.
 
             """.ReplaceLineEndings("\n"));
+        // What each one asks for, at hand while writing the guides. Steam's words stay out of the repository.
+        var notes = Path.Combine(dir, "steam-trophies.txt");
+        if (trophies.Count > 0)
+            File.WriteAllLines(notes, trophies.Select(t => spanish.FirstOrDefault(s => s.Id == t.Id) is { } es
+                ? $"{t.Id}: {t.Name} | {t.Description} | {es.Name} | {es.Description}" : $"{t.Id}: {t.Name} | {t.Description}"));
 
         Console.WriteLine($"""
             Created games/{id} with {trophies.Count} trophies.
+            steam-trophies.txt says what each one asks for, in English and Spanish. It is only for you: git ignores it.
             Next: put the program's file name in game.json › exe, then follow docs/add-a-game.md.
             Check it with: omnikami check-game {id}
             """);

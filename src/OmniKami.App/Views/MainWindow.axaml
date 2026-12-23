@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<v:PadWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.MainWindow" x:DataType="m:MainModel"
         Title="OmniKami" Icon="/Assets/omnikami.ico" Width="1280" Height="720" MinWidth="900" MinHeight="560" WindowState="Maximized"
         XYFocus.NavigationModes="Enabled">
@@ -15,4 +15,4 @@
       </Grid>
     </Border>
   </Grid>
-</Window>
+</v:PadWindow>

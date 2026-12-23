@@ -23,6 +23,9 @@ public sealed partial class AdviceCard(Advice advice, Action<AdviceCard> act) : 
         _ => null,
     };
     public bool HasAction => Action is not null;
+    /// <summary>In the widget the game is open, so its settings file cannot be touched and mods cannot be installed.</summary>
+    public bool NeedsClosedGame => Advice.Set is not null || Advice.ModId is not null;
+    public bool InGame => Advice.Driver is not null;
     [RelayCommand] private void Act() => act(this);
 }
 
@@ -54,6 +57,8 @@ public sealed partial class PerformanceModel : ObservableObject
     [ObservableProperty] public partial bool CanGrant { get; private set; }
     [ObservableProperty] public partial bool NothingToAdvise { get; private set; }
     public ObservableCollection<AdviceCard> Advice { get; } = [];
+    /// <summary>For the widget: first what can be done without closing the game.</summary>
+    public IReadOnlyList<AdviceCard> AdviceInGame => [.. Advice.OrderByDescending(a => a.InGame)];
 
     public PerformanceModel(GameHub hub, KnownGame game, Action<string> say, Action<string> showMod)
     {
@@ -72,6 +77,7 @@ public sealed partial class PerformanceModel : ObservableObject
     public bool IsFree => Plan.Target is null;
     public bool Auto => Plan.Auto;
     public string AutoText => Auto ? "Ajuste automático: sí" : "Ajuste automático: no";
+    public string AutoShort => Auto ? "Auto: sí" : "Auto: no";
     public bool IsBlurry => Symptom == Games.Symptom.Blurry;
     public bool IsStutter => Symptom == Games.Symptom.Stutter;
 
@@ -188,7 +194,7 @@ public sealed partial class PerformanceModel : ObservableObject
             ? "Permiso concedido. Cierra la sesión de Windows y vuelve a entrar para empezar a medir."
             : "Para medir los FPS, Windows pide un permiso una sola vez. Te añade al grupo «Usuarios del registro de rendimiento», nada más.";
         ShowAdvice();
-        foreach (var p in new[] { nameof(Is30), nameof(Is40), nameof(Is60), nameof(IsCustom), nameof(IsFree), nameof(Auto), nameof(AutoText), nameof(IsBlurry), nameof(IsStutter) })
+        foreach (var p in new[] { nameof(Is30), nameof(Is40), nameof(Is60), nameof(IsCustom), nameof(IsFree), nameof(Auto), nameof(AutoText), nameof(AutoShort), nameof(AdviceInGame), nameof(IsBlurry), nameof(IsStutter) })
             OnPropertyChanged(p);
     }
 

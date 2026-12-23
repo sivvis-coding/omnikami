@@ -66,7 +66,7 @@ public sealed record GameCatalog(IReadOnlyList<GameProfile> Games, IReadOnlyList
     // What the files look like. Kept apart from GameProfile so that the code can change without breaking game folders.
     internal sealed record GameFile(
         string Id, string Name, string Exe, int? SteamAppId = null, AntiCheat AntiCheat = AntiCheat.Unknown,
-        SettingsFile? Settings = null, IReadOnlyDictionary<Symptom, IReadOnlyList<RecipeStep>>? Recipes = null,
+        SettingsFile? Settings = null, IReadOnlyList<OtherVersion>? OtherVersions = null, IReadOnlyList<Option>? AlwaysHas = null, IReadOnlyDictionary<Symptom, IReadOnlyList<RecipeStep>>? Recipes = null,
         [property: JsonPropertyName("$schema")] string? Schema = null);
     internal sealed record ModsFile(IReadOnlyList<ModInfo> Mods, [property: JsonPropertyName("$schema")] string? Schema = null);
     internal sealed record TrophiesFile(IReadOnlyDictionary<string, TrophyGuide> Trophies, [property: JsonPropertyName("$schema")] string? Schema = null);
@@ -100,7 +100,7 @@ public sealed record GameCatalog(IReadOnlyList<GameProfile> Games, IReadOnlyList
         {
             Id = game.Id, Name = game.Name, Exe = game.Exe, SteamAppId = game.SteamAppId, AntiCheat = game.AntiCheat,
             Settings = game.Settings, Recipes = game.Recipes ?? new Dictionary<Symptom, IReadOnlyList<RecipeStep>>(),
-            Mods = mods, Trophies = trophies,
+            OtherVersions = game.OtherVersions ?? [], AlwaysHas = game.AlwaysHas ?? [], Mods = mods, Trophies = trophies,
         }, errors);
     }
 

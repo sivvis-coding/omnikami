@@ -25,3 +25,27 @@ public class GamepadTests
         Assert.Equal([Pad.A], pad.Pressed(0x1000, 20));
     }
 }
+
+public class SummonTests
+{
+    [Fact]
+    public void Both_buttons_have_to_be_held_and_call_only_once()
+    {
+        using var s = new Summon();
+        Assert.False(s.Held(0x0030, 1000));
+        Assert.False(s.Held(0x0030, 1400));
+        Assert.True(s.Held(0x0030, 1500));
+        Assert.False(s.Held(0x0030, 3000));
+        Assert.False(s.Held(0x0010, 3100));
+        Assert.False(s.Held(0x0030, 3200));
+        Assert.True(s.Held(0x0030, 3700));
+    }
+
+    [Fact]
+    public void One_button_alone_belongs_to_the_game()
+    {
+        using var s = new Summon();
+        Assert.False(s.Held(0x0010, 1000));
+        Assert.False(s.Held(0x0010, 9000));
+    }
+}

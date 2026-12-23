@@ -16,11 +16,18 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         Unless(game.Id == folder && GameProfile.Slug(game.Id) == game.Id, file, "id",
             $"must be the name of the folder ('{folder}'), in lowercase letters, digits and dashes.");
         Unless(game.Name.Trim().Length > 0, file, "name", "is empty.");
-        Unless(game.Exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && game.Exe.Length > 4 && game.Exe.IndexOfAny(['/', '\\']) < 0, file, "exe",
-            "must be the file name of the running game, such as 'Game.exe', without folders. Task Manager › Details shows it.");
+        CheckExe(game.Exe, "exe");
         Unless(game.SteamAppId is null or > 0, file, "steamAppId", "must be the number in the Steam store address.");
 
         if (game.Settings is { } s) CheckSettings(s);
+        var versions = game.OtherVersions ?? [];
+        for (int i = 0; i < versions.Count; i++)
+        {
+            CheckExe(versions[i].Exe, $"otherVersions[{i}].exe");
+            if (versions[i].SettingsPath is not { } path) continue;
+            Unless(game.Settings is not null, file, $"otherVersions[{i}].settingsPath", "needs 'settings', which says what is in the file.");
+            CheckPath(path, $"otherVersions[{i}].settingsPath");
+        }
         foreach (var (symptom, steps) in game.Recipes ?? new Dictionary<Symptom, IReadOnlyList<RecipeStep>>())
             for (int i = 0; i < steps.Count; i++) CheckStep(steps[i], $"recipes.{Camel(symptom)}[{i}]", game.Settings, mods);
 
@@ -28,17 +35,27 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         foreach (var (id, t) in trophies) Link(t.Source, "trophies.json", $"{id}.source");
     }
 
+    private void CheckExe(string exe, string field) =>
+        Unless(exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && exe.Length > 4 && exe.IndexOfAny(['/', '\\']) < 0, "game.json", field,
+            "must be the file name of the running game, such as 'Game.exe', without folders. Task Manager › Details shows it; docs/add-a-game.md says how to find it without the game.");
+
+    private void CheckPath(string written, string field)
+    {
+        const string file = "game.json";
+        var path = written.Replace('\\', '/');
+        Unless(Roots.Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase)), file, field,
+            $"must start with {string.Join(", ", Roots)} so that it works for every player.");
+        Unless(!path.Split('/').Contains(".."), file, field, "cannot contain '..'.");
+        Unless(path.Count(c => c == '%') == 2 && path.IndexOfAny([':', '*', '?']) < 0, file, field,
+            "can only use one %VARIABLE%, at the start, and no wildcards.");
+        Unless(SettingsExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()), file, field,
+            $"must be a settings file ({string.Join(", ", SettingsExtensions)}). Saved games are off limits.");
+    }
+
     private void CheckSettings(SettingsFile s)
     {
         const string file = "game.json";
-        var path = s.Path.Replace('\\', '/');
-        Unless(Roots.Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase)), file, "settings.path",
-            $"must start with {string.Join(", ", Roots)} so that it works for every player.");
-        Unless(!path.Split('/').Contains(".."), file, "settings.path", "cannot contain '..'.");
-        Unless(path.Count(c => c == '%') == 2 && path.IndexOfAny([':', '*', '?']) < 0, file, "settings.path",
-            "can only use one %VARIABLE%, at the start, and no wildcards.");
-        Unless(SettingsExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()), file, "settings.path",
-            $"must be a settings file ({string.Join(", ", SettingsExtensions)}). Saved games are off limits.");
+        CheckPath(s.Path, "settings.path");
         Unless(s.Options.Count > 0, file, "settings.options", "is empty: map at least one option.");
 
         foreach (var (option, map) in s.Options)

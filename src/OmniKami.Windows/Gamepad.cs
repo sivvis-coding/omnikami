@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace OmniKami.Windows;
 
-public enum Pad { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu }
+public enum Pad { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu, View }
 
 /// <summary>
 /// Reads the gamepad with XInput, which is what the handheld's built-in controls look like to Windows.
@@ -12,25 +12,38 @@ public sealed partial class Gamepad
 {
     private static readonly (Pad Button, ushort Mask)[] Buttons =
     [
-        (Pad.Up, 0x0001), (Pad.Down, 0x0002), (Pad.Left, 0x0004), (Pad.Right, 0x0008), (Pad.Menu, 0x0010),
+        (Pad.Up, 0x0001), (Pad.Down, 0x0002), (Pad.Left, 0x0004), (Pad.Right, 0x0008), (Pad.Menu, 0x0010), (Pad.View, 0x0020),
         (Pad.LB, 0x0100), (Pad.RB, 0x0200), (Pad.A, 0x1000), (Pad.B, 0x2000), (Pad.X, 0x4000), (Pad.Y, 0x8000),
     ];
     private const short StickThreshold = 18000;
     private const int FirstRepeatMs = 400, NextRepeatMs = 110;
 
     private readonly Dictionary<Pad, long> _next = [];
+    // Asking for a gamepad that is not there is slow, so the empty ports are only tried now and then.
+    private readonly long[] _tryAgain = new long[4];
 
     /// <summary>What has just been pressed. Call it often, about 60 times per second.</summary>
     public IReadOnlyList<Pad> Poll()
     {
+        return Pressed(Held(), Environment.TickCount64);
+    }
+
+    /// <summary>Everything that is down right now, in any gamepad.</summary>
+    internal ushort Held()
+    {
         ushort held = 0;
+        long now = Environment.TickCount64;
         try
         {
             for (uint i = 0; i < 4; i++)
+            {
+                if (now < _tryAgain[i]) continue;
                 if (XInputGetState(i, out var s) == 0) held |= WithStick(s);
+                else _tryAgain[i] = now + 3000;
+            }
         }
-        catch (DllNotFoundException) { return []; }
-        return Pressed(held, Environment.TickCount64);
+        catch (DllNotFoundException) { }
+        return held;
     }
 
     /// <summary>Forget what is held, so that a button pressed in the game does not act here.</summary>

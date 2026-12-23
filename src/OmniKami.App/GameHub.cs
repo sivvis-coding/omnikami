@@ -119,16 +119,21 @@ public sealed class GameHub : IDisposable
         if (Saved(game.Profile.Id).ExePath is { } seen && File.Exists(seen)) return Folder(seen);
         if (game.Folder is not { } root || game.Profile.Exe.Length == 0 || !Directory.Exists(root)) return null;
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive };
-        return Directory.EnumerateFiles(root, game.Profile.Exe, options).FirstOrDefault() is { } found ? Folder(found) : null;
+        return game.Profile.Exes.SelectMany(exe => Directory.EnumerateFiles(root, exe, options)).FirstOrDefault() is { } found ? Folder(found) : null;
     }
 
     public ModInstaller? ModsOf(KnownGame game) =>
         ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id)) : null;
 
     /// <summary>Null when the game folder does not say where its options are.</summary>
-    public GameSettings? SettingsOf(KnownGame game) =>
-        game.Profile.Settings is { } s && Handheld.Resolve(s.Path, ProgramFolder(game)) is { } path
-            ? new(s, path, Path.Combine(Handheld.DataFolder, "settings", game.Profile.Id), () => IsOpen(game)) : null;
+    public GameSettings? SettingsOf(KnownGame game)
+    {
+        if (game.Profile.Settings is not { } s) return null;
+        var paths = game.Profile.SettingsPaths(Path.GetFileName(Saved(game.Profile.Id).ExePath?.Replace('\\', '/')))
+            .Select(p => Handheld.Resolve(p, ProgramFolder(game))).OfType<string>().ToArray();
+        var path = paths.FirstOrDefault(File.Exists) ?? paths.FirstOrDefault();
+        return path is null ? null : new(s, path, Path.Combine(Handheld.DataFolder, "settings", game.Profile.Id), () => IsOpen(game));
+    }
 
     public TrophyList TrophiesOf(KnownGame game) => new(game.Profile, Path.Combine(Handheld.DataFolder, "trophies"));
 
@@ -136,6 +141,22 @@ public sealed class GameHub : IDisposable
     public bool IsOpen(KnownGame game) => Active?.Profile.Id == game.Profile.Id || GameWatcher.Find([game], Handheld.Programs()) is not null;
 
     // --- watching ---
+
+    /// <summary>Looks for games every two seconds until told to stop. Nothing that goes wrong may end it.</summary>
+    public async Task Watch(CancellationToken stop)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            do
+            {
+                try { Tick(); }
+                catch (Exception e) when (e is not OperationCanceledException) { Message?.Invoke($"Algo ha fallado al buscar juegos: {e.Message}"); }
+            }
+            while (await timer.WaitForNextTickAsync(stop));
+        }
+        catch (OperationCanceledException) { }
+    }
 
     public void Tick()
     {

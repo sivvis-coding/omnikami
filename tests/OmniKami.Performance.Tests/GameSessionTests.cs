@@ -45,6 +45,19 @@ public class GameSessionTests
     }
 
     [Fact]
+    public void Turning_on_an_option_keeps_the_limit_that_was_found_and_a_new_target_starts_again()
+    {
+        var s = Session(new(60));
+        Play(s, 47, 21);
+        s.SetPlan(new(60, Driver: new(Ris: new(true, 50))));
+        Assert.Equal(40, s.State.Cap);
+        Assert.Equal(new Setting(true, 40), _amd.Now.Cap);
+        Assert.Equal(new Setting(true, 50), _amd.Now.Ris);
+        s.SetPlan(new(45));
+        Assert.Equal((45, 0), (s.State.Cap, s.State.Stats.Frames));
+    }
+
+    [Fact]
     public void Without_auto_the_limit_stays_where_the_player_put_it()
     {
         Play(Session(new(60, Auto: false)), 40, 60);

@@ -45,6 +45,11 @@ public class ScreenTests
         s.Game.Tab = tab;
         s.Settle();
 
+        WalkEverywhere(s, () => { if (tab == 2) s.Game.Trophies.Selected = s.Game.Trophies.Rows[0]; }); // moving along the list changes the other half
+    }
+
+    private static void WalkEverywhere(Stage s, Action reset)
+    {
         var all = Reachable(s);
         Assert.True(all.Count > 5);
         var seen = new HashSet<InputElement>();
@@ -54,7 +59,7 @@ public class ScreenTests
             if (!seen.Add(at)) continue;
             foreach (var way in new[] { Pad.Up, Pad.Down, Pad.Left, Pad.Right })
             {
-                if (tab == 2) s.Game.Trophies.Selected = s.Game.Trophies.Rows[0]; // moving along the list changes the other half
+                reset();
                 s.Settle();
                 at.Focus();
                 s.Press(way);
@@ -253,6 +258,52 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public void The_widget_shows_the_open_game_and_everything_in_it_can_be_reached()
+    {
+        using var s = new Stage();
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60));
+        s.StartGame("Full");
+        s.ShowWidget();
+        foreach (var f in s.Handheld.Play(28)) s.Hub.Session!.Add(f);
+        s.Settle();
+        Assert.Equal("Ajustado a 40", s.Widget.Game!.Performance.Headline);
+        s.Widget.Game.Performance.FeelCommand.Execute("Blurry");
+        s.Settle();
+        s.Shot("8-widget");
+        WalkEverywhere(s, () => { });
+        AllInside(s, "FPS");
+        s.Press(Pad.RB);
+        Assert.True(s.Widget.OnTrophies);
+        s.Shot("9-widget-trophies");
+        WalkEverywhere(s, () => s.Widget.Game!.Trophies.Selected = s.Widget.Game.Trophies.Rows[1]); // the one with a counter
+        AllInside(s, "Trofeos");
+        s.Press(Pad.B);
+        Assert.False(s.Window!.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void The_widget_changes_the_open_game_at_once()
+    {
+        using var s = new Stage();
+        s.StartGame("Full");
+        s.ShowWidget();
+        s.Press(Pad.A); // it starts on 30
+        Assert.Equal(new Performance.Setting(true, 30), s.Handheld.Amd.State.Cap);
+        s.Press(Pad.LB);
+        var t = s.Widget.Game!.Trophies;
+        Assert.Equal("Primer jefe", t.Title);
+        s.Widget.NextCommand.Execute(null);
+        Assert.Equal("Coleccionista", t.Title);
+        s.Widget.PreviousCommand.Execute(null);
+        t.ToggleDoneCommand.Execute(null);
+        Assert.Equal("1 de 3", t.Score);
+        s.CloseGame();
+        Assert.False(s.Widget.HasGame);
+        Assert.Equal("Ningún juego abierto", s.Widget.Name);
+        s.Shot("10-widget-empty");
+    }
+
+    [AvaloniaFact]
     public void Small_and_large_screens_show_everything_inside()
     {
         foreach (var (w, h) in new[] { (900, 560), (1920, 1080) })
@@ -260,12 +311,14 @@ public class ScreenTests
             using var s = new Stage().Show(w, h);
             s.Press(Pad.A);
             for (int tab = 0; tab < 3; tab++, s.Press(Pad.RB))
-                foreach (var b in s.Window!.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Bounds.Width > 0))
-                {
-                    var right = b.TranslatePoint(new(b.Bounds.Width, 0), s.Window!)!.Value.X;
-                    Assert.True(right <= w, $"{Name(b)} se sale en {w}×{h}, pestaña {tab}");
-                }
+                AllInside(s, $"{w}×{h}, pestaña {tab}");
         }
+    }
+
+    private static void AllInside(Stage s, string where)
+    {
+        foreach (var b in s.Window!.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Bounds.Width > 0))
+            Assert.True(b.TranslatePoint(new(b.Bounds.Width, 0), s.Window!)!.Value.X <= s.Window!.Bounds.Width, $"{Name(b)} se sale en {where}");
     }
 
     private static List<InputElement> Reachable(Stage s) =>

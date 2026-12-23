@@ -51,13 +51,15 @@ public sealed class GameSession
         lock (_lock)
         {
             if (_ended) return;
+            // Turning on a driver option is no reason to forget what the game can hold.
+            bool sameLimit = plan.Driver != _plan.Driver && plan.Target == _plan.Target && plan.Auto == _plan.Auto && !_handsOff;
             _plan = plan;
-            _keeper = new(plan.Target, _refreshHz);
+            if (!sameLimit) _keeper = new(plan.Target, _refreshHz);
             _handsOff = false;
             _message = "";
             _windows.Clear();
             Apply((plan.Driver ?? new()) with { Cap = CapFor(_keeper.Cap) });
-            Tell(State.Stats);
+            Tell(sameLimit ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
         }
     }
 

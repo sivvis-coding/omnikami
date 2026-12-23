@@ -39,7 +39,7 @@
         "present"
       ],
       "default": "unknown",
-      "description": "'present' blocks mods, because they can get the player banned. Use 'none' only with a source that says so."
+      "description": "'present' blocks mods, because they can get the player banned. Use 'none' only if a source says so, and name it in README.md."
     },
     "settings": {
       "type": "object",
@@ -99,7 +99,7 @@
             },
             "upscaler": {
               "$ref": "#/$defs/option",
-              "description": "Upscaling method (FSR, DLSS, XeSS, TSR…). 'off' is required."
+              "description": "Upscaling method (FSR, DLSS, XeSS, TSR…). 'off' is required; if there is none, use 'alwaysHas' instead of mapping it."
             },
             "upscalerQuality": {
               "$ref": "#/$defs/option",
@@ -229,6 +229,66 @@
         }
       }
     },
+    "otherVersions": {
+      "type": "array",
+      "description": "The same game from other stores, when its program or its settings file is another one. The Xbox app often has a different program (…-WinGDK-Shipping.exe in Unreal games).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "exe"
+        ],
+        "properties": {
+          "exe": {
+            "type": "string",
+            "description": "File name of the running game in that version.",
+            "pattern": "^[^/\\\\]+\\.[eE][xX][eE]$"
+          },
+          "settingsPath": {
+            "type": "string",
+            "description": "Its settings file, if it is not the one in 'settings'. Same format and options.",
+            "pattern": "^%(LOCALAPPDATA|APPDATA|DOCUMENTS|GAME)%/"
+          }
+        }
+      }
+    },
+    "alwaysHas": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "preset",
+          "displayMode",
+          "vsync",
+          "hdr",
+          "frameCap",
+          "dynamicFps",
+          "frameGeneration",
+          "upscaler",
+          "upscalerQuality",
+          "sharpness",
+          "renderScale",
+          "dynamicResolution",
+          "renderScaleMin",
+          "renderScaleMax",
+          "globalIllumination",
+          "ambientOcclusion",
+          "shadows",
+          "reflections",
+          "volumetrics",
+          "effects",
+          "textures",
+          "drawDistance",
+          "animationDistance",
+          "vegetation",
+          "terrain",
+          "motionBlur",
+          "depthOfField",
+          "chromaticAberration",
+          "filmGrain"
+        ]
+      },
+      "description": "What the game always does by itself, with no way to turn it off or no known 'off' value. Typically 'upscaler' or 'sharpness'. OmniKami then stops recommending RSR or RIS on top."
+    },
     "recipes": {
       "type": "object",
       "additionalProperties": false,
@@ -262,7 +322,7 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "Where it is in the file. xml: element name, or 'Parent/Name', or 'Parent/@attribute'. ini: 'Section/Key'. json: 'a/b/c'."
+          "description": "Where it is in the file. xml: element name, or 'Parent/Name', or 'Parent/@attribute'. ini: 'Section/Key'; the last slash separates them, so '/Script/Game.Settings/bUseVSync' is right. A part of a longer value cannot be reached. json: 'a/b/c'."
         },
         "values": {
           "type": "array",

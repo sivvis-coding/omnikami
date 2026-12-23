@@ -41,7 +41,9 @@ public sealed class Stage : IDisposable
     public string Root { get; } = Directory.CreateTempSubdirectory("omnikami-test").FullName;
     public DemoHandheld Handheld { get; }
     public GameHub Hub { get; }
-    public MainWindow? Window { get; private set; }
+    /// <summary>The one being used: the app or the widget.</summary>
+    public PadWindow? Window { get; private set; }
+    public WidgetModel Widget => (WidgetModel)Window!.DataContext!;
     public MainModel Main => (MainModel)Window!.DataContext!;
     public GameModel Game => (GameModel)Main.Screen;
     public string GameFolder => Path.Combine(Root, "steam", "Full");
@@ -85,8 +87,18 @@ public sealed class Stage : IDisposable
 
     public Stage Show(double width = 1280, double height = 720)
     {
-        Window = new() { DataContext = new MainModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }), WindowState = Avalonia.Controls.WindowState.Normal, Width = width, Height = height };
+        Window = new MainWindow { DataContext = new MainModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }), WindowState = Avalonia.Controls.WindowState.Normal, Width = width, Height = height };
         Window.Show();
+        Settle();
+        return this;
+    }
+
+    public Stage ShowWidget()
+    {
+        var w = new WidgetWindow();
+        w.DataContext = new WidgetModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }, w.Leave, () => { });
+        Window = w;
+        w.Toggle();
         Settle();
         return this;
     }

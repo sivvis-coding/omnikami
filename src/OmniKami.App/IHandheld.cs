@@ -25,6 +25,7 @@ public interface IHandheld : IDisposable
     Task<bool> Grant();
     string? Resolve(string path, string? gameFolder);
     void OpenPage(string url);
+    bool StartsWithWindows { get; set; }
 }
 
 public sealed class WindowsHandheld : IHandheld
@@ -68,6 +69,8 @@ public sealed class WindowsHandheld : IHandheld
         if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps)
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose();
     }
+
+    public bool StartsWithWindows { get => StartWithWindows.Get(); set => StartWithWindows.Set(value); }
 
     public void Dispose() { _amd?.Dispose(); _http.Dispose(); }
 }

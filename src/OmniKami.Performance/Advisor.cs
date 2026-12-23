@@ -118,7 +118,7 @@ public static class Advisor
 
     private static IEnumerable<Advice> Sharpen(Situation s)
     {
-        bool offered = s.Game.Settings?.Options.ContainsKey(Option.Sharpness) == true; // the recipe takes care of it
+        bool offered = Has(s, Option.Sharpness); // the recipe takes care of it, or nothing has to
         if (!offered && s.Driver.Ris is { On: false })
             yield return new("Activa RIS al 50 %", "Añade nitidez a la imagen ya terminada y casi no cuesta FPS. Si ves bordes blancos, bájalo.", Driver: new(Ris: new(true, 50)));
     }
@@ -130,7 +130,7 @@ public static class Advisor
         bool lossless = s.Helpers.Contains(Helper.LosslessScaling);
 
         // Scaling only helps when the GPU is the problem.
-        bool ownUpscaler = s.Game.Settings?.Options.ContainsKey(Option.Upscaler) == true;
+        bool ownUpscaler = Has(s, Option.Upscaler);
         if (s.Stats.Limit == Performance.Limit.Gpu && s.Stats.AvgFps < want * .95 && !ownUpscaler)
         {
             if (s.Driver.Rsr is { On: false } rsr)
@@ -155,10 +155,12 @@ public static class Advisor
 
     // --- helpers ---
 
-    private static bool IsOn(Situation s, Option option) =>
+    private static bool Has(Situation s, Option option) => s.Game.AlwaysHas.Contains(option) || s.Game.Settings?.Options.ContainsKey(option) == true;
+
+    private static bool IsOn(Situation s, Option option) => s.Game.AlwaysHas.Contains(option) ||
         s.Settings.TryGetValue(option, out var now) && s.Game.Settings?.Options.GetValueOrDefault(option)?.Off is { } off && now != off;
 
-    private static bool GameSharpens(Situation s) =>
+    private static bool GameSharpens(Situation s) => s.Game.AlwaysHas.Contains(Option.Sharpness) ||
         IsOn(s, Option.Upscaler) && s.Settings.TryGetValue(Option.Sharpness, out var v)
         && double.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0;
 

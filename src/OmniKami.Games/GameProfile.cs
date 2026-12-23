@@ -30,11 +30,27 @@ public sealed record GameProfile
     public int? SteamAppId { get; init; }
     public AntiCheat AntiCheat { get; init; }
     public SettingsFile? Settings { get; init; }
+    /// <summary>The same game from other stores, when the program or the settings file is another one.</summary>
+    public IReadOnlyList<OtherVersion> OtherVersions { get; init; } = [];
+    /// <summary>What the game always does, with no way to turn it off or to know. Keeps the driver from doing it twice.</summary>
+    public IReadOnlyList<Option> AlwaysHas { get; init; } = [];
     public IReadOnlyDictionary<Symptom, IReadOnlyList<RecipeStep>> Recipes { get; init; } = new Dictionary<Symptom, IReadOnlyList<RecipeStep>>();
     public IReadOnlyList<ModInfo> Mods { get; init; } = [];
     public IReadOnlyDictionary<string, TrophyGuide> Trophies { get; init; } = new Dictionary<string, TrophyGuide>();
     /// <summary>False when there is no folder for this game.</summary>
     public bool Tailored { get; init; } = true;
+
+    /// <summary>File names its program can have, the main one first.</summary>
+    public IEnumerable<string> Exes => Exe.Length == 0 ? [] : OtherVersions.Select(v => v.Exe).Prepend(Exe);
+
+    /// <summary>Where the settings file can be, best guess first.</summary>
+    /// <param name="exe">Program that was seen running, if any.</param>
+    public IEnumerable<string> SettingsPaths(string? exe) => Settings is null ? [] :
+        OtherVersions.Where(v => v.SettingsPath is not null)
+            .OrderByDescending(v => v.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)).Select(v => v.SettingsPath!)
+            // The main one goes first unless another version was seen running.
+            .ToList() is var others && OtherVersions.Any(v => v.SettingsPath is not null && v.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))
+                ? [.. others, Settings.Path] : [Settings.Path, .. others];
 
     public static GameProfile Generic(string name, string exe, int? steamAppId) => new()
     {
@@ -49,6 +65,9 @@ public sealed record GameProfile
         return slug.Length > 0 ? slug : "game";
     }
 }
+
+/// <param name="SettingsPath">Null when it is the same file.</param>
+public sealed record OtherVersion(string Exe, string? SettingsPath = null);
 
 /// <param name="Path">Starts with %LOCALAPPDATA%, %APPDATA%, %DOCUMENTS% or %GAME% (the folder of the executable).</param>
 /// <param name="WithEveryChange">Values to set whenever anything else changes, such as switching the preset to "custom".</param>

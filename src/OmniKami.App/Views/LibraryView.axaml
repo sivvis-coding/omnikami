@@ -10,7 +10,7 @@
           <TextBlock Classes="strong" Text="Elige un juego, o ábrelo y vendré a él." VerticalAlignment="Center" />
         </StackPanel>
       </StackPanel></Border>
-      <TextBlock Classes="note" Text="{Binding Problems}" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="note" Margin="32,0,0,0" Text="{Binding Problems}" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
     <ScrollViewer Grid.Row="2" Padding="20,10,20,14">
       <StackPanel Spacing="18">
@@ -31,7 +31,11 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" HorizontalAlignment="Left" Margin="12,0,0,8" />
+        <WrapPanel Margin="12,0,0,0">
+          <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" Margin="0,0,16,14" />
+          <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" Margin="0,0,16,14" />
+          <Button Content="Salir de OmniKami" Command="{Binding QuitCommand}" Margin="0,0,0,14" />
+        </WrapPanel>
         <StackPanel IsVisible="{Binding Choosing}" Spacing="10" Margin="12,0">
           <TextBlock Text="Ten el juego abierto y elígelo aquí:" />
           <ItemsControl ItemsSource="{Binding Programs}">

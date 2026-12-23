@@ -10,7 +10,7 @@ You need the .NET 10 SDK and a copy of this repository.
 dotnet run --project tools/OmniKami.Cli -- new-game 3681010
 ```
 
-The number is in the store address: `store.steampowered.com/app/3681010`. This writes the name and the list of trophies. For a game that is not on Steam, copy the shape below by hand and leave `steamAppId` and `trophies.json` out.
+The number is in the store address: `store.steampowered.com/app/3681010`. This writes the name and the list of trophies, and `steam-trophies.txt` with what each one asks for in English and Spanish, which is only for you. For a game that is not on Steam, copy the shape below by hand and leave `steamAppId` and `trophies.json` out.
 
 ## 2. Fill in `game.json`
 
@@ -23,7 +23,7 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
   "name": "My Game",
   "exe": "MyGame-Win64-Shipping.exe", // the running program, not the launcher
   "steamAppId": 123456,
-  "antiCheat": "unknown",          // "present" blocks mods; "none" needs a source
+  "antiCheat": "unknown",          // "present" blocks mods; "none" only if a source says so: name it in README.md
   "settings": {
     "path": "%LOCALAPPDATA%/MyGame/Saved/Config/Windows/GameUserSettings.ini",
     "format": "ini",
@@ -49,7 +49,10 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
 - **Common names** (`renderScale`, `shadows`, `upscaler`…) are the ones listed in [`schemas/game.schema.json`](../schemas/game.schema.json), each with its meaning. Map only those the game has.
 - **Values** go exactly as the game writes them in its file, from lowest to highest, always as text.
 - OmniKami only changes keys that already exist in the player's file. It never adds new ones.
+- **Keys** in an INI are `Section/Key`, and the last slash separates them: `/Script/MyGame.MySettings/bUseVSync` is right. Values packed inside another one, like `(bBlur=False,Grain=0)`, cannot be reached: explain those in a recipe instead.
 - `%GAME%` is the folder of the exe. `..` is not allowed.
+- **Other stores:** if the Xbox app or Epic version has another program or another settings file, list it in `otherVersions`. Unreal games from the Xbox app usually end in `-WinGDK-Shipping.exe` and keep their settings in `Config/WinGDK`.
+- **What cannot be turned off** goes in `alwaysHas`. A game that always scales or always sharpens its image needs `["upscaler"]` or `["sharpness"]` there, so that OmniKami does not do it twice.
 - **Recipes** are ordered: put first what helps most and costs least. A step can set options (`set`), point to a mod (`mod`) or just explain (neither of them).
 - `tested` stays out until somebody confirms it on the ROG Xbox Ally X.
 
@@ -57,6 +60,9 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
 
 1. The game's page on [PCGamingWiki](https://www.pcgamingwiki.com) usually says where the settings file is.
 2. Open the file, change one option in the game's menu, save and see which line changed.
+3. **Then check it the other way round:** change the line by hand, start the game, close it, and see that your value is still there. Some games keep the real options in another file and overwrite this one. Do not map those options: tell the player which menu to use in a recipe.
+
+**Without the game at hand**, these count as sources too: settings files that players have published, the author's notes of a mod for that game, and patch notes. For the program's name, Unreal games use `<Project>-Win64-Shipping.exe`. What you only saw in somebody's file goes in "Still to be confirmed".
 
 ## 3. Add mods, if there are good ones (`mods.json`)
 
