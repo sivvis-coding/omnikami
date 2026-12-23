@@ -144,7 +144,7 @@ public sealed class GameHub : IDisposable
 
     /// <summary>Ids of the recommended mods that are in the game, whoever put them there.</summary>
     public IReadOnlyList<string> ModIds(KnownGame game) => ModsOf(game) is not { } mods ? [] :
-        [.. mods.Installed().Select(m => m.ModId).Concat(mods.ByHand(game.Profile.Mods).Select(m => m.ModId)).OfType<string>().Distinct()];
+        [.. mods.Installed().Select(m => m.ModId).Concat(mods.ByHand(game.Profile.Mods).Select(m => m.Mod?.Id)).OfType<string>().Distinct()];
 
     /// <summary>Null when the game folder does not say where its options are.</summary>
     public GameSettings? SettingsOf(KnownGame game)
@@ -218,8 +218,9 @@ public sealed class GameHub : IDisposable
         {
             Save(id, Saved(id) with { ExePath = running.ExePath });
             if (ModsOf(running.Game) is { } installer)
+                // Each unknown file by itself, so that a new one can be told from those that were already there.
                 mods = [.. installer.Installed().Select(m => m.Name), .. installer.ByHand(running.Game.Profile.Mods)
-                    .SelectMany(m => running.Game.Profile.Mods.Where(k => k.Id == m.ModId).Select(k => k.Name).DefaultIfEmpty(string.Join(", ", m.Files.Select(Path.GetFileName))))];
+                    .SelectMany(m => m.Mod is { } known ? [known.Name] : m.Files.Select(f => Path.GetFileName(f)))];
         }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
         (Active, _process) = (running.Game, running.ProcessId);

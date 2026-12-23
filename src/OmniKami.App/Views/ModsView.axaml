@@ -13,6 +13,7 @@
             <Button Content="Abrir página" Command="{Binding OpenCommand}" IsVisible="{Binding CanOpen}" />
             <Button Classes="main" Content="{Binding InstallText}" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" />
             <Button Content="Quitar" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+            <Button Content="Abrir su carpeta" Command="{Binding OpenFolderCommand}" IsVisible="{Binding CanOpenFolder}" />
           </StackPanel>
         </Grid>
       </Border>

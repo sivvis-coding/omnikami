@@ -74,6 +74,18 @@ public class GameSettingsTests
     }
 
     [Fact]
+    public void Repeated_keys_and_names_that_look_alike_are_left_alone()
+    {
+        // How Unreal writes them: lists as repeated keys, paths between quotes, and names that start like others.
+        const string text = "[/Script/Engine.GameUserSettings]\r\nGIOld=HIGH\r\nStep=1.0\r\nStep=2.0\r\nMonitor=\"\\\\.\\DISPLAY1\"\r\nGI=HIGH\r\nMINIMUM=25\r\nMIN=25\r\nPRESET=CUSTOM\r\nEmpty=\r\n\r\n[Other]\r\nMIN=25";
+        var s = Make(SettingsFormat.Ini, text);
+        s.Apply(Set("LIGHT", "60"));
+        Assert.Equal(text.Replace("\r\nGI=HIGH", "\r\nGI=LIGHT").Replace("\r\nMIN=25\r\nP", "\r\nMIN=60\r\nP"), File.ReadAllText(File_));
+        s.Restore();
+        Assert.Equal(text, File.ReadAllText(File_));
+    }
+
+    [Fact]
     public void Another_file_of_the_same_game_has_its_own_way_back()
     {
         var s = Make(SettingsFormat.Xml, Xml);

@@ -169,9 +169,11 @@ public class ScreenTests
         Assert.DoesNotContain(s.Game.Performance.Advice, a => a.Advice.ModId is not null); // it is already there
         s.Press(Pad.RB);
         var card = s.Game.Mods.Recommended.Single();
-        Assert.True(card.Present && !card.CanRemove && !card.CanInstall);
+        Assert.True(card.Present && card.CanOpenFolder && !card.CanRemove && !card.CanInstall);
         Assert.Contains("Puesto a mano", card.State);
         Assert.Contains("dxgi.dll", s.Game.Mods.Others.Single().What);
+        s.Game.Mods.Others.Single().OpenFolderCommand.Execute(null);
+        Assert.Equal([Path.Combine(s.GameFolder, "bin")], s.Handheld.Opened);
         s.Shot("11-mods-by-hand");
 
         s.Download("better-1.zip", "better.dll");
@@ -181,15 +183,24 @@ public class ScreenTests
         Assert.Equal("mine", File.ReadAllText(Path.Combine(s.GameFolder, "bin", "better.dll")));
     }
 
-    [AvaloniaFact]
-    public void Games_show_their_picture_or_their_initial()
+    private static byte[] Png(int width, int height)
     {
-        using var s = new Stage();
-        var draw = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(460, 215), new Vector(96, 96));
+        using var draw = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(width, height), new Vector(96, 96));
         using var file = new MemoryStream();
         draw.Save(file, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        return file.ToArray();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("damaged")]
+    [InlineData("huge")]
+    [InlineData("none")]
+    public void Games_show_their_picture_or_their_initial(string other)
+    {
+        using var s = new Stage();
+        var (good, bad) = (Png(460, 215), other switch { "damaged" => "damaged"u8.ToArray(), "huge" => Png(9000, 900), _ => null });
         int asked = 0;
-        s.Handheld.Pictures = id => { Interlocked.Increment(ref asked); return Task.FromResult(id == 1 ? file.ToArray() : id == 2 ? "damaged"u8.ToArray() : null); };
+        s.Handheld.Pictures = id => { Interlocked.Increment(ref asked); return Task.FromResult(id == 1 ? good : bad); };
         s.Show();
         var tile = s.Main.Library.Games.Single(g => g.Name == "Full");
         for (int i = 0; i < 500 && (tile.Picture is null || asked < 2); i++) { Thread.Sleep(5); s.Settle(); }
@@ -199,6 +210,7 @@ public class ScreenTests
         s.Settle();
         Assert.Null(s.Main.Library.Games.Single(g => g.Name == "Plain").Picture);
         Assert.Same(tile.Picture, s.Main.Library.Games.Single(g => g.Name == "Full").Picture);
+        Assert.Equal(2, asked); // the one that failed is not asked for each time the list is seen
     }
 
     [AvaloniaFact]
@@ -214,9 +226,31 @@ public class ScreenTests
         s.Handheld.Running.Clear();
         await card.InstallCommand.ExecuteAsync(null);
         Assert.Contains("¿Seguro", s.Main.Toast);
+        Assert.Equal("Sí, instalar", card.InstallText);
         Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
+
+        // Whoever comes back later has forgotten the question, and there is one more reason now.
+        File.WriteAllText(Path.Combine(s.GameFolder, "bin", "dxgi.dll"), "mine");
+        File.Delete(Path.Combine(s.Handheld.Downloads, "mystery.zip"));
+        s.Download("mystery.zip", "x.pak", "dxgi.dll");
+        await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
+        card = s.Game.Mods.Others.Single(c => c.CanInstall);
+        await card.InstallCommand.ExecuteAsync(null);
+        Assert.Contains("¿Seguro", s.Main.Toast);
+        Assert.Contains("dxgi.dll", s.Main.Toast);
         await card.InstallCommand.ExecuteAsync(null);
         Assert.True(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
+    }
+
+    [AvaloniaFact]
+    public void Mods_put_by_hand_reach_the_history_one_by_one()
+    {
+        using var s = new Stage();
+        foreach (var f in new[] { "dxgi.dll", "other.asi", "better.dll" }) File.WriteAllText(Path.Combine(s.GameFolder, "bin", f), "mine");
+        s.StartGame("Full");
+        foreach (var f in s.Handheld.Play(150)) s.Hub.Session!.Add(f);
+        s.CloseGame();
+        Assert.Equal(["Better", "dxgi.dll", "other.asi"], s.Hub.Log.Read("full").Single().Conditions.GameMods);
     }
 
     [AvaloniaFact]

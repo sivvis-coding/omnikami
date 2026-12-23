@@ -74,6 +74,7 @@ public sealed class DemoHandheld : IHandheld
     public Task<bool> Grant() { Allowed = Windows.Permission.NeedsSignOut; return Task.FromResult(true); }
     public string? Resolve(string path, string? gameFolder) => Path.Combine(DataFolder, "pretend", path.Replace("%", ""));
     public void OpenPage(string url) => Opened.Add(url);
+    public void OpenFolder(string path) => Opened.Add(path);
     public bool StartsWithWindows { get; set; }
 
     /// <summary>The frames the pretend game draws in some seconds, with the limit the driver has now.</summary>

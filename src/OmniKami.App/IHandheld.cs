@@ -27,6 +27,7 @@ public interface IHandheld : IDisposable
     Task<bool> Grant();
     string? Resolve(string path, string? gameFolder);
     void OpenPage(string url);
+    void OpenFolder(string path);
     bool StartsWithWindows { get; set; }
 }
 
@@ -68,6 +69,10 @@ public sealed class WindowsHandheld : IHandheld
         // Links come from game folders: only web pages, never something Windows would run.
         if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps)
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+    }
+    public void OpenFolder(string path)
+    {
+        if (Directory.Exists(path)) System.Diagnostics.Process.Start("explorer.exe", [path]).Dispose();
     }
 
     public bool StartsWithWindows { get => StartWithWindows.Get(); set => StartWithWindows.Set(value); }

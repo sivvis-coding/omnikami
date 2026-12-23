@@ -147,9 +147,20 @@ public static class DownloadFinder
     }
 }
 
+/// <param name="Text">What to tell the player; empty when it is known that there is none.</param>
+public sealed record AntiCheatVerdict(bool Blocked, string Text);
+
 /// <summary>Looks for the anti-cheat programs that ban players over modified files.</summary>
 public static class AntiCheatScan
 {
+    /// <summary>What the game folder in <paramref name="installDir"/> has, together with what is known of the game.</summary>
+    public static AntiCheatVerdict Check(GameProfile game, string? installDir)
+    {
+        var found = installDir is null ? null : Find(installDir);
+        if (game.AntiCheat == AntiCheat.Present || found is not null) return new(true, $"Este juego lleva {found ?? "antitrampas"}. No instalo mods: te podrían expulsar.");
+        return new(false, game.AntiCheat == AntiCheat.Unknown ? "No está confirmado si este juego lleva antitrampas. Si juegas en línea, quita antes los mods." : "");
+    }
+
     private static readonly (string Pattern, string Name)[] Known =
     [
         ("EasyAntiCheat*", "Easy Anti-Cheat"), ("start_protected_game.exe", "Easy Anti-Cheat"), ("BattlEye*", "BattlEye"), ("*_BE.exe", "BattlEye"),

@@ -4,4 +4,4 @@ Everything that only exists on Windows: PresentMon, the AMD driver (ADLX), Steam
 
 - **Offers:** `Adlx`, `FrameCapture`, `GameWatcher`, `SteamLibrary`, `SteamPictures`, `Machine`.
 - **Knows:** Games and Performance, whose interfaces it implements.
-- **Must not:** decide anything. It reads, writes what it is told, and reports problems.
+- **Must not:** decide anything. It reads, writes what it is told, and reports problems. Only a picture that cannot be had is not worth one.

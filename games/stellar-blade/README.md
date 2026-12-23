@@ -4,7 +4,7 @@
 
 - **Program name:** `SB-Win64-Shipping.exe` on Steam, started by `SB.exe`, from the [Vortex extension for the game](https://github.com/ChemGuy1611/ChemBoy1-Vortex-Games/blob/HEAD/game-stellarblade/index.js).
 - **Settings file and keys:** real files published by players ([September 2026](https://github.com/girixyz/savegames), [seven versions from January to December 2026](https://github.com/choukpop/choukpop-games-saves), [October 2026, on Wine](https://github.com/widmonstertony/macos-amd-dx12-research/tree/HEAD/workspace)).
-- **Values:** the ones in those files. Their order, and `LOW` for FSR, `MEDIUM` for occlusion, fog, effects and depth of field, and `HIGH` for shadows, come from the [list of levels read from the game's own code](https://github.com/a5tronomy/SB/blob/HEAD/Source/SB/Public/ESBGameUserSettingsQuality.h), June 2025. Chromatic aberration `OFF` is only written by [this tool](https://github.com/widmonstertony/mac-game-toolkit/blob/HEAD/stellar_blade_fix.py).
+- **Values:** the ones in those files. Their order, and `LOW` for FSR, `MEDIUM` for occlusion, fog, effects and depth of field, and `HIGH` for shadows, come from the [list of levels read from the game's own code](https://github.com/a5tronomy/SB/blob/HEAD/Source/SB/Public/ESBGameUserSettingsQuality.h), June 2025. `LOW` for frame generation, which is how it is turned on, is in four of the fifteen files. Chromatic aberration `OFF` is only written by [this tool](https://github.com/widmonstertony/mac-game-toolkit/blob/HEAD/stellar_blade_fix.py).
 - **Frame rate limit:** the [list in the game's own code](https://github.com/a5tronomy/SB/blob/HEAD/Source/SB/Public/ESBFrameLimit.h) has the same seven steps that RPG Site saw in the menu. `FrameLimit_60` and `FrameLimit_240` are in the players' files. `FrameRateLimit`, further down in the same file, stays at 0 in all of them.
 - **Changes made by hand:** [one player](https://github.com/lmxxf/dlss5-on-amd-9070xt-porting/blob/HEAD/Development/history/README.md) corrected `AntiAliasing` in the file and the game used it, on Windows. Among the October 2026 files, a later one keeps the shadows and V-Sync proposed in an earlier one, and only the benchmark results change. That suggests the game ran and kept them, on Wine.
 - **FSR modes, menu and hair on a small screen:** [RPG Site](https://www.rpgsite.net/feature/17699-stellar-blade-steam-deck-impressions-recommended-settings-pc-port-features-rog-ally-performance), on Steam Deck and ROG Ally.
@@ -22,7 +22,7 @@
 
 - **The names in the file are not the ones in the menu.** Shadows have five levels in both, so `LOW` should be "very low" and `EXTENSION1` "very high". What each FSR level means is not known, so the recipes send the player to the menu for that.
 - FSR can be turned off, and its sharpness goes down to 0. That is why there is no `alwaysHas`.
-- Since patch 1.3.0, frame generation with FSR needs a restart of the game. [Patch 1.3.1](https://store.steampowered.com/news/app/3489700/view/1807966710805307) fixed it on some handhelds. RPG Site and Shacknews advise against it because of the input lag.
+- Since patch 1.3.0, frame generation with FSR needs a restart of the game. [Patch 1.3.1](https://store.steampowered.com/news/app/3489700/view/1807966710805307) fixed it on some handhelds. RPG Site and Shacknews advise against it because of the input lag, and OmniKami only offers it from 40 real FPS.
 - Motion blur has no key in the file. Textures have two, one for characters and one for the environment, and V-Sync has two that do not always agree, so none of them is mapped.
 - Shacknews saw crashes on ROG Ally after putting the console to sleep with the game open.
 - The file has a key for XeSS, but the menu does not offer it.
@@ -36,6 +36,8 @@
 
 - Everything on the ROG Xbox Ally X itself. No step is marked as `tested`. [ROG Ally Life](https://rogallylife.com/2025/12/12/stellar-blade-rog-xbox-ally-x/) has a page about this handheld, but it could not be opened, and neither could PCGamingWiki.
 - FSR 4.1 in this game on this handheld.
+- Whether the game keeps the changes made in the file. Next to the saved games there is a `StellarBladeSetting.sav` that might win over it, as happens with some options in Clair Obscur. To check it: apply a change, open the game and look at its menu.
+- Whether Steam Cloud brings back the newer save after copying an older one by hand, which would undo the advice for the endings. If it does, the cloud has to be turned off for this game first.
 - Whether the "Handheld PC" preset, or `UMPCMode` in the file, puts back changes made by hand. Shacknews says handhelds are locked to 720p, but it also tested a ROG Ally at 1080p, and GamingOnLinux says nothing is locked.
 - Whether the game has anti-cheat. No good source says so either way.
 - Render scale: the menu has it, but its key is in none of the files. `bUseDynamicResolution` is always `False`, and no menu option for it was found.

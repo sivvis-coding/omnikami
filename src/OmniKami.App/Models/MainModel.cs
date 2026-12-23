@@ -53,22 +53,27 @@ public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : 
 
     [RelayCommand] private void Open(GameTile tile) => open(tile.Game);
 
-    // Kept because the tiles are made again each time a game opens or closes.
-    private readonly Dictionary<int, Bitmap> _pictures = [];
+    // Kept because the tiles are made again each time a game opens or closes. One that did not arrive is asked for again, but not each time.
+    private readonly Dictionary<int, (Bitmap? Picture, DateTime Asked)> _pictures = [];
 
     private async Task<Bitmap?> Picture(KnownGame game)
     {
         if (game.Profile.SteamAppId is not { } id) return null;
-        if (_pictures.TryGetValue(id, out var kept)) return kept;
-        var picture = await Task.Run(async () =>
-        {
-            if (await hub.Handheld.Picture(id) is not { } file) return null;
-            // Twice the size of the tile at most: a long list of full ones would take memory from the game.
-            try { return Bitmap.DecodeToWidth(new MemoryStream(file), 430); }
-            catch (Exception) { return null; } // damaged: the initial will do
-        });
-        if (picture is not null) _pictures[id] = picture;
+        if (_pictures.TryGetValue(id, out var kept) && (kept.Picture is not null || DateTime.UtcNow - kept.Asked < TimeSpan.FromMinutes(5))) return kept.Picture;
+        var picture = await Task.Run(async () => await hub.Handheld.Picture(id) is { } file ? Decode(file) : null);
+        _pictures[id] = (picture, DateTime.UtcNow);
         return picture;
+    }
+
+    private static Bitmap? Decode(byte[] file)
+    {
+        try
+        {
+            // A small file can hold a huge image, so its size is looked at before giving it memory.
+            using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(file));
+            return codec is null || (long)codec.Info.Width * codec.Info.Height > 4_000_000 ? null : Bitmap.DecodeToWidth(new MemoryStream(file), 460);
+        }
+        catch (Exception) { return null; } // damaged: the initial will do
     }
 
     [RelayCommand]
