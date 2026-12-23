@@ -41,6 +41,16 @@ public sealed class ReportBookTests : IDisposable
     }
 
     [Fact]
+    public async Task Can_be_read_while_it_is_written()
+    {
+        var report = _book.Add("Uno.", []);
+        var writing = Task.Run(() => { for (int i = 0; i < 200; i++) _book.Keep(report with { Text = $"Uno {i}." }); });
+        while (!writing.IsCompleted) Assert.Single(_book.Pending());
+        await writing;
+        Assert.Equal("Uno 199.", Assert.Single(_book.Pending()).Text);
+    }
+
+    [Fact]
     public void A_damaged_file_does_not_hide_the_others()
     {
         _book.Add("El panel no se cierra.", []);

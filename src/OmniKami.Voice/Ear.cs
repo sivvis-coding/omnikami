@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
-using OmniKami.Games;
 using Whisper.net;
 using Whisper.net.LibraryLoader;
 
@@ -94,7 +93,8 @@ public sealed class Ear : IEar
             var library = new byte[from.Length];
             from.ReadExactly(library);
             var path = Path.Combine(folder, name);
-            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(library)) SafeFile.Write(path, library);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(library)) File.WriteAllBytes(path, library);
             // If it cannot be loaded it ends here. By itself, Whisper.net would go on to look next to the program, where a mod could
             // have left another one.
             NativeLibrary.Load(path, Assembly.GetExecutingAssembly(), DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32);

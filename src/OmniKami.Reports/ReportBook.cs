@@ -33,9 +33,14 @@ public sealed record Report(string Id, DateTimeOffset When, string Text, IReadOn
 /// <param name="folder">Private folder where they are kept.</param>
 public sealed class ReportBook(string folder, Cleaner cleaner)
 {
+    // The screen reads them while they are written from other threads, and Windows does not let a file that is being read be changed.
+    private readonly Lock _one = new();
+
     /// <summary>The ones that are not published yet, oldest first.</summary>
-    public IReadOnlyList<Report> Pending() => !Directory.Exists(folder) ? [] :
-        [.. Directory.EnumerateFiles(folder, "*.json").Select(Read).OfType<Report>().OrderBy(r => r.When)];
+    public IReadOnlyList<Report> Pending()
+    {
+        lock (_one) return !Directory.Exists(folder) ? [] : [.. Directory.EnumerateFiles(folder, "*.json").Select(Read).OfType<Report>().OrderBy(r => r.When)];
+    }
 
     // The name of the file says which one it is, whatever is written inside. It is published too, so it can only be one of ours.
     private static Report? Read(string path)
@@ -54,11 +59,11 @@ public sealed class ReportBook(string folder, Cleaner cleaner)
     public Report Keep(Report report)
     {
         report = report with { Text = cleaner.Clean(report.Text), Facts = [.. report.Facts.Select(cleaner.Clean)] };
-        SafeFile.Write(Path.Combine(folder, report.Id + ".json"), report);
+        lock (_one) SafeFile.Write(Path.Combine(folder, report.Id + ".json"), report);
         return report;
     }
 
-    public void Delete(Report report) => File.Delete(Path.Combine(folder, report.Id + ".json"));
+    public void Delete(Report report) { lock (_one) File.Delete(Path.Combine(folder, report.Id + ".json")); }
 
     /// <summary>One report out of two about the same thing.</summary>
     public Report Join(Report first, Report second)

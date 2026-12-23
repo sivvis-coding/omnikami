@@ -17,7 +17,11 @@ public static class SafeFile
             file.Write(content);
             file.Flush(flushToDisk: true); // or the name could reach the disk before the content
         }
-        File.Move(draft, path, overwrite: true);
+        for (int left = 10; ; left--)
+        {
+            try { File.Move(draft, path, overwrite: true); return; }
+            catch (Exception e) when (left > 0 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(20); } // an antivirus is looking at it
+        }
     }
 
     public static void Write<T>(string path, T value) => Write(path, JsonSerializer.SerializeToUtf8Bytes(value));
