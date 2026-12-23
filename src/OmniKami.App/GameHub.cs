@@ -249,6 +249,7 @@ public sealed class GameHub : IDisposable
         foreach (var game in Games)
         {
             if (Saved(game.Profile.Id) is not { } saved || saved is { Restore: false, Later: null }) continue;
+            if (IsOpen(game)) { _waiting = true; continue; } // out of sight, or nobody would be asking
             var (id, name) = (game.Profile.Id, game.Profile.Name);
             try
             {

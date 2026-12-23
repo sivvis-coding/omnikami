@@ -77,6 +77,28 @@ public class HubTests
         Assert.Equal(Original.Replace("Blur=1", "Blur=0"), Read(s));
     }
 
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public void It_waits_for_its_own_game_whatever_else_is_played(bool meanwhile)
+    {
+        using var s = Playing();
+        var told = new List<string>();
+        s.Hub.Message += told.Add;
+        Agree(s, ("motionBlur", "0"));
+        s.StartGame("Plain", 8); // with the other still behind
+        Assert.Equal("Plain", s.Hub.Active!.Profile.Name);
+        s.Handheld.Running.RemoveAll(p => p.Id == 8);
+        s.Handheld.Running[0] = s.Handheld.Running[0] with { HasWindow = false, InFront = false };
+        for (int i = 0; i < 3; i++) s.Hub.Tick();
+        Assert.Null(s.Hub.Active);
+        Assert.Equal((Original, 0), (Read(s), told.Count));
+        if (meanwhile) s.StartGame("Plain", 8);
+        s.Handheld.Running.RemoveAll(p => p.Id != 8); // closed, perhaps while the other is played
+        s.Hub.Tick();
+        Close(s);
+        Assert.Equal(Original.Replace("Blur=1", "Blur=0"), Read(s));
+        Assert.StartsWith("Ya he cambiado", Assert.Single(told));
+    }
+
     [AvaloniaFact]
     public void Everything_goes_back_to_how_it_was()
     {
