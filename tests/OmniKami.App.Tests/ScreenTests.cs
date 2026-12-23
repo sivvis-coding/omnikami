@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using OmniKami.App.Models;
 using OmniKami.Trophies;
@@ -63,10 +64,27 @@ public class ScreenTests
                 s.Settle();
                 at.Focus();
                 s.Press(way);
-                if (s.Focused is { } next) todo.Push(next);
+                if (s.Focused is { } next) { InSight(next); todo.Push(next); }
             }
         }
         Assert.Empty(all.Where(b => !seen.Contains(b)).Select(Name));
+    }
+
+    private static void InSight(InputElement e)
+    {
+        if (e.FindAncestorOfType<ScrollViewer>() is not { } scroll || e.Bounds.Height + 8 > scroll.Viewport.Height) return;
+        double top = e.TranslatePoint(default, scroll)!.Value.Y;
+        Assert.True(top >= 0 && top + e.Bounds.Height <= scroll.Viewport.Height + .5, $"{Name(e)} no se ve entero: {top:0} de {scroll.Viewport.Height:0}");
+    }
+
+    [AvaloniaFact]
+    public void It_opens_as_a_window_that_fits_and_follows_the_colours_of_Windows()
+    {
+        using var s = new Stage().Show();
+        Assert.Equal(WindowState.Normal, s.Window!.WindowState);
+        Assert.InRange(s.Window.Width, 800, 1100);
+        Assert.InRange(s.Window.Height, 430, 632); // what the console leaves with its taskbar and the title bar
+        Assert.Equal(ThemeVariant.Default, Application.Current!.RequestedThemeVariant);
     }
 
     [AvaloniaFact]
@@ -444,12 +462,13 @@ public class ScreenTests
     [AvaloniaFact]
     public void Small_and_large_screens_show_everything_inside()
     {
-        foreach (var (w, h) in new[] { (900, 560), (1920, 1080) })
+        foreach (var size in new[] { (860, 430), (1280, 672), (1920, 1080) })
         {
-            using var s = new Stage().Show(w, h);
+            using var s = new Stage().Show(size);
+            AllInside(s, $"{size}, juegos");
             s.Press(Pad.A);
             for (int tab = 0; tab < 3; tab++, s.Press(Pad.RB))
-                AllInside(s, $"{w}×{h}, pestaña {tab}");
+                AllInside(s, $"{size}, pestaña {tab}");
         }
     }
 

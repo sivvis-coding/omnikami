@@ -6,5 +6,5 @@ The screens, and the only place where modules meet.
 - **Two windows, one app:** `MainWindow` has everything; `WidgetWindow` is the panel that comes out over a game, with only what is useful while playing. Both are a `PadWindow`, which is what makes them work with a gamepad.
 - **`Models/`** holds what each screen shows and does, without knowing how it looks. **`Views/`** is how it looks.
 - **Everything must work with the gamepad:** D-pad to move, A to press, B to go back, LB/RB to change tab.
-- **The look** is Japanese electronics of the eighties on printed paper. Colours live in `Views/Drawings.cs` and styles in `App.axaml`. Always dark ink on light, nothing faint, no text smaller than 16.
+- **The look** is a Japanese landscape of the eighties, by day and by night: it follows the light or dark mode of Windows. `Colours.axaml` has every colour twice, named after what it is for; use them with `DynamicResource`, never a colour of your own. Styles are in `App.axaml` and what is drawn by hand in `Views/Drawings.cs`. Nothing faint, no text smaller than 16. The tests measure the contrast.
 - **Must not:** contain rules about performance, mods or trophies. Those belong to their modules.

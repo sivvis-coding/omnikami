@@ -84,6 +84,18 @@ public static unsafe partial class FrontWindow
 
     public static void GiveBack(nint window) { if (window != 0) SetForegroundWindow(window); }
 
+    /// <summary>Gives the title bar the colour of what is under it, with white letters.</summary>
+    /// <param name="colour">0xRRGGBB</param>
+    public static void PaintTitle(nint window, uint colour)
+    {
+        const uint Border = 34, Caption = 35, Text = 36;
+        uint back = (colour & 0xFF) << 16 | colour & 0xFF00 | colour >> 16 & 0xFF, white = 0xFFFFFF;
+        DwmSetWindowAttribute(window, Border, back, 4);
+        DwmSetWindowAttribute(window, Caption, back, 4);
+        DwmSetWindowAttribute(window, Text, white, 4);
+    }
+
+    [LibraryImport("dwmapi.dll")] private static partial int DwmSetWindowAttribute(nint window, uint what, in uint value, uint size);
     [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint window);
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool AllowSetForegroundWindow(uint process);

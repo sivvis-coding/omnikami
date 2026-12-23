@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OmniKami.App.Models;
@@ -85,9 +86,10 @@ public sealed class Stage : IDisposable
         foreach (var f in files) { using var w = new StreamWriter(zip.CreateEntry(f).Open()); w.Write("mod"); }
     }
 
-    public Stage Show(double width = 1280, double height = 720)
+    public Stage Show((double Width, double Height)? size = null)
     {
-        Window = new MainWindow { DataContext = new MainModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }), WindowState = Avalonia.Controls.WindowState.Normal, Width = width, Height = height };
+        Window = new MainWindow { DataContext = new MainModel(Hub, a => { if (Dispatcher.UIThread.CheckAccess()) a(); else Dispatcher.UIThread.Post(a); }) };
+        if (size is var (w, h)) (Window.Width, Window.Height) = (w, h);
         Window.Show();
         Settle();
         return this;
@@ -132,13 +134,18 @@ public sealed class Stage : IDisposable
 
     public InputElement? Focused => Window!.FocusManager!.GetFocusedElement() as InputElement;
 
-    /// <summary>Set OMNIKAMI_SHOTS to a folder to look at what the tests see.</summary>
+    /// <summary>Set OMNIKAMI_SHOTS to a folder to look at what the tests see, by day and by night.</summary>
     public void Shot(string name)
     {
         if (Environment.GetEnvironmentVariable("OMNIKAMI_SHOTS") is not { Length: > 0 } folder) return;
         Directory.CreateDirectory(folder);
-        Settle();
-        Window!.CaptureRenderedFrame()!.Save(Path.Combine(folder, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        foreach (var (variant, suffix) in new[] { (ThemeVariant.Light, ""), (ThemeVariant.Dark, "-night") })
+        {
+            Application.Current!.RequestedThemeVariant = variant;
+            Settle();
+            Window!.CaptureRenderedFrame()!.Save(Path.Combine(folder, name + suffix + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+        Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
     }
 
     public void Dispose()

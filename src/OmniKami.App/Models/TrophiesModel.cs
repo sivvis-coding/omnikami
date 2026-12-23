@@ -9,7 +9,8 @@ public sealed record TrophyRow(TrophyView View, bool Suggested)
 {
     public string Id => View.Trophy.Id;
     public string Name => View.Covered ? "Trofeo oculto" : View.Trophy.Name;
-    public string Mark => View.Mark.Done ? "済" : Suggested ? "★" : "";
+    public bool Done => View.Mark.Done;
+    public bool Star => Suggested && !Done;
     public string Side => View.Trophy.Target is { } t && !View.Mark.Done ? $"{View.Mark.Count} / {t}" : $"{View.Trophy.Percent:0} %";
 }
 

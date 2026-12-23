@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Styling;
 using OmniKami.App.Models;
+using OmniKami.Windows;
 
 namespace OmniKami.App.Views;
 
@@ -7,7 +9,21 @@ public partial class MainWindow : PadWindow
 {
     private Point? _libraryFocus;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        // The screen can be smaller than this if everything on it is enlarged.
+        if (Screens.Primary is { } screen)
+            (Width, Height) = (Math.Min(Width, screen.WorkingArea.Width / screen.Scaling), Math.Min(Height, screen.WorkingArea.Height / screen.Scaling - TitleHeight));
+        Opened += (_, _) => PaintTitle();
+        ActualThemeVariantChanged += (_, _) => PaintTitle();
+    }
+
+    private const int TitleHeight = 34;
+    private void PaintTitle()
+    {
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } me) FrontWindow.PaintTitle(me.Handle, ActualThemeVariant == ThemeVariant.Dark ? 0x140A30u : 0x0A48ADu);
+    }
 
     private MainModel? Model => DataContext as MainModel;
     protected override void ChangeTab(int by) => Model?.MoveTab(by);

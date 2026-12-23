@@ -78,8 +78,7 @@ public sealed partial class PerformanceModel : ObservableObject
     public bool IsCustom => Plan.Target is { } t && !Presets.Contains(t);
     public bool IsFree => Plan.Target is null;
     public bool Auto => Plan.Auto;
-    public string AutoText => Auto ? "Ajuste automático: sí" : "Ajuste automático: no";
-    public string AutoShort => Auto ? "Auto: sí" : "Auto: no";
+    public string AutoText => Auto ? "Automático: sí" : "Automático: no";
     public bool IsBlurry => Symptom == Games.Symptom.Blurry;
     public bool IsStutter => Symptom == Games.Symptom.Stutter;
 

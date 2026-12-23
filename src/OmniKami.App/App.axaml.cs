@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -20,7 +21,12 @@ public sealed class App : Application
     /// <summary>Signalled by a second copy of the program before it leaves.</summary>
     internal static WaitHandle? Again { get; set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        // The words are in Spanish, so the numbers are too, whatever the language of Windows.
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("es-ES");
+        AvaloniaXamlLoader.Load(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -60,7 +66,7 @@ public sealed class App : Application
             void Open()
             {
                 window.Show();
-                window.WindowState = WindowState.Maximized;
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
                 window.Activate();
                 if (OperatingSystem.IsWindows() && window.TryGetPlatformHandle() is { } me) FrontWindow.Take(me.Handle);
             }

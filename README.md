@@ -3,17 +3,17 @@
 <p align="center">Make your games run well, mod them and finish their trophies, without leaving the sofa.<br>
 For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 
-![A game being measured and kept at a steady frame rate](docs/images/performance.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/performance-night.png"><img src="docs/images/performance.png" alt="A game being measured and kept at a steady frame rate"></picture>
 
-> **Early days.** It runs on Windows 11 and reads a real Radeon driver, but it **has not been tested on the handheld yet**. Advice nobody has tried on it says so. The interface is in Spanish for now.
+> **Early days.** It runs on Windows 11 and reads a real Radeon driver, but on the handheld it **has only been opened**: measuring and limiting a game there are still to be confirmed. Advice nobody has tried on it says so. The interface is in Spanish for now.
 
-<img align="right" width="230" src="docs/images/widget.png" alt="The widget: frame rate, limit and advice in a panel on the right of the screen">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-night.png"><img align="right" width="230" src="docs/images/widget.png" alt="The widget: frame rate, limit and advice in a panel on the right of the screen"></picture>
 
 ## A widget over your game
 
 Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, and the trophy you are after with its guide. **B** takes you back to playing.
 
-It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time OmniKami waits by the clock. It can start with Windows if you ask it to.
+It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time OmniKami waits by the clock. It can start with Windows if you ask it to, and it is light or dark as Windows is.
 
 Games in *exclusive* full screen cannot be covered. Borderless works.
 
@@ -27,7 +27,7 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 | | |
 |---|---|
-| ![The guide for a trophy](docs/images/trophies.png) | ![The games on this machine](docs/images/library.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/trophies-night.png"><img src="docs/images/trophies.png" alt="The guide for a trophy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/library-night.png"><img src="docs/images/library.png" alt="The games on this machine"></picture> |
 
 ## Any game, and adding one needs no code
 
@@ -58,6 +58,6 @@ It is a modular monolith: one program made of modules that cannot reach into eac
 
 ## Thanks
 
-[PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. Typefaces: Dela Gothic One, Zen Maru Gothic and DSEG.
+[PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. Typefaces: Zen Dots, Chakra Petch, M PLUS 1 and DSEG.
 
 A personal project, not related to any other product called Omni, nor to ASUS, AMD, Valve or any game studio. [MIT](LICENSE) licensed.

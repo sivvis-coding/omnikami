@@ -13,8 +13,6 @@ public sealed partial class GameTile(KnownGame game, bool open, bool installed, 
     public bool Installed => installed;
     public string Name => Game.Profile.Name;
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
-    // Always the same colour for the same game.
-    public Avalonia.Media.IBrush Colour => (Name.Sum(c => c) % 3) switch { 0 => Views.Palette.Vermilion, 1 => Views.Palette.Teal, _ => Views.Palette.Ink };
     /// <summary>Null until it arrives, and for games that have none: then the initial stays.</summary>
     public Bitmap? Picture
     {
@@ -28,7 +26,7 @@ public sealed partial class GameTile(KnownGame game, bool open, bool installed, 
     private bool _asked;
     private async Task Ask() => Picture = await picture(game);
 
-    public string State => Open ? "Abierto ahora" : !Installed ? "No instalado" : Game.Profile.Tailored ? "Con ficha propia" : "";
+    public string State => !Installed && !Open ? "No instalado" : Game.Profile.Tailored ? "Con ficha propia" : "";
 }
 
 public sealed record ProgramTile(Program Program)
@@ -37,7 +35,7 @@ public sealed record ProgramTile(Program Program)
     public string Where => Program.Path;
 }
 
-public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : ObservableObject
+public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open) : ObservableObject
 {
     [ObservableProperty] public partial IReadOnlyList<GameTile> Games { get; private set; } = [];
     [ObservableProperty] public partial IReadOnlyList<ProgramTile> Programs { get; private set; } = [];
@@ -46,35 +44,12 @@ public sealed partial class LibraryModel(GameHub hub, Action<KnownGame> open) : 
 
     public void Refresh()
     {
-        Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null, Picture))
+        Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null, pictures.Of))
             .OrderByDescending(t => t.Open).ThenByDescending(t => t.Installed).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
         Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
     }
 
     [RelayCommand] private void Open(GameTile tile) => open(tile.Game);
-
-    // Kept because the tiles are made again each time a game opens or closes. One that did not arrive is asked for again, but not each time.
-    private readonly Dictionary<int, (Bitmap? Picture, DateTime Asked)> _pictures = [];
-
-    private async Task<Bitmap?> Picture(KnownGame game)
-    {
-        if (game.Profile.SteamAppId is not { } id) return null;
-        if (_pictures.TryGetValue(id, out var kept) && (kept.Picture is not null || DateTime.UtcNow - kept.Asked < TimeSpan.FromMinutes(5))) return kept.Picture;
-        var picture = await Task.Run(async () => await hub.Handheld.Picture(id) is { } file ? Decode(file) : null);
-        _pictures[id] = (picture, DateTime.UtcNow);
-        return picture;
-    }
-
-    private static Bitmap? Decode(byte[] file)
-    {
-        try
-        {
-            // A small file can hold a huge image, so its size is looked at before giving it memory.
-            using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(file));
-            return codec is null || (long)codec.Info.Width * codec.Info.Height > 4_000_000 ? null : Bitmap.DecodeToWidth(new MemoryStream(file), 460);
-        }
-        catch (Exception) { return null; } // damaged: the initial will do
-    }
 
     [RelayCommand]
     private void Choose()
@@ -118,15 +93,19 @@ public sealed partial class GameModel : ObservableObject
     public PerformanceModel Performance { get; }
     public ModsModel Mods { get; }
     public TrophiesModel Trophies { get; }
+    [ObservableProperty] public partial Bitmap? Picture { get; private set; }
     [ObservableProperty] public partial int Tab { get; set; }
 
-    public GameModel(GameHub hub, KnownGame game, Action<string> say)
+    public GameModel(GameHub hub, KnownGame game, Action<string> say, Pictures? pictures = null)
     {
         Game = game;
+        if (pictures is not null) _ = Ask(pictures);
         Performance = new(hub, game, say, () => Tab = 1);
         Mods = new(hub, game, say, Performance.Refresh);
         Trophies = new(hub, game, say);
     }
+
+    private async Task Ask(Pictures pictures) => Picture = await pictures.Of(Game);
 
     partial void OnTabChanged(int value)
     {
@@ -141,16 +120,18 @@ public sealed partial class GameModel : ObservableObject
 public sealed partial class MainModel : ObservableObject
 {
     private readonly GameHub _hub;
+    private readonly Pictures _pictures;
 
     public LibraryModel Library { get; }
-    [ObservableProperty] public partial ObservableObject Screen { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame))] public partial ObservableObject Screen { get; private set; }
+    public bool InGame => Screen is GameModel;
     [ObservableProperty] public partial string Toast { get; private set; } = "";
 
     /// <param name="onScreen">Runs something on the thread of the screen: the hub speaks from others.</param>
     public MainModel(GameHub hub, Action<Action> onScreen)
     {
-        _hub = hub;
-        Library = new(hub, Open);
+        (_hub, _pictures) = (hub, new(hub));
+        Library = new(hub, _pictures, Open);
         Library.Refresh();
         Screen = Library;
         hub.ActiveChanged += () => onScreen(ActiveChanged);
@@ -174,7 +155,7 @@ public sealed partial class MainModel : ObservableObject
     public void Say(string message) => Toast = message;
     [RelayCommand] private void CloseToast() => Toast = "";
 
-    private void Open(KnownGame game) => Screen = new GameModel(_hub, game, Say);
+    private void Open(KnownGame game) => Screen = new GameModel(_hub, game, Say, _pictures);
 
     private void ActiveChanged()
     {
@@ -189,9 +170,11 @@ public sealed partial class MainModel : ObservableObject
     public bool Back()
     {
         if (Toast.Length > 0) { Toast = ""; return true; }
-        if (Screen is GameModel) { Library.Refresh(); Screen = Library; return true; }
+        if (Screen is GameModel) { ToLibrary(); return true; }
         return Library.Back();
     }
+
+    [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }
 
     public void MoveTab(int by) => (Screen as GameModel)?.MoveTab(by);
 }

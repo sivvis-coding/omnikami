@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.FpsPanel" x:DataType="m:PerformanceModel">
+  <!-- How it runs and the FPS to keep. The same in the window and in the widget. -->
+  <StackPanel Spacing="14">
+    <Border Classes="bezel" IsVisible="{Binding HasNumbers}">
+      <Border Classes="lcd">
+        <Grid ColumnDefinitions="Auto,Auto,*">
+          <TextBlock Classes="digits" Text="{Binding Fps}" FontSize="58" MinWidth="98" TextAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="{Binding FpsText}" />
+          <StackPanel Grid.Column="1" Margin="14,0,18,0" VerticalAlignment="Center" Spacing="3"><TextBlock Classes="title" Text="FPS" /><TextBlock Classes="strong" Text="{Binding CapText}" FontSize="16" /></StackPanel>
+          <v:Bars Grid.Column="2" Height="66" Values="{Binding Recent}" Target="{Binding Wanted}" IsVisible="{Binding Recent.Count}" />
+        </Grid>
+      </Border>
+    </Border>
+    <StackPanel Spacing="3"><TextBlock Classes="title" FontSize="23" Text="{Binding Headline}" /><TextBlock Text="{Binding Detail}" /></StackPanel>
+    <v:Named Classes="title" Seal="目標" Text="¿A cuántos FPS lo quieres?" />
+    <Grid ColumnDefinitions="*,*,*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+      <Button Content="30" Classes="fill" Classes.chosen="{Binding Is30}" Command="{Binding PickCommand}" CommandParameter="30" />
+      <Button Content="40" Classes="fill" Grid.Column="1" Classes.chosen="{Binding Is40}" Command="{Binding PickCommand}" CommandParameter="40" />
+      <Button Content="60" Classes="fill" Grid.Column="2" Classes.chosen="{Binding Is60}" Command="{Binding PickCommand}" CommandParameter="60" />
+      <Button Content="Sin límite" Classes="fill" Grid.Column="3" Classes.chosen="{Binding IsFree}" Command="{Binding PickCommand}" CommandParameter="free" />
+      <Button Content="−" Classes="fill" Grid.Row="1" Command="{Binding StepCommand}" CommandParameter="-5" AutomationProperties.Name="Cinco menos" />
+      <Button Content="{Binding Custom}" Classes="fill" Grid.Row="1" Grid.Column="1" Classes.chosen="{Binding IsCustom}" Command="{Binding PickCommand}" CommandParameter="custom" />
+      <Button Content="+" Classes="fill" Grid.Row="1" Grid.Column="2" Command="{Binding StepCommand}" CommandParameter="5" AutomationProperties.Name="Cinco más" />
+      <Button Content="{Binding AutoText}" Classes="fill" Grid.Row="1" Grid.Column="3" Classes.chosen="{Binding Auto}" Command="{Binding ToggleAutoCommand}" />
+    </Grid>
+  </StackPanel>
+</UserControl>

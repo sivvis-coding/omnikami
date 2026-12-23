@@ -20,6 +20,8 @@ public abstract class PadWindow : Window
     /// <summary>False if there is nowhere to go back to.</summary>
     protected abstract bool Back();
 
+    static PadWindow() => RequestBringIntoViewEvent.AddClassHandler<Button>((_, e) => e.TargetRect = e.TargetRect.Inflate(16)); // with its halo
+
     protected PadWindow()
     {
         _padTimer.Tick += (_, _) => { foreach (var button in _pad.Poll()) Press(button); };

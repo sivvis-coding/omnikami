@@ -1,83 +1,93 @@
 <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views"
-             x:Class="OmniKami.App.App" RequestedThemeVariant="Light">
-  <!-- Japanese electronics of the eighties, printed on warm paper: thick ink, keys that sink, a liquid crystal display. -->
+             x:Class="OmniKami.App.App" RequestedThemeVariant="Default">
+  <!-- Default follows Windows: light or dark. -->
   <Application.Resources>
-    <FontFamily x:Key="Poster">avares://OmniKami/Assets#Dela Gothic One, Yu Gothic UI</FontFamily>
-    <FontFamily x:Key="Text">avares://OmniKami/Assets#Zen Maru Gothic, Segoe UI</FontFamily>
-    <FontFamily x:Key="Digits">avares://OmniKami/Assets#DSEG7 Classic</FontFamily>
+    <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceInclude Source="/Colours.axaml" /></ResourceDictionary.MergedDictionaries></ResourceDictionary>
   </Application.Resources>
   <Application.DataTemplates>
     <DataTemplate DataType="m:LibraryModel"><v:LibraryView /></DataTemplate>
     <DataTemplate DataType="m:GameModel"><v:GameView /></DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes><ColorPaletteResources x:Key="Light" Accent="#0B55C4" /><ColorPaletteResources x:Key="Dark" Accent="#7466C8" /></FluentTheme.Palettes>
+    </FluentTheme>
     <Style Selector="Window">
-      <Setter Property="Background" Value="{x:Static v:Palette.Paper}" /><Setter Property="FontSize" Value="18" />
-      <Setter Property="FontFamily" Value="{StaticResource Text}" /><Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Background" Value="{DynamicResource Ground}" /><Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="FontFamily" Value="{StaticResource Body}" /><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="Medium" />
     </Style>
-    <Style Selector="TextBlock"><Setter Property="Foreground" Value="{x:Static v:Palette.Ink}" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
-    <Style Selector="TextBlock.big"><Setter Property="FontSize" Value="34" /><Setter Property="FontFamily" Value="{StaticResource Poster}" /></Style>
-    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="21" /><Setter Property="FontWeight" Value="Bold" /></Style>
+    <Style Selector="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style Selector="TextBlock.logo"><Setter Property="FontFamily" Value="{StaticResource Logo}" /><Setter Property="FontSize" Value="42" /><Setter Property="Foreground" Value="{DynamicResource OnSky}" /><Setter Property="TextWrapping" Value="NoWrap" /></Style>
+    <Style Selector="TextBlock.big"><Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontSize" Value="30" /><Setter Property="FontWeight" Value="Bold" /></Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontSize" Value="20" /><Setter Property="FontWeight" Value="Bold" /></Style>
     <Style Selector="TextBlock.strong"><Setter Property="FontWeight" Value="Bold" /></Style>
-    <Style Selector="TextBlock.note"><Setter Property="FontSize" Value="16" /></Style>
-
-    <Style Selector="Border.card">
-      <Setter Property="Background" Value="{x:Static v:Palette.Card}" /><Setter Property="BorderBrush" Value="{x:Static v:Palette.Ink}" />
-      <Setter Property="BorderThickness" Value="2.5" /><Setter Property="CornerRadius" Value="4,22,4,22" /><Setter Property="Padding" Value="20,14" />
-    </Style>
-    <!-- A seal with the Japanese word beside each heading. -->
-    <Style Selector="Border.seal">
-      <Setter Property="Background" Value="{x:Static v:Palette.Vermilion}" /><Setter Property="CornerRadius" Value="5" /><Setter Property="Padding" Value="8,1,7,2" /><Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.seal TextBlock"><Setter Property="Foreground" Value="White" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="19" /><Setter Property="LetterSpacing" Value="1" /></Style>
-    <Style Selector="Border.footer"><Setter Property="Background" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderBrush" Value="{x:Static v:Palette.Mustard}" /><Setter Property="BorderThickness" Value="0,4,0,0" /></Style>
-    <Style Selector="Border.bezel">
-      <Setter Property="Background" Value="{x:Static v:Palette.Ink}" /><Setter Property="CornerRadius" Value="4,22,4,22" /><Setter Property="Padding" Value="11" />
-    </Style>
-    <Style Selector="Border.lcd"><Setter Property="Background" Value="{x:Static v:Palette.Lcd}" /><Setter Property="CornerRadius" Value="3,13,3,13" /><Setter Property="Padding" Value="16,11" /></Style>
-    <Style Selector="Border.lcd TextBlock"><Setter Property="Foreground" Value="{x:Static v:Palette.LcdInk}" /></Style>
+    <Style Selector="TextBlock.note"><Setter Property="FontSize" Value="16" /><Setter Property="Foreground" Value="{DynamicResource Soft}" /></Style>
+    <Style Selector="TextBlock.kanji"><Setter Property="FontFamily" Value="{StaticResource Body}" /><Setter Property="FontWeight" Value="Bold" /></Style>
+    <Style Selector="TextBlock.sky"><Setter Property="Foreground" Value="{DynamicResource OnSky}" /><Setter Property="FontWeight" Value="Bold" /></Style>
     <Style Selector="TextBlock.digits"><Setter Property="FontFamily" Value="{StaticResource Digits}" /></Style>
 
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="16" /><Setter Property="Padding" Value="18,14" /><Setter Property="BoxShadow" Value="{DynamicResource Lift}" />
+    </Style>
+    <!-- Something the player has to know before going on. -->
+    <Style Selector="Border.notice"><Setter Property="BorderBrush" Value="{DynamicResource Chosen}" /><Setter Property="BorderThickness" Value="6,1,1,1" /></Style>
+    <!-- The Japanese word beside each heading, like the stamp on a print. -->
+    <Style Selector="Border.seal"><Setter Property="Background" Value="{DynamicResource Chosen}" /><Setter Property="CornerRadius" Value="6" /><Setter Property="Padding" Value="8,2" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="Border.seal TextBlock"><Setter Property="Foreground" Value="{DynamicResource OnChosen}" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="16" /></Style>
+    <Style Selector="Border.bezel"><Setter Property="Background" Value="{DynamicResource Bezel}" /><Setter Property="CornerRadius" Value="18" /><Setter Property="Padding" Value="8" /><Setter Property="BoxShadow" Value="{DynamicResource Lift}" /></Style>
+    <Style Selector="Border.lcd"><Setter Property="Background" Value="{DynamicResource Lcd}" /><Setter Property="CornerRadius" Value="11" /><Setter Property="Padding" Value="18,12" /></Style>
+    <Style Selector="Border.lcd TextBlock"><Setter Property="Foreground" Value="{DynamicResource LcdInk}" /></Style>
+    <Style Selector="v|Bars"><Setter Property="Ink" Value="{DynamicResource LcdInk}" /><Setter Property="Mark" Value="{DynamicResource LcdMark}" /></Style>
+    <Style Selector="Border.footer"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="0,1,0,0" /></Style>
+
     <Style Selector="Button">
-      <Setter Property="FontSize" Value="18" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="Padding" Value="20,9" /><Setter Property="CornerRadius" Value="9" />
-      <Setter Property="MinHeight" Value="50" /><Setter Property="Background" Value="{x:Static v:Palette.Card}" />
-      <Setter Property="Foreground" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderBrush" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderThickness" Value="2.5" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="18,8" />
+      <Setter Property="MinHeight" Value="46" /><Setter Property="CornerRadius" Value="12" /><Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     </Style>
-    <Style Selector="Button /template/ ContentPresenter">
-      <Setter Property="BoxShadow" Value="0 4 0 0 #1A1F38" /><Setter Property="Background" Value="{x:Static v:Palette.Card}" />
-      <Setter Property="Foreground" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderBrush" Value="{x:Static v:Palette.Ink}" />
+    <!-- What is chosen is filled with colour; where the gamepad is has a halo. They never look alike. -->
+    <Style Selector="Button.chosen"><Setter Property="Background" Value="{DynamicResource Chosen}" /><Setter Property="BorderBrush" Value="{DynamicResource Chosen}" /><Setter Property="Foreground" Value="{DynamicResource OnChosen}" /></Style>
+    <Style Selector="Button.main"><Setter Property="Background" Value="{DynamicResource Main}" /><Setter Property="BorderBrush" Value="{DynamicResource Main}" /><Setter Property="Foreground" Value="{DynamicResource OnMain}" /></Style>
+    <Style Selector="Button /template/ ContentPresenter"><Setter Property="BoxShadow" Value="{DynamicResource Lift}" /></Style>
+    <!-- Fluent changes the colours of a button that is pointed at, pressed or off. Here it keeps its own. -->
+    <Style Selector="Button:pointerover /template/ ContentPresenter, Button:pressed /template/ ContentPresenter, Button:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{Binding $parent[Button].Background}" /><Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" /><Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
     </Style>
-    <!-- What is chosen is filled with colour; where the gamepad is has a mustard halo. They never look alike. -->
-    <Style Selector="Button.chosen /template/ ContentPresenter"><Setter Property="Background" Value="{x:Static v:Palette.Vermilion}" /><Setter Property="Foreground" Value="White" /></Style>
-    <Style Selector="Button.chosen TextBlock"><Setter Property="Foreground" Value="White" /></Style>
-    <Style Selector="Button.main /template/ ContentPresenter"><Setter Property="Background" Value="{x:Static v:Palette.Teal}" /><Setter Property="Foreground" Value="White" /></Style>
-    <Style Selector="Button.main TextBlock"><Setter Property="Foreground" Value="White" /></Style>
-    <Style Selector="Button:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{x:Static v:Palette.Vermilion}" /></Style>
-    <Style Selector="Button:focus /template/ ContentPresenter"><Setter Property="BoxShadow" Value="0 0 0 9 #1A1F38, 0 0 0 6 #EBAA1E" /></Style>
-    <Style Selector="Button:pressed /template/ ContentPresenter"><Setter Property="BoxShadow" Value="0 0 0 0 #1A1F38" /><Setter Property="RenderTransform" Value="translateY(3px)" /></Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource Text}" /></Style>
+    <Style Selector="Button.fill"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="Padding" Value="4" /></Style>
+    <Style Selector="Button.tile"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="16" /><Setter Property="Background" Value="{DynamicResource Card}" /></Style>
+    <!-- Several that belong together: tabs, filters. -->
+    <Style Selector="Border.group"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="16" /><Setter Property="Padding" Value="5" /></Style>
+    <Style Selector="Border.group Button"><Setter Property="MinHeight" Value="42" /><Setter Property="Padding" Value="14,6" /></Style>
+    <Style Selector="Border.group Button:not(.chosen)"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
+    <Style Selector="Border.group Button /template/ ContentPresenter"><Setter Property="BoxShadow" Value="0 0 0 0 Transparent" /></Style>
+    <Style Selector="Button:focus /template/ ContentPresenter"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
+    <Style Selector="Border.group Button:focus /template/ ContentPresenter"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter"><Setter Property="RenderTransform" Value="scale(0.97)" /></Style>
     <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.6" /></Style>
     <Style Selector=":is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
-    <Style Selector="Button.fill"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="Padding" Value="4" /></Style>
-    <Style Selector="Button.tile"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="6,20,6,6" /></Style>
+    <!-- They would cut the halo of what they hold. What scrolls cuts by itself. -->
+    <Style Selector=":is(UserControl), :is(ItemsControl)"><Setter Property="ClipToBounds" Value="False" /></Style>
 
     <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /></Style>
-    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,10" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Margin" Value="10,5" /><Setter Property="ClipToBounds" Value="False" /></Style>
-    <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="#F6D791" /></Style>
-    <Style Selector="ListBoxItem:focus /template/ ContentPresenter"><Setter Property="Background" Value="#F6D791" /><Setter Property="BoxShadow" Value="0 0 0 7 #1A1F38, 0 0 0 4 #EBAA1E" /></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,10" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Margin" Value="8,3" /><Setter Property="ClipToBounds" Value="False" /></Style>
+    <Style Selector="ListBoxItem /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /></Style>
+    <Style Selector="ListBoxItem:focus /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
     <Style Selector="TextBox">
-      <Setter Property="FontSize" Value="18" /><Setter Property="MinHeight" Value="50" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Foreground" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderBrush" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderThickness" Value="2.5" />
+      <Setter Property="FontSize" Value="17" /><Setter Property="MinHeight" Value="46" /><Setter Property="Padding" Value="14,8" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
-    <Style Selector="ProgressBar"><Setter Property="Height" Value="16" /><Setter Property="CornerRadius" Value="4" /><Setter Property="Foreground" Value="{x:Static v:Palette.Teal}" /><Setter Property="Background" Value="{x:Static v:Palette.Card}" /><Setter Property="BorderBrush" Value="{x:Static v:Palette.Ink}" /><Setter Property="BorderThickness" Value="2.5" /></Style>
+    <Style Selector="TextBox /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1.5" /></Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
+    <Style Selector="ProgressBar"><Setter Property="Height" Value="14" /><Setter Property="CornerRadius" Value="7" /><Setter Property="Foreground" Value="{DynamicResource Main}" /><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1.5" /></Style>
 
-    <!-- The buttons of the console, in the footer. -->
-    <Style Selector="Border.pad"><Setter Property="Width" Value="28" /><Setter Property="Height" Value="28" /><Setter Property="CornerRadius" Value="14" /><Setter Property="Background" Value="{x:Static v:Palette.Card}" /></Style>
+    <!-- The buttons of the console: black with a coloured letter, as they are. -->
+    <Style Selector="Border.pad"><Setter Property="Width" Value="28" /><Setter Property="Height" Value="28" /><Setter Property="CornerRadius" Value="14" /><Setter Property="Background" Value="#15131F" /></Style>
     <Style Selector="Border.wide"><Setter Property="Width" Value="40" /><Setter Property="CornerRadius" Value="8" /></Style>
-    <Style Selector="Border.pad TextBlock"><Setter Property="FontFamily" Value="{StaticResource Poster}" /><Setter Property="FontSize" Value="14" /><Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
-    <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="White" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="16" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" /></Style>
+    <Style Selector="Border.pad TextBlock"><Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="16" /><Setter Property="Foreground" Value="White" /><Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="TextBlock.hint"><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="16" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" /></Style>
   </Application.Styles>
 </Application>

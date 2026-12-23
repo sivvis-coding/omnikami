@@ -1,33 +1,33 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.LibraryView" x:DataType="m:LibraryModel">
-  <Grid RowDefinitions="Auto,Auto,*" ClipToBounds="False">
-    <v:Scene Height="210" Margin="0,0,0,0" />
-    <StackPanel Margin="0,26,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-      <Border Background="{x:Static v:Palette.Paper}" Padding="32,0,24,10"><StackPanel>
-        <TextBlock Classes="big" FontSize="54" Text="OMNIKAMI" TextWrapping="NoWrap" />
+  <Grid RowDefinitions="Auto,Auto,*">
+    <Panel Height="146">
+      <v:Scene />
+      <StackPanel Margin="30,0,0,6" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="8">
+        <TextBlock Classes="logo" Text="OMNIKAMI" />
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Border Classes="seal"><TextBlock Text="オムニカミ" /></Border>
-          <TextBlock Classes="strong" Text="Elige un juego, o ábrelo y vendré a él." VerticalAlignment="Center" />
+          <Border Classes="seal" AutomationProperties.AccessibilityView="Raw"><TextBlock Text="オムニカミ" /></Border>
+          <TextBlock Classes="sky" Text="Elige un juego, o ábrelo y vendré a él." VerticalAlignment="Center" />
         </StackPanel>
-      </StackPanel></Border>
-    </StackPanel>
-    <ScrollViewer Grid.Row="2" Padding="20,10,20,14">
-      <StackPanel Spacing="18">
-        <Border Classes="card" Margin="12,12,12,0" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Problems}" /></Border>
+      </StackPanel>
+    </Panel>
+    <Border Grid.Row="1" Classes="card notice" Margin="30,14,30,0" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Problems}" /></Border>
+    <ScrollViewer Grid.Row="2">
+      <StackPanel Spacing="22" Margin="30,20">
         <ItemsControl ItemsSource="{Binding Games}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Margin="12,12,0,0" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><v:Tiles Least="228" Gap="20" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="m:GameTile">
-              <Button Classes="tile" Width="286" Height="222" Margin="0,0,18,18" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
-                <!-- A box: its picture on top, or its initial if there is none, and a label below. -->
-                <Grid RowDefinitions="130,*">
-                  <Border Background="{Binding Colour}" CornerRadius="3,17,0,0" ClipToBounds="True"><Panel>
-                    <TextBlock Classes="big" FontSize="54" Foreground="White" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Button Classes="tile" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).OpenCommand}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}">
+                <!-- Its picture, or its initial if there is none. -->
+                <Grid RowDefinitions="112,*">
+                  <Border Background="{Binding Name, Converter={x:Static v:Cover.Of}}" CornerRadius="14,14,0,0" ClipToBounds="True"><Panel>
+                    <TextBlock Classes="big" FontSize="52" Foreground="White" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Border Classes="seal" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding Open}"><TextBlock Text="Abierto ahora" /></Border>
                   </Panel></Border>
-                  <Border Grid.Row="1" Height="2.5" VerticalAlignment="Top" Background="{x:Static v:Palette.Ink}" />
-                  <StackPanel Grid.Row="1" Spacing="2" Margin="14,4,14,0" VerticalAlignment="Center">
-                    <TextBlock Classes="strong" Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                  <StackPanel Grid.Row="1" Margin="14,10,14,12" Spacing="2">
+                    <TextBlock Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="note" Text="{Binding State}" IsVisible="{Binding State, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
                 </Grid>
@@ -35,18 +35,18 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <WrapPanel Margin="12,0,0,0">
-          <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" Margin="0,0,16,14" />
-          <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" Margin="0,0,16,14" />
-          <Button Content="Salir de OmniKami" Command="{Binding QuitCommand}" Margin="0,0,0,14" />
+        <WrapPanel ItemSpacing="14" LineSpacing="14">
+          <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" />
+          <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" />
+          <Button Content="Salir de OmniKami" Command="{Binding QuitCommand}" />
         </WrapPanel>
-        <StackPanel IsVisible="{Binding Choosing}" Spacing="10" Margin="12,0">
+        <StackPanel IsVisible="{Binding Choosing}" Spacing="12">
           <TextBlock Text="Ten el juego abierto y elígelo aquí:" />
           <ItemsControl ItemsSource="{Binding Programs}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="m:ProgramTile">
-                <Button Classes="tile" Margin="0,0,0,10" HorizontalAlignment="Stretch" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).AddCommand}" CommandParameter="{Binding}">
-                  <StackPanel Margin="18,10"><TextBlock Classes="strong" Text="{Binding Name}" /><TextBlock Classes="note" Text="{Binding Where}" /></StackPanel>
+                <Button Classes="tile" Margin="0,0,0,12" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).AddCommand}" CommandParameter="{Binding}">
+                  <StackPanel Margin="18,10"><TextBlock Text="{Binding Name}" /><TextBlock Classes="note" Text="{Binding Where}" /></StackPanel>
                 </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
