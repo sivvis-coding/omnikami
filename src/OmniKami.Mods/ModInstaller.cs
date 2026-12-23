@@ -10,7 +10,8 @@ public sealed record InstalledFile(string Path, string Sha256, bool ReplacedOrig
 public sealed record InstalledMod(
     string Id, string Name, DateTimeOffset Installed, IReadOnlyList<InstalledFile> Files, string? ModId = null, IReadOnlyList<string>? Skipped = null, bool Complete = true);
 /// <param name="Mod">Which of the known ones it is, or null when it is none of them.</param>
-public sealed record FoundMod(ModInfo? Mod, IReadOnlyList<string> Files);
+/// <param name="Folder">Where it is. When it is in several, the one of its first file.</param>
+public sealed record FoundMod(ModInfo? Mod, IReadOnlyList<string> Files, string Folder);
 public sealed class ModException(string message) : PlayerException(message);
 
 /// <summary>
@@ -38,35 +39,45 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     /// Mods that the player put there without this app: the ones in <paramref name="known"/>, and one more entry with
     /// whatever else looks like a mod. They cannot be removed, because nobody knows what was there before.
     /// </summary>
-    public IReadOnlyList<FoundMod> ByHand(IReadOnlyList<ModInfo> known)
+    public IReadOnlyList<FoundMod> ByHand(IReadOnlyList<ModInfo> known) => ByHand(known, others: true);
+
+    /// <summary>Ids of the ones in <paramref name="known"/> that are in the game, whoever put them there. Asked all the time, so it does not look for others.</summary>
+    public IReadOnlyList<string> Present(IReadOnlyList<ModInfo> known) =>
+        [.. Installed().Select(m => m.ModId).Concat(ByHand(known, others: false).Select(m => m.Mod?.Id)).OfType<string>()];
+
+    private IReadOnlyList<FoundMod> ByHand(IReadOnlyList<ModInfo> known, bool others)
     {
         if (!Directory.Exists(_game)) return [];
         var ours = Set(Files("mod.json").Select(f => f.Path));
         bool There(string path) => !Has(ours, path) && File.Exists(Path.Combine(_game, path));
         // What stayed behind when a mod was removed had been changed. If it is as it came, the player has put it back.
-        var leftBehind = Set(Files("removed.json").Where(f => There(f.Path) && Hash(Path.Combine(_game, f.Path)) != f.Sha256).Select(f => f.Path));
+        var removed = Files("removed.json").ToLookup(f => Slashed(f.Path), f => f.Sha256, StringComparer.OrdinalIgnoreCase);
+        bool StayedBehind(string path) => removed[Slashed(path)].Any(sha => sha != Hash(Path.Combine(_game, path)));
 
         // Its own files say which one it is, unless they only stayed behind.
         var here = known.Select(mod => (Mod: mod, Files: mod.Files.Select(f => Plain(Path.Combine(mod.Into ?? "", f))).ToLookup(IsDoor)))
-            .Where(m => m.Files[false].Any() && m.Files[false].All(There) && !m.Files[false].All(f => Has(leftBehind, f))).ToArray();
+            .Where(m => m.Files[false].All(There) && !m.Files[false].All(StayedBehind)).ToArray();
         var doors = Doors.Where(There).ToArray();
-        var taken = Set(here.SelectMany(m => m.Files[true]).Where(There));
+        var free = doors.Except(here.SelectMany(m => m.Files[true]), StringComparer.OrdinalIgnoreCase).ToArray();
         var found = new List<FoundMod>();
         foreach (var (mod, files) in here)
         {
-            string[] own = [.. files[false]], door = [.. files[true]], open = [.. door.Where(There)];
+            string[] door = [.. files[true]], open = [.. door.Where(There)];
             // Without a door it does nothing. It may have come in through another one, but not if its own is now of a mod from here.
-            if (door.Length > 0 && open.Length == 0 && !door.Any(d => Has(ours, d))) open = [.. doors.Where(d => !Has(taken, d))];
+            if (door.Length > 0 && open.Length == 0 && !door.Any(d => Has(ours, d))) open = free;
             if (door.Length > 0 && open.Length == 0) continue;
-            found.Add(new(mod, [.. own, .. open]));
+            Add(mod, [.. files[false], .. open]);
         }
+        if (!others) return found;
 
         // Old games have .asi files of their own, for the sound. Only a door makes them a mod.
         var plugins = Doors.Any(d => File.Exists(Path.Combine(_game, d))) ? Directory.EnumerateFiles(_game, "*.asi").Select(f => Path.GetFileName(f)) : [];
         var named = Set(found.SelectMany(m => m.Files));
-        var rest = doors.Concat(plugins.Concat(UnrealMods()).Where(There)).Where(f => !Has(named, f)).ToArray();
-        if (rest.Length > 0) found.Add(new(null, rest));
+        var rest = doors.Concat(plugins).Concat(UnrealMods()).Where(f => !Has(ours, f) && !Has(named, f)).ToArray();
+        if (rest.Length > 0) Add(null, rest);
         return found;
+
+        void Add(ModInfo? mod, string[] files) => found.Add(new(mod, files, Path.GetDirectoryName(Path.GetFullPath(Path.Combine(_game, files[0])))!));
     }
 
     // Unreal games load every .pak in a folder called ~mods, next to their own: <Project>/Binaries/Win64 and <Project>/Content/Paks.
@@ -76,7 +87,8 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         if (!Directory.Exists(paks)) return [];
         var all = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive };
         return Directory.EnumerateDirectories(paks).Where(d => Path.GetFileName(d).ToLowerInvariant() is "~mods" or "logicmods" or "mods")
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.pak", all)).Select(f => Path.GetRelativePath(_game, f)).Order(StringComparer.OrdinalIgnoreCase);
+            .SelectMany(d => Directory.EnumerateFiles(d, "*.pak", all))
+            .Select(f => Path.Combine("..", "..", "Content", "Paks", f[(paks.Length + 1)..])).Order(StringComparer.OrdinalIgnoreCase); // GetRelativePath is slow with "~"
     }
 
     private IEnumerable<InstalledMod?> Records(string file) =>

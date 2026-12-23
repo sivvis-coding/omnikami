@@ -72,7 +72,8 @@ public sealed class WindowsHandheld : IHandheld
     }
     public void OpenFolder(string path)
     {
-        if (Directory.Exists(path)) System.Diagnostics.Process.Start("explorer.exe", [path]).Dispose();
+        // By its whole path, or one next to the program would come first.
+        if (Directory.Exists(path)) System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), [path]).Dispose();
     }
 
     public bool StartsWithWindows { get => StartWithWindows.Get(); set => StartWithWindows.Set(value); }

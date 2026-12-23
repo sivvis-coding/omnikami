@@ -8,7 +8,7 @@
           <Button Grid.Column="1" Classes="main" Content="Dar permiso" Command="{Binding GrantCommand}" IsVisible="{Binding CanGrant}" Margin="18,0,0,0" />
         </Grid>
       </Border>
-      <v:Halves>
+      <v:Tiles Least="420" Gap="28" Most="2">
         <StackPanel Spacing="14">
           <v:FpsPanel />
           <TextBlock Classes="note" Text="Con el automático, si el juego no aguanta lo que has elegido bajo a 40 o a 30 para que vaya estable, y vuelvo a subir cuando pueda." />
@@ -39,7 +39,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </v:Halves>
+      </v:Tiles>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

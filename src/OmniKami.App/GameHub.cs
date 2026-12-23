@@ -143,8 +143,7 @@ public sealed class GameHub : IDisposable
         ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id), () => IsOpen(game)) : null;
 
     /// <summary>Ids of the recommended mods that are in the game, whoever put them there.</summary>
-    public IReadOnlyList<string> ModIds(KnownGame game) => ModsOf(game) is not { } mods ? [] :
-        [.. mods.Installed().Select(m => m.ModId).Concat(mods.ByHand(game.Profile.Mods).Select(m => m.Mod?.Id)).OfType<string>().Distinct()];
+    public IReadOnlyList<string> ModIds(KnownGame game) => ModsOf(game)?.Present(game.Profile.Mods) ?? [];
 
     /// <summary>Null when the game folder does not say where its options are.</summary>
     public GameSettings? SettingsOf(KnownGame game)

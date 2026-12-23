@@ -36,6 +36,24 @@ public class SteamLibraryTests
     public void No_Steam_is_not_an_error() => Assert.Empty(SteamLibrary.Installed(Path.Combine(_root, "nothing")));
 }
 
+public class ImpostorsTests
+{
+    [Fact]
+    public void Only_libraries_named_like_one_of_Windows_are_impostors()
+    {
+        var root = Directory.CreateTempSubdirectory("ok").FullName;
+        string mine = Path.Combine(root, "Downloads"), windows = Path.Combine(root, "System32");
+        foreach (var f in new[] { "Downloads/OmniKami.exe", "Downloads/dxgi.dll", "Downloads/upscaler.dll", "Downloads/mod.zip", "System32/dxgi.dll", "System32/winmm.dll" })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, f))!);
+            File.WriteAllText(Path.Combine(root, f), "");
+        }
+        Assert.Equal(["dxgi.dll"], Impostors.Beside(Path.Combine(mine, "OmniKami.exe"), windows));
+        File.Delete(Path.Combine(mine, "dxgi.dll"));
+        Assert.Empty(Impostors.Beside(Path.Combine(mine, "OmniKami.exe"), windows));
+    }
+}
+
 public class GameWatcherTests
 {
     private static readonly KnownGame Tailored = new(new GameProfile { Id = "a", Name = "A", Exe = "Game.exe" });

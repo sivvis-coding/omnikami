@@ -18,22 +18,22 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public string? Archive { get; init; }
     public ModInfo? Info { get; init; }
     public InstalledMod? Installed { get; init; }
-    /// <summary>The player put it there without this app.</summary>
-    public bool ByHand { get; init; }
-    /// <summary>Where the player put it, to be able to take it out.</summary>
+    /// <summary>Where the player put it without this app, to be able to take it out.</summary>
     public string? Folder { get; init; }
-    public bool Present => Installed is not null || ByHand;
 
-    public bool CanOpen => Url is not null && !Present;
+    public bool CanOpen => Url is not null && Installed is null && Folder is null;
     public bool CanInstall => Archive is not null && Installed is null;
     public bool CanRemove => Installed is not null;
     public bool CanOpenFolder => Folder is not null && Installed is null;
-    public string State => ByHand && Installed is null
-        ? CanInstall ? "Ya lo tienes, puesto a mano. Si instalas el que has descargado, al quitarlo volverá el tuyo." : "Puesto a mano. No sé qué había antes, así que solo puedes quitarlo tú."
-        : Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo." : Installed is not null ? "Instalado" : Archive is not null ? "Descargado, listo para instalar" : "Descárgalo desde su página y vuelve aquí";
-    /// <summary>The player has read what to know before installing it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(InstallText))] public partial bool Warned { get; set; }
-    public string InstallText => Warned ? "Sí, instalar" : "Instalar";
+    // The name of the download is there because anything with the right files inside passes for the mod.
+    public string State => Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo."
+        : Installed is not null ? "Instalado"
+        : CanOpenFolder && CanInstall ? $"Ya lo tienes, puesto a mano. Si instalas el que has descargado ({Path.GetFileName(Archive)}), al quitarlo volverá el tuyo."
+        : CanOpenFolder ? "Puesto a mano. No sé qué había antes, así que solo puedes quitarlo tú."
+        : CanInstall ? $"Descargado, listo para instalar: {Path.GetFileName(Archive)}" : "Descárgalo desde su página y vuelve aquí";
+    /// <summary>What the player has been told to think about before installing it.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(InstallText))] public partial string? Asked { get; set; }
+    public string InstallText => Asked is null ? "Instalar" : "Sí, instalar";
 
     [RelayCommand] private void Open() => owner.Open(this);
     [RelayCommand] private void OpenFolder() => owner.OpenFolder(this);
@@ -65,7 +65,7 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>True while it looks through the disk.</summary>
     public bool Reading { get; private set; }
 
-    private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> ByHand, string? Folder, IReadOnlyList<string?> Downloads, IReadOnlyList<string> Archives, string? Problem);
+    private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> ByHand, IReadOnlyList<string?> Downloads, IReadOnlyList<string> Archives, string? Problem);
 
     // Everything slow, away from the screen: a big game and a full downloads folder take a while.
     private Findings Look()
@@ -74,26 +74,22 @@ public sealed partial class ModsModel : ObservableObject
         IReadOnlyList<InstalledMod> installed = [];
         IReadOnlyList<FoundMod> byHand = [];
         int damaged = 0;
-        string? folder = null, problem = null;
+        string? problem = null;
         var downloads = new string?[_game.Profile.Mods.Count];
         string[] archives = [];
         try
         {
-            folder = _hub.ProgramFolder(_game);
-            antiCheat = AntiCheatScan.Check(_game.Profile, _game.Folder ?? folder);
+            antiCheat = AntiCheatScan.Check(_game.Profile, _game.Folder ?? _hub.ProgramFolder(_game));
             if (_hub.ModsOf(_game) is { } installer) (installed, damaged, byHand) = (installer.Installed(), installer.Damaged, installer.ByHand(_game.Profile.Mods));
             downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
             archives = [.. DownloadFinder.Archives(_hub.Handheld.Downloads)];
         }
         catch (Exception e) when (Trouble.Expected(e)) { problem = Trouble.Text(e); }
-        return new(antiCheat, installed, damaged, byHand, folder, downloads, archives, problem);
+        return new(antiCheat, installed, damaged, byHand, downloads, archives, problem);
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)] // for the same reason
-    public Task Refresh() => Show(aloud: true);
-
-    /// <param name="aloud">Tells what is wrong. Not after doing something, whose own message matters more.</param>
-    private async Task Show(bool aloud)
+    [RelayCommand(AllowConcurrentExecutions = true)] // or its button would lose the focus while it works
+    public async Task Refresh()
     {
         int mine = ++_reading;
         Reading = true;
@@ -101,14 +97,12 @@ public sealed partial class ModsModel : ObservableObject
         if (mine != _reading) return; // a newer one is on its way
         Reading = false;
 
-        var installed = seen.Installed;
-        if (!aloud) { }
-        else if (seen.Problem is { } problem) _say(problem);
-        else if (seen.Damaged > 0) _say("Hay un mod instalado cuyo registro está dañado. Para quitarlo, repara el juego desde Steam: «Verificar integridad de los archivos».");
         _antiCheat = seen.AntiCheat;
-        Warning = _antiCheat.Text;
-        // The folder of the first file will do: they are almost always together.
-        string? FolderOf(FoundMod? mod) => mod is null || seen.Folder is null ? null : Path.GetDirectoryName(Path.GetFullPath(Path.Combine(seen.Folder, mod.Files[0])));
+        Warning = string.Join("\n\n", new[]
+        {
+            seen.Problem, _antiCheat.Text,
+            seen.Damaged > 0 ? "Hay un mod instalado cuyo registro está dañado. Para quitarlo, repara el juego desde Steam: «Verificar integridad de los archivos»." : null,
+        }.Where(t => !string.IsNullOrEmpty(t)));
 
         Recommended.Clear();
         Others.Clear();
@@ -116,21 +110,20 @@ public sealed partial class ModsModel : ObservableObject
         foreach (var (mod, archive) in _game.Profile.Mods.Zip(seen.Downloads))
         {
             if (archive is not null) used.Add(archive);
-            var byHand = seen.ByHand.FirstOrDefault(m => m.Mod == mod);
             Recommended.Add(new(this)
             {
                 Name = mod.Name, What = mod.What, Url = mod.Url, Archive = archive, Info = mod,
                 Risk = string.Join(" ", new[] { mod.TestedWith is { } v ? $"Probado con la versión {v}." : null, mod.Risk }.OfType<string>()),
-                Installed = installed.FirstOrDefault(i => i.ModId == mod.Id),
-                ByHand = byHand is not null, Folder = FolderOf(byHand),
+                Installed = seen.Installed.FirstOrDefault(i => i.ModId == mod.Id),
+                Folder = seen.ByHand.FirstOrDefault(m => m.Mod == mod)?.Folder,
             });
         }
-        foreach (var i in installed.Where(i => _game.Profile.Mods.All(m => m.Id != i.ModId)))
+        foreach (var i in seen.Installed.Where(i => _game.Profile.Mods.All(m => m.Id != i.ModId)))
             Others.Add(new(this) { Name = i.Name, What = $"{i.Files.Count} ficheros, instalado el {i.Installed:d}", Installed = i });
         if (seen.ByHand.FirstOrDefault(m => m.Mod is null) is { } unknown)
         {
             var names = unknown.Files.Select(Path.GetFileName).ToArray();
-            Others.Add(new(this) { Name = "Otros mods", What = string.Join(", ", names.Take(6)) + (names.Length > 6 ? $" y {names.Length - 6} más" : ""), ByHand = true, Folder = FolderOf(unknown) });
+            Others.Add(new(this) { Name = "Otros mods", What = string.Join(", ", names.Take(6)) + (names.Length > 6 ? $" y {names.Length - 6} más" : ""), Folder = unknown.Folder });
         }
         foreach (var a in seen.Archives.Where(a => !used.Contains(a)).Take(8))
             Others.Add(new(this) { Name = Path.GetFileNameWithoutExtension(a), What = $"Descargado el {File.GetLastWriteTime(a):d}", Archive = a });
@@ -159,11 +152,11 @@ public sealed partial class ModsModel : ObservableObject
         try
         {
             var installer = _hub.ModsOf(_game) ?? throw new ModException("Abre el juego una vez para que sepa dónde está.");
-            var ask = await Task.Run(() => installer.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info));
-            if (ask.Count > 0 && !card.Warned)
+            var ask = string.Join(" ", await Task.Run(() => installer.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info)));
+            if (ask.Length > 0 && ask != card.Asked)
             {
-                card.Warned = true;
-                _say($"{string.Join(" ", ask)} Pulsa otra vez para instalarlo.");
+                card.Asked = ask;
+                _say($"{ask} Pulsa otra vez para instalarlo.");
                 return;
             }
             _say($"Instalando {card.Name}…");
@@ -181,7 +174,7 @@ public sealed partial class ModsModel : ObservableObject
             try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (Exception e) when (Trouble.Expected(e)) { }
             Busy = false;
         }
-        await Show(aloud: false);
+        await Refresh();
         _changed();
     }
 
@@ -198,7 +191,7 @@ public sealed partial class ModsModel : ObservableObject
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         finally { Busy = false; }
-        await Show(aloud: false);
+        await Refresh();
         _changed();
     }
 }

@@ -8,10 +8,10 @@
         <v:Scene />
         <TextBlock Classes="big sky" FontSize="24" Text="{Binding Name}" Margin="22,0,0,0" MaxWidth="250" HorizontalAlignment="Left" VerticalAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis" />
       </Panel>
-      <Border Grid.Row="1" Classes="group" Margin="22,16,22,6" IsVisible="{Binding HasGame}">
+      <Border Grid.Row="1" Classes="group tabs" Margin="22,16,22,6" IsVisible="{Binding HasGame}">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-          <Button Tag="0" Classes="fill" Classes.chosen="{Binding OnPerformance}" Command="{Binding PickCommand}" CommandParameter="0" AutomationProperties.Name="Rendimiento"><v:Named Seal="性能" Text="FPS" /></Button>
-          <Button Tag="1" Grid.Column="1" Classes="fill" Classes.chosen="{Binding OnTrophies}" Command="{Binding PickCommand}" CommandParameter="1" AutomationProperties.Name="Trofeos"><v:Named Seal="実績" Text="Trofeos" /></Button>
+          <Button Classes="fill" Classes.chosen="{Binding OnPerformance}" Command="{Binding PickCommand}" CommandParameter="0" AutomationProperties.Name="Rendimiento"><v:Named Seal="性能" Text="FPS" /></Button>
+          <Button Grid.Column="1" Classes="fill" Classes.chosen="{Binding OnTrophies}" Command="{Binding PickCommand}" CommandParameter="1" AutomationProperties.Name="Trofeos"><v:Named Seal="実績" Text="Trofeos" /></Button>
         </Grid>
       </Border>
 

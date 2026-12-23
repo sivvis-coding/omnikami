@@ -12,7 +12,11 @@ public static class SafeFile
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var draft = path + ".omnikami";
-        File.WriteAllBytes(draft, content);
+        using (var file = File.Create(draft))
+        {
+            file.Write(content);
+            file.Flush(flushToDisk: true); // or the name could reach the disk before the content
+        }
         File.Move(draft, path, overwrite: true);
     }
 

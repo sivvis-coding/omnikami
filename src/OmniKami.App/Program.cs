@@ -8,6 +8,11 @@ internal static class EntryPoint
     [STAThread]
     public static int Main(string[] args)
     {
+        if (OperatingSystem.IsWindows() && Impostors.Beside(Environment.ProcessPath!, Environment.SystemDirectory) is { Count: > 0 } impostors)
+        {
+            Impostors.Warn(impostors);
+            return 1;
+        }
         App.Demo = args.Contains("--demo");
         App.Background = args.Contains("--background");
         App.ShowWidget = args.Contains("--widget");

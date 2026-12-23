@@ -24,6 +24,12 @@ public class ModInstallerTests
         return full;
     }
     private string Unpacked(string name) => Path.Combine(_root, name);
+    /// <summary>Installs a recommended mod.</summary>
+    private InstalledMod Put(string name, params string[] files)
+    {
+        foreach (var f in files) Write($"m/{f}", "x");
+        return _mods.Install(name, Unpacked("m"), modId: name.ToLowerInvariant());
+    }
     private Dictionary<string, string> Snapshot() => Directory.EnumerateFiles(Game, "*", SearchOption.AllDirectories)
         .ToDictionary(f => Path.GetRelativePath(Game, f), File.ReadAllText);
 
@@ -188,7 +194,7 @@ public class ModInstallerTests
         Write("game/plugins/tool.cfg", "x");
         Write("game/dxgi.dll", "x");
         Write("game/other.asi", "x");
-        var found = _mods.ByHand([Known("smooth", null, "dinput8.dll", "smooth.ini"), Known("tool", "plugins", "tool.cfg"), Known("absent", null, "dxgi.dll", "absent.ini"), Known("door", null, "dxgi.dll")]);
+        var found = _mods.ByHand([Smooth, Known("tool", "plugins", "tool.cfg"), Known("absent", null, "dxgi.dll", "absent.ini"), Known("door", null, "dxgi.dll")]);
         // "absent" and "door": the door alone does not say who came in.
         Assert.Equal(["smooth", "tool", null], found.Select(m => m.Mod?.Id));
         Assert.Equal(["smooth.ini", "dinput8.dll"], found[0].Files);
@@ -196,36 +202,39 @@ public class ModInstallerTests
     }
 
     [Fact]
+    public void Knows_which_ones_are_there_whoever_put_them()
+    {
+        foreach (var f in new[] { "dxgi.dll", "sharp.ini", "winmm.dll" }) Write($"game/{f}", "x");
+        Put("Smooth", "dinput8.dll", "smooth.ini");
+        Assert.Equal(["smooth", "sharp"], _mods.Present([Smooth, Fix, Sharp]));
+    }
+
+    [Fact]
     public void A_mod_that_nothing_loads_is_not_there()
     {
-        var known = Known("smooth", null, "dinput8.dll", "smooth.ini");
         Write("game/smooth.ini", "x");
         Write("game/mssmp3.asi", "x"); // sound of an old game
-        Assert.Empty(_mods.ByHand([known]));
+        Assert.Empty(_mods.ByHand([Smooth]));
         Write("game/winmm.dll", "x"); // the same mod, with its door under another name
-        Assert.Equal(["smooth.ini", "winmm.dll"], _mods.ByHand([known])[0].Files);
+        Assert.Equal(["smooth.ini", "winmm.dll"], _mods.ByHand([Smooth])[0].Files);
     }
 
     [Fact]
     public void A_removed_mod_does_not_come_back_as_put_by_hand()
     {
-        Write("m/dinput8.dll", "x");
-        Write("m/smooth.ini", "x");
-        var known = Known("smooth", null, "dinput8.dll", "smooth.ini");
-        var mod = _mods.Install("Smooth", Unpacked("m"), modId: "smooth");
+        var mod = Put("Smooth", "dinput8.dll", "smooth.ini");
         Write("game/smooth.ini", "adjusted");
         Assert.Equal(["smooth.ini"], _mods.Uninstall(mod.Id));
-        Assert.Empty(_mods.ByHand([known]));
+        Assert.Empty(_mods.ByHand([Smooth]));
         Write("game/dinput8.dll", "another mod"); // its door is somebody else's now
-        Assert.Null(Assert.Single(_mods.ByHand([known])).Mod);
+        Assert.Null(Assert.Single(_mods.ByHand([Smooth])).Mod);
     }
 
     [Fact]
     public void A_mod_put_back_by_hand_is_there_again()
     {
-        foreach (var f in new[] { "dinput8.dll", "smooth.asi", "smooth.ini" }) Write($"m/{f}", "x");
         var known = Known("smooth", null, "dinput8.dll", "smooth.asi", "smooth.ini");
-        var mod = _mods.Install("Smooth", Unpacked("m"), modId: "smooth");
+        var mod = Put("Smooth", "dinput8.dll", "smooth.asi", "smooth.ini");
         Write("game/smooth.ini", "adjusted");
         _mods.Uninstall(mod.Id);
         Write("game/dinput8.dll", "x");
@@ -233,7 +242,7 @@ public class ModInstallerTests
         Assert.Equal("smooth", Assert.Single(_mods.ByHand([known])).Mod?.Id);
         File.Delete(Path.Combine(_root, "game/smooth.asi"));
         Write("game/smooth.ini", "x"); // or all of it as it came, for a mod that has nothing else
-        Assert.Equal("smooth", Assert.Single(_mods.ByHand([Known("smooth", null, "dinput8.dll", "smooth.ini")])).Mod?.Id);
+        Assert.Equal("smooth", Assert.Single(_mods.ByHand([Smooth])).Mod?.Id);
     }
 
     [Fact]
@@ -244,18 +253,14 @@ public class ModInstallerTests
         Assert.Empty(_mods.Ask(Profile(Smooth, Fix with { ConflictsWith = ["smooth"] }, Sharp), Clean, Archive("dinput8.dll", "fix.ini"), Fix with { ConflictsWith = ["smooth"] }));
 
         Write("game/winmm.dll", "x"); // free, but its own door is now of a mod from here
-        Write("m/dinput8.dll", "x");
-        Write("m/fix.ini", "x");
-        _mods.Install("Fix", Unpacked("m"), modId: "fix");
+        Put("Fix", "dinput8.dll", "fix.ini");
         Assert.DoesNotContain(_mods.ByHand([Smooth, Fix, Sharp]), m => m.Mod?.Id == "smooth");
     }
 
     [Fact]
     public void Files_written_in_another_way_are_the_same_files()
     {
-        Write("m/dinput8.dll", "x");
-        Write("m/smooth.ini", "x");
-        _mods.Install("Smooth", Unpacked("m"), modId: "smooth");
+        Put("Smooth", "dinput8.dll", "smooth.ini");
         Assert.Empty(_mods.ByHand([Known("smooth", ".", "./dinput8.dll", "a/../Smooth.ini")]));
     }
 
@@ -282,6 +287,9 @@ public class ModInstallerTests
         var all = _mods.Ask(game, new(false, "Quizá lleva antitrampas."), Archive("Any/dinput8.dll", "Any/readme.txt"), null);
         Assert.Equal(3, all.Count);
         Assert.Contains("otro mod, que pusiste a mano (dinput8.dll)", all[2]);
+        // However it is written, it is the same file for Windows.
+        foreach (var name in new[] { "./dinput8.dll", "x/./dinput8.dll", "//x//dinput8.dll", ".\\DINPUT8.dll" })
+            Assert.Contains("Ocupará el sitio de otro mod", _mods.Ask(game, Clean, Archive(name), null)[1]);
     }
 
     [Fact]
@@ -306,9 +314,7 @@ public class ModInstallerTests
         Assert.Contains("instalador", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("setup.exe"), null)).Message);
         Assert.Contains("salir de la carpeta", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("../../x.dll", "y.dll"), null)).Message);
         Assert.Contains("Cierra el juego", Assert.Throws<ModException>(() => new ModInstaller(Game, Path.Combine(_root, "store"), () => true).Ask(game, Clean, fix, Fix)).Message);
-        Write("m/dxgi.dll", "x");
-        Write("m/sharp.ini", "x");
-        _mods.Install("Sharp", Unpacked("m"), modId: "sharp");
+        Put("Sharp", "dxgi.dll", "sharp.ini");
         Assert.Contains("junto a Sharp. Quita ese primero", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, fix, Fix)).Message);
         Assert.Contains("Choca con «Sharp»", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("DXGI.dll"), null)).Message);
     }
@@ -332,12 +338,9 @@ public class ModInstallerTests
     [Fact]
     public void Its_own_mods_are_not_taken_for_somebody_elses()
     {
-        Write("m/dinput8.dll", "x");
-        Write("m/smooth.ini", "x");
-        var known = Known("smooth", null, "dinput8.dll", "smooth.ini");
-        Assert.Empty(_mods.ByHand([known]));
-        _mods.Install("Smooth", Unpacked("m"), modId: "smooth");
-        Assert.Empty(_mods.ByHand([known]));
+        Assert.Empty(_mods.ByHand([Smooth]));
+        Put("Smooth", "dinput8.dll", "smooth.ini");
+        Assert.Empty(_mods.ByHand([Smooth]));
     }
 
     [Fact]
@@ -348,7 +351,9 @@ public class ModInstallerTests
         var mods = new ModInstaller(Path.Combine(_root, "ue/P/Binaries/Win64"), Path.Combine(_root, "store"));
         Assert.Empty(mods.ByHand([]));
         Write("ue/P/Content/Paks/~mods/sub/Sharp_P.pak", "x");
-        Assert.Equal("Sharp_P.pak", Path.GetFileName(Assert.Single(Assert.Single(mods.ByHand([])).Files)));
+        var found = Assert.Single(mods.ByHand([]));
+        Assert.True(File.Exists(Path.Combine(_root, "ue/P/Binaries/Win64", Assert.Single(found.Files))));
+        Assert.Equal(Path.Combine(_root, "ue", "P", "Content", "Paks", "~mods", "sub"), found.Folder);
     }
 
     [Fact]

@@ -48,8 +48,7 @@ public sealed class DemoHandheld : IHandheld
     public static DemoHandheld Sample()
     {
         var d = new DemoHandheld();
-        var pictures = new SteamPictures(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, Path.Combine(d.DataFolder, "pictures"), null);
-        d.Pictures = pictures.Find;
+        d.Pictures = new SteamPictures(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, Path.Combine(d.DataFolder, "pictures"), null).Find;
         var games = GameCatalog.Load(GameHub.BuiltInGames()).Games.Where(g => g.SteamAppId is not null).OrderByDescending(g => g.Mods.Count).ToArray();
         foreach (var g in games) d.Library.Add(new(g.SteamAppId!.Value, g.Name, Path.Combine(d.DataFolder, g.Id), null));
         d.Library.Add(new(1, "Otro juego", Path.Combine(d.DataFolder, "other"), null));

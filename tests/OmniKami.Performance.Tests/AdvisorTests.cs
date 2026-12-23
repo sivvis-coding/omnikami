@@ -12,7 +12,7 @@ public class AdvisorTests
         Settings = new("%GAME%/a.xml", SettingsFormat.Xml, new Dictionary<Option, OptionMap>
         {
             [Option.FrameCap] = new("C", ["30", "60", "120"]), [Option.DynamicFps] = new("D", ["OFF", "ON"], On: "ON", Off: "OFF"),
-            [Option.Upscaler] = new("U", ["OFF", "FSR"], Off: "OFF"), [Option.FrameGeneration] = new("G", ["OFF", "DLSS", "FSR"], Off: "OFF"),
+            [Option.Upscaler] = new("U", ["OFF", "FSR"], Off: "OFF"), [Option.FrameGeneration] = new("G", ["OFF", "DLSS", "FSR"], On: "FSR", Off: "OFF"),
             [Option.Sharpness] = new("S", ["0.0", "0.5"]), [Option.RenderScale] = new("R", Min: 25, Max: 100),
         }),
         Recipes = new Dictionary<Symptom, IReadOnlyList<RecipeStep>>

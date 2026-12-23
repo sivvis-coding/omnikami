@@ -65,12 +65,20 @@ public class ModArchiveTests
     [InlineData("../evil.dll")]
     [InlineData("a/../../evil.dll")]
     [InlineData("..\\evil.dll")]
-    [InlineData("C:\\evil.dll")]
     public void Never_writes_outside(string name)
     {
         Assert.Contains("fuera de su carpeta", Assert.Throws<ModException>(() => ModArchive.Extract(Zip("a.zip", (name, "x")), Out)).Message);
         Assert.False(File.Exists(Path.Combine(_root, "evil.dll")));
     }
+
+    [Theory]
+    [InlineData("bad\0.dll")]
+    [InlineData("dinput8.dll.")]
+    [InlineData("dinput8.dll ")]
+    [InlineData("setup.exe::$DATA")]
+    [InlineData("C:\\evil.dll")]
+    public void A_name_that_Windows_would_change_is_refused(string name) =>
+        Assert.Contains("nombre no permitido", Assert.Throws<ModException>(() => ModArchive.List(Zip("a.zip", (name, "x")))).Message);
 
     [Fact]
     public void A_damaged_download_is_explained()

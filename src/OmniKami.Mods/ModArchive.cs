@@ -45,7 +45,7 @@ public static class ModArchive
         {
             var name = Clean(entry.Key ?? "");
             if (!string.IsNullOrEmpty(entry.LinkTarget)) throw new ModException($"El archivo trae un enlace ({name}). No lo instalo.");
-            if (name.Contains(':') || SafePath.Inside(root, name) is not { } target)
+            if (SafePath.Inside(root, name) is not { } target)
                 throw new ModException($"El archivo intenta escribir fuera de su carpeta ({name}). No lo instalo.");
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             using var from = open();
@@ -79,7 +79,12 @@ public static class ModArchive
         return left;
     }
 
-    private static string Clean(string key) => key.Replace('\\', '/').TrimStart('/');
+    // Empty and "." steps mean nothing, and Windows changes some names ("a.exe::$DATA" is "a.exe"): what is checked must be what ends up on the disk.
+    private static string Clean(string key)
+    {
+        var steps = key.Replace('\\', '/').Split('/').Where(s => s is not ("" or ".")).ToArray();
+        return steps.All(s => s == ".." || (SafePath.IsOrdinary(s) && !s.Contains(':'))) ? string.Join('/', steps) : throw new ModException($"El archivo trae un nombre no permitido ({key}). No lo instalo.");
+    }
 
     private static T Guard<T>(string archive, Func<IArchive, T> use)
     {
@@ -156,7 +161,7 @@ public static class AntiCheatScan
     /// <summary>What the game folder in <paramref name="installDir"/> has, together with what is known of the game.</summary>
     public static AntiCheatVerdict Check(GameProfile game, string? installDir)
     {
-        var found = installDir is null ? null : Find(installDir);
+        var found = Find(installDir);
         if (game.AntiCheat == AntiCheat.Present || found is not null) return new(true, $"Este juego lleva {found ?? "antitrampas"}. No instalo mods: te podrían expulsar.");
         return new(false, game.AntiCheat == AntiCheat.Unknown ? "No está confirmado si este juego lleva antitrampas. Si juegas en línea, quita antes los mods." : "");
     }
@@ -169,7 +174,7 @@ public static class AntiCheatScan
 
     /// <param name="installDir">Top folder of the game, not only the one with the executable.</param>
     /// <returns>Its name, or null if none was found. Not finding one does not prove that there is none.</returns>
-    public static string? Find(string installDir)
+    public static string? Find(string? installDir)
     {
         if (!Directory.Exists(installDir)) return null;
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive };

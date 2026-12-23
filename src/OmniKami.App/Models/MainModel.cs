@@ -5,27 +5,15 @@ using OmniKami.Windows;
 
 namespace OmniKami.App.Models;
 
-/// <param name="picture">Gets its picture. Only called once the tile is on the screen.</param>
-public sealed partial class GameTile(KnownGame game, bool open, bool installed, Func<KnownGame, Task<Bitmap?>> picture) : ObservableObject
+public sealed class GameTile(KnownGame game, bool open, bool installed, Pictures pictures)
 {
     public KnownGame Game => game;
     public bool Open => open;
     public bool Installed => installed;
     public string Name => Game.Profile.Name;
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
-    /// <summary>Null until it arrives, and for games that have none: then the initial stays.</summary>
-    public Bitmap? Picture
-    {
-        get
-        {
-            if (!_asked) { _asked = true; _ = Ask(); }
-            return field;
-        }
-        private set => SetProperty(ref field, value);
-    }
-    private bool _asked;
-    private async Task Ask() => Picture = await picture(game);
-
+    /// <summary>Not looked for until the tile is on the screen. Null for games that have none: then the initial stays.</summary>
+    public Task<Bitmap?> Picture => field ??= pictures.Of(game);
     public string State => !Installed && !Open ? "No instalado" : Game.Profile.Tailored ? "Con ficha propia" : "";
 }
 
@@ -44,7 +32,7 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
 
     public void Refresh()
     {
-        Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null, pictures.Of))
+        Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null, pictures))
             .OrderByDescending(t => t.Open).ThenByDescending(t => t.Installed).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
         Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
     }
@@ -82,8 +70,7 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
     public event Action? QuitAsked;
     [RelayCommand] private void Quit() => QuitAsked?.Invoke();
 
-    /// <summary>True if there was something to close.</summary>
-    public bool Back() { if (!Choosing) return false; Choosing = false; return true; }
+    public void StopChoosing() => Choosing = false;
 }
 
 public sealed partial class GameModel : ObservableObject
@@ -126,8 +113,9 @@ public sealed partial class MainModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
     public bool InGame => Screen is GameModel;
-    /// <summary>Whether B does something.</summary>
-    public bool CanGoBack => InGame || Toast.Length > 0 || Library.Choosing;
+    /// <summary>What B does now: closes the message, then goes back. Null when there is nowhere to go back to.</summary>
+    private Action? Way => Toast.Length > 0 ? CloseToast : InGame ? ToLibrary : Library.Choosing ? Library.StopChoosing : null;
+    public bool CanGoBack => Way is not null;
 
     /// <param name="onScreen">Runs something on the thread of the screen: the hub speaks from others.</param>
     public MainModel(GameHub hub, Action<Action> onScreen)
@@ -169,12 +157,12 @@ public sealed partial class MainModel : ObservableObject
         else if (Screen is GameModel g) g.Performance.Refresh();
     }
 
-    /// <summary>B: closes the message, then goes back. False if there is nowhere to go back to.</summary>
+    /// <returns>False if there is nowhere to go back to.</returns>
     public bool Back()
     {
-        if (Toast.Length > 0) { Toast = ""; return true; }
-        if (Screen is GameModel) { ToLibrary(); return true; }
-        return Library.Back();
+        var way = Way;
+        way?.Invoke();
+        return way is not null;
     }
 
     [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }

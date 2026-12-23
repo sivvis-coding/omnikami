@@ -27,10 +27,9 @@
     <Style Selector="TextBlock.sky"><Setter Property="Foreground" Value="{DynamicResource OnSky}" /><Setter Property="FontWeight" Value="Bold" /></Style>
     <Style Selector="TextBlock.digits"><Setter Property="FontFamily" Value="{StaticResource Digits}" /></Style>
 
-    <Style Selector="Border.card">
-      <Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="16" /><Setter Property="Padding" Value="18,14" /><Setter Property="BoxShadow" Value="{DynamicResource Lift}" />
-    </Style>
+    <!-- A group is several buttons that belong together: tabs, filters. -->
+    <Style Selector="Border.card, Border.group"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="16" /></Style>
+    <Style Selector="Border.card"><Setter Property="Padding" Value="18,14" /><Setter Property="BoxShadow" Value="{DynamicResource Lift}" /></Style>
     <!-- Something the player has to know before going on. -->
     <Style Selector="Border.notice"><Setter Property="BorderBrush" Value="{DynamicResource Chosen}" /><Setter Property="BorderThickness" Value="6,1,1,1" /></Style>
     <!-- The Japanese word beside each heading, like the stamp on a print. -->
@@ -43,9 +42,9 @@
     <Style Selector="Border.footer"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="0,1,0,0" /></Style>
 
     <Style Selector="Button">
-      <Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="18,8" />
+      <Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="18,8" />
       <Setter Property="MinHeight" Value="46" /><Setter Property="CornerRadius" Value="12" /><Setter Property="BorderThickness" Value="1.5" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     </Style>
     <!-- What is chosen is filled with colour; where the gamepad is has a halo. They never look alike. -->
@@ -59,28 +58,27 @@
     <Style Selector="Button:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource Text}" /></Style>
     <Style Selector="Button.fill"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="Padding" Value="4" /></Style>
     <Style Selector="Button.tile"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="16" /><Setter Property="Background" Value="{DynamicResource Card}" /></Style>
-    <!-- Several that belong together: tabs, filters. -->
-    <Style Selector="Border.group"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="16" /><Setter Property="Padding" Value="5" /></Style>
+    <Style Selector="Border.group"><Setter Property="Padding" Value="5" /></Style>
     <Style Selector="Border.group Button"><Setter Property="MinHeight" Value="42" /><Setter Property="Padding" Value="14,6" /></Style>
     <Style Selector="Border.group Button:not(.chosen)"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
     <Style Selector="Border.group Button /template/ ContentPresenter"><Setter Property="BoxShadow" Value="0 0 0 0 Transparent" /></Style>
     <Style Selector="Button:focus /template/ ContentPresenter"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
-    <Style Selector="Border.group Button:focus /template/ ContentPresenter"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
     <Style Selector="Button:pressed /template/ ContentPresenter"><Setter Property="RenderTransform" Value="scale(0.97)" /></Style>
     <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.6" /></Style>
     <Style Selector=":is(Control)"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
-    <!-- They would cut the halo of what they hold. What scrolls cuts by itself. -->
-    <Style Selector=":is(UserControl), :is(ItemsControl)"><Setter Property="ClipToBounds" Value="False" /></Style>
+    <!-- They would cut the halo, theirs or the one of what they hold. What scrolls cuts by itself. -->
+    <Style Selector=":is(TemplatedControl)"><Setter Property="ClipToBounds" Value="False" /></Style>
 
     <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /></Style>
-    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,10" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Margin" Value="8,3" /><Setter Property="ClipToBounds" Value="False" /></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,10" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Margin" Value="8,3" /></Style>
     <Style Selector="ListBoxItem /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /></Style>
     <Style Selector="ListBoxItem:focus /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
     <Style Selector="TextBox">
-      <Setter Property="FontSize" Value="17" /><Setter Property="MinHeight" Value="46" /><Setter Property="Padding" Value="14,8" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="MinHeight" Value="46" /><Setter Property="Padding" Value="14,8" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="12" /><Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     </Style>
-    <Style Selector="TextBox /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1.5" /></Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement, TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
     <Style Selector="ProgressBar"><Setter Property="Height" Value="14" /><Setter Property="CornerRadius" Value="7" /><Setter Property="Foreground" Value="{DynamicResource Main}" /><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1.5" /></Style>
 

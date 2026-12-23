@@ -1,5 +1,6 @@
 using Avalonia;
-using Avalonia.Styling;
+using Avalonia.Controls;
+using Avalonia.Media;
 using OmniKami.App.Models;
 using OmniKami.Windows;
 
@@ -22,7 +23,8 @@ public partial class MainWindow : PadWindow
     private const int TitleHeight = 34;
     private void PaintTitle()
     {
-        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } me) FrontWindow.PaintTitle(me.Handle, ActualThemeVariant == ThemeVariant.Dark ? 0x140A30u : 0x0A48ADu);
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } me && this.TryFindResource("Sky", ActualThemeVariant, out var sky) && sky is GradientBrush { GradientStops: [var first, ..] })
+            FrontWindow.PaintTitle(me.Handle, first.Color.ToUInt32() & 0xFFFFFF);
     }
 
     private MainModel? Model => DataContext as MainModel;

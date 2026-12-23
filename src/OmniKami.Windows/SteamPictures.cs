@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OmniKami.Games;
 
 namespace OmniKami.Windows;
@@ -16,17 +17,20 @@ public sealed class SteamPictures(HttpClient http, string store, string? steam)
     /// <summary>The image file, or null if there is none or it cannot be had now. A picture is never worth an error.</summary>
     public async Task<byte[]?> Find(int appId)
     {
-        await _few.WaitAsync().ConfigureAwait(false);
         try
         {
             var kept = Path.Combine(store, $"{appId}.jpg");
             if (Saved(appId).Append(kept).Select(Read).FirstOrDefault(p => p is not null) is { } here) return here;
-            if (await Download(appId).ConfigureAwait(false) is not { } picture) return null;
-            SafeFile.Write(kept, picture);
-            return picture;
+            await _few.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (await Download(appId).ConfigureAwait(false) is not { } picture) return null;
+                SafeFile.Write(kept, picture);
+                return picture;
+            }
+            finally { _few.Release(); }
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException or UnauthorizedAccessException) { return null; }
-        finally { _few.Release(); }
     }
 
     // Steam has changed where it keeps them: "10_header.jpg", "10/header.jpg" and "10/<hash>/library_header.jpg".
@@ -43,14 +47,15 @@ public sealed class SteamPictures(HttpClient http, string store, string? steam)
     private static byte[]? Read(string path) =>
         new FileInfo(path) is { Exists: true, Length: < Limit } && File.ReadAllBytes(path) is var b && IsPicture(b) ? b : null;
 
+    private sealed record Reply(Page? Data);
+    private sealed record Page([property: JsonPropertyName("header_image")] string? Picture);
+
     private async Task<byte[]?> Download(int appId)
     {
         // Newer games have a code in the address, so it has to be asked for.
-        using var reply = JsonDocument.Parse(await http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={appId}&filters=basic").ConfigureAwait(false));
-        if (reply.RootElement.ValueKind != JsonValueKind.Object || !reply.RootElement.TryGetProperty($"{appId}", out var game)
-            || game.ValueKind != JsonValueKind.Object || !game.TryGetProperty("data", out var data)
-            || data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("header_image", out var image) || image.ValueKind != JsonValueKind.String) return null;
-        if (!Uri.TryCreate(image.GetString(), UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps
+        var reply = JsonSerializer.Deserialize<Dictionary<string, Reply?>>(
+            await http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={appId}&filters=basic").ConfigureAwait(false), JsonSerializerOptions.Web);
+        if (!Uri.TryCreate(reply?.GetValueOrDefault($"{appId}")?.Data?.Picture, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps
             || !address.Host.EndsWith(".steamstatic.com", StringComparison.OrdinalIgnoreCase)) return null;
         var picture = await http.GetByteArrayAsync(address).ConfigureAwait(false);
         return IsPicture(picture) ? picture : null;

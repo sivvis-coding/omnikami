@@ -22,8 +22,8 @@
                 <!-- Its picture, or its initial if there is none. -->
                 <Grid RowDefinitions="112,*">
                   <Border Background="{Binding Name, Converter={x:Static v:Cover.Of}}" CornerRadius="14,14,0,0" ClipToBounds="True"><Panel>
-                    <TextBlock Classes="big" FontSize="52" Foreground="{DynamicResource OnSky}" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    <Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Classes="big sky" FontSize="52" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image Source="{Binding Picture^}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                     <Border Classes="seal" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding Open}"><TextBlock Text="Abierto ahora" /></Border>
                   </Panel></Border>
                   <StackPanel Grid.Row="1" Margin="14,10,14,12" Spacing="2">

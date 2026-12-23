@@ -20,7 +20,12 @@ public abstract class PadWindow : Window
     /// <summary>False if there is nowhere to go back to.</summary>
     protected abstract bool Back();
 
-    static PadWindow() => RequestBringIntoViewEvent.AddClassHandler<Button>((_, e) => e.TargetRect = e.TargetRect.Inflate(16)); // with its halo
+    static PadWindow()
+    {
+        static void WithHalo(Control _, RequestBringIntoViewEventArgs e) => e.TargetRect = e.TargetRect.Inflate(16);
+        RequestBringIntoViewEvent.AddClassHandler<Button>(WithHalo);
+        RequestBringIntoViewEvent.AddClassHandler<TextBox>(WithHalo);
+    }
 
     protected PadWindow()
     {
@@ -79,6 +84,6 @@ public abstract class PadWindow : Window
 
     private Point Center(Visual v) => v.TranslatePoint(new(v.Bounds.Width / 2, v.Bounds.Height / 2), this) ?? default;
     // The tabs are at the top of everything, but nobody comes to press them.
-    private double Top(Control c) => c is Button { Tag: string } ? double.MaxValue : Math.Round(Center(c).Y / 20);
+    private double Top(Control c) => c.GetVisualAncestors().OfType<Control>().Any(a => a.Classes.Contains("tabs")) ? double.MaxValue : Math.Round(Center(c).Y / 20);
     private static double Distance(Point a, Point b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
 }

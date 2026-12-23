@@ -73,6 +73,7 @@
           "FSR",
           "XeSS"
         ],
+        "on": "FSR",
         "off": "OFF"
       },
       "upscaler": {

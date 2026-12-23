@@ -148,8 +148,7 @@ public static class Advisor
         bool forbidden = s.Game.Mods.Any(m => s.Mods.Contains(m.Id) && NoGeneration(m));
         if (generating || forbidden || s.Stats.AvgFps < RealFpsForGeneration || s.Target is { } t && t <= RealFpsForGeneration) yield break;
         const string feel = "Se ve más fluido, pero no responde más rápido. Va bien si ya mantienes 40 FPS reales; en juegos de reflejos, prueba si te compensa.";
-        if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration) is { } own && s.Settings.ContainsKey(Option.FrameGeneration)
-            && (own.On ?? own.Values?.FirstOrDefault(k => k.Contains("FSR", StringComparison.OrdinalIgnoreCase))) is { } on)
+        if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration)?.On is { } on && s.Settings.ContainsKey(Option.FrameGeneration))
             yield return new("Prueba la generación de fotogramas del juego", feel, Set: new Dictionary<Option, string> { [Option.FrameGeneration] = on });
         else if (s.Driver.Afmf is { On: false })
             yield return new("Prueba AFMF", feel, Driver: new(Afmf: new(true, 0)));

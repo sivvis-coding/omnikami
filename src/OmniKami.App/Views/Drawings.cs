@@ -21,7 +21,7 @@ public sealed class Scene : Control
 
     public Scene() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
 
-    private static LinearGradientBrush Fade(bool slanted, params string[] colours)
+    internal static LinearGradientBrush Fade(bool slanted, params string[] colours)
     {
         var brush = new LinearGradientBrush { StartPoint = RelativePoint.TopLeft, EndPoint = new(slanted ? 1 : 0, 1, RelativeUnit.Relative) };
         for (int i = 0; i < colours.Length; i++) brush.GradientStops.Add(new(Color.Parse(colours[i]), (double)i / (colours.Length - 1)));
@@ -59,7 +59,7 @@ public sealed class Scene : Control
             for (int i = 0; i < 90; i++) { double r = .7 + some.NextDouble(); c.DrawEllipse(Brushes.White, null, new(some.Next(-1600, 640), some.Next(4, 110)), r, r); }
 
         Sun(c, paint, new(430, 104), 86);
-        Fuji(c, paint, horizon);
+        Fuji(c, paint);
         if (paint == Day) { Cloud(c, 520, 48, 1.15); Cloud(c, 256, 34, .8); }
 
         c.FillRectangle(paint.Floor, new(-left, horizon, left + 640, 50));
@@ -84,17 +84,9 @@ public sealed class Scene : Control
         c.DrawEllipse(paint.Sun, null, at, r, r);
     }
 
-    private static void Fuji(DrawingContext c, Paint paint, double foot)
+    private static void Fuji(DrawingContext c, Paint paint)
     {
-        var shape = new StreamGeometry();
-        using (var g = shape.Open())
-        {
-            g.BeginFigure(new(96, foot), true);
-            g.QuadraticBezierTo(new(232, 142), new(282, 62));
-            g.LineTo(new(290, 66)); g.LineTo(new(300, 61)); g.LineTo(new(308, 66)); g.LineTo(new(316, 62));
-            g.QuadraticBezierTo(new(366, 142), new(500, foot));
-            g.EndFigure(true);
-        }
+        var shape = Geometry.Parse("M 96,160 Q 232,142 282,62 L 290,66 300,61 308,66 316,62 Q 366,142 500,160 Z");
         c.DrawGeometry(paint.Mountain, null, shape);
         using var snow = c.PushGeometryClip(shape);
         Shape(c, paint.Snow, new(240, 50), new(360, 50), new(360, 112), new(340, 98), new(327, 114), new(313, 97), new(299, 118), new(286, 98), new(270, 113), new(258, 99), new(240, 112));
@@ -110,16 +102,7 @@ public sealed class Scene : Control
     private static void Torii(DrawingContext c, Paint paint, Point foot, double k)
     {
         using var at = c.PushTransform(Matrix.CreateScale(k, k) * Matrix.CreateTranslation(foot.X, foot.Y));
-        var roof = new StreamGeometry();
-        using (var g = roof.Open())
-        {
-            g.BeginFigure(new(-45, -67), true);
-            g.QuadraticBezierTo(new(0, -55), new(45, -67));
-            g.LineTo(new(41, -56));
-            g.QuadraticBezierTo(new(0, -46), new(-41, -56));
-            g.EndFigure(true);
-        }
-        c.DrawGeometry(paint.Gate, null, roof);
+        c.DrawGeometry(paint.Gate, null, Geometry.Parse("M -45,-67 Q 0,-55 45,-67 L 41,-56 Q 0,-46 -41,-56 Z"));
         Shape(c, paint.Gate, new(-31, -41), new(31, -41), new(31, -35), new(-31, -35));
         Shape(c, paint.Gate, new(-3, -52), new(3, -52), new(3, -40), new(-3, -40));
         Shape(c, paint.Gate, new(-22, -54), new(-15.5, -54), new(-17.5, 0), new(-26, 0));
@@ -132,11 +115,8 @@ public sealed class Scene : Control
 /// <summary>What stands for the picture of a game that has none: always the same one for the same game.</summary>
 public static class Cover
 {
-    private static readonly IBrush[] All = [Slanted("#E63A22", "#8C1257"), Slanted("#0B55C4", "#0A6E86"), Slanted("#7A35E0", "#2A1466"), Slanted("#B4470A", "#7A1238")];
+    private static readonly IBrush[] All = [Scene.Fade(true, "#E63A22", "#8C1257"), Scene.Fade(true, "#0B55C4", "#0A6E86"), Scene.Fade(true, "#7A35E0", "#2A1466"), Scene.Fade(true, "#B4470A", "#7A1238")];
     public static readonly IValueConverter Of = new FuncValueConverter<string, IBrush>(name => All[(name ?? "").Sum(c => c) % All.Length]);
-
-    private static LinearGradientBrush Slanted(string from, string to) =>
-        new() { StartPoint = RelativePoint.TopLeft, EndPoint = RelativePoint.BottomRight, GradientStops = { new(Color.Parse(from), 0), new(Color.Parse(to), 1) } };
 }
 
 /// <summary>The last minutes of play as the bars of a pocket game's screen. The line is what was asked for.</summary>

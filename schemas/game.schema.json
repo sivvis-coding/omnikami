@@ -95,7 +95,7 @@
             },
             "frameGeneration": {
               "$ref": "#/$defs/option",
-              "description": "Generated frames (FSR, DLSS, XeSS). 'off' is required."
+              "description": "Generated frames (FSR, DLSS, XeSS). 'off' is required. 'on' is the one to recommend, which must work on AMD; without it, the driver's own is recommended."
             },
             "upscaler": {
               "$ref": "#/$defs/option",
@@ -344,7 +344,7 @@
         },
         "on": {
           "type": "string",
-          "description": "The value that means 'on', for switches."
+          "description": "The value that turns it on. With several, the one to recommend."
         },
         "off": {
           "type": "string",

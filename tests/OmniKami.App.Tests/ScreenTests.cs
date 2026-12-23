@@ -187,7 +187,7 @@ public class ScreenTests
         Assert.DoesNotContain(s.Game.Performance.Advice, a => a.Advice.ModId is not null); // it is already there
         s.Press(Pad.RB);
         var card = s.Game.Mods.Recommended.Single();
-        Assert.True(card.Present && card.CanOpenFolder && !card.CanRemove && !card.CanInstall);
+        Assert.True(card.CanOpenFolder && !card.CanRemove && !card.CanInstall && !card.CanOpen);
         Assert.Contains("Puesto a mano", card.State);
         Assert.Contains("dxgi.dll", s.Game.Mods.Others.Single().What);
         s.Game.Mods.Others.Single().OpenFolderCommand.Execute(null);
@@ -212,22 +212,26 @@ public class ScreenTests
     [AvaloniaTheory]
     [InlineData("damaged")]
     [InlineData("huge")]
+    [InlineData("tall")]
     [InlineData("none")]
-    public void Games_show_their_picture_or_their_initial(string other)
+    public async Task Games_show_their_picture_or_their_initial(string other)
     {
         using var s = new Stage();
-        var (good, bad) = (Png(460, 215), other switch { "damaged" => "damaged"u8.ToArray(), "huge" => Png(9000, 900), _ => null });
+        var (good, bad) = (Png(460, 215), other switch { "damaged" => "damaged"u8.ToArray(), "huge" => Png(9000, 900), "tall" => Png(2, 2000), _ => null });
         int asked = 0;
         s.Handheld.Pictures = id => { Interlocked.Increment(ref asked); return Task.FromResult(id == 1 ? good : bad); };
         s.Show();
-        var tile = s.Main.Library.Games.Single(g => g.Name == "Full");
-        for (int i = 0; i < 500 && (tile.Picture is null || asked < 2); i++) { Thread.Sleep(5); s.Settle(); }
-        Assert.NotNull(tile.Picture);
+        Task<Avalonia.Media.Imaging.Bitmap?> Picture(string name) => s.Main.Library.Games.Single(g => g.Name == name).Picture;
+        var picture = await Picture("Full");
+        Assert.NotNull(picture);
+        Assert.Null(await Picture("Plain"));
+        s.Settle();
+        Assert.Contains(s.Window!.GetVisualDescendants().OfType<Image>(), i => i.Source == picture);
         s.StartGame("Plain"); // makes the tiles again
         s.Press(Pad.B);
         s.Settle();
-        Assert.Null(s.Main.Library.Games.Single(g => g.Name == "Plain").Picture);
-        Assert.Same(tile.Picture, s.Main.Library.Games.Single(g => g.Name == "Full").Picture);
+        Assert.Null(await Picture("Plain"));
+        Assert.Same(picture, await Picture("Full"));
         Assert.Equal(2, asked); // the one that failed is not asked for each time the list is seen
     }
 
@@ -247,15 +251,20 @@ public class ScreenTests
         Assert.Equal("Sí, instalar", card.InstallText);
         Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
 
-        // Whoever comes back later has forgotten the question, and there is one more reason now.
+        // There is one more reason now, so it asks again before a second press can hide it.
         File.WriteAllText(Path.Combine(s.GameFolder, "bin", "dxgi.dll"), "mine");
         File.Delete(Path.Combine(s.Handheld.Downloads, "mystery.zip"));
         s.Download("mystery.zip", "x.pak", "dxgi.dll");
-        await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
-        card = s.Game.Mods.Others.Single(c => c.CanInstall);
         await card.InstallCommand.ExecuteAsync(null);
         Assert.Contains("¿Seguro", s.Main.Toast);
         Assert.Contains("dxgi.dll", s.Main.Toast);
+
+        // And whoever comes back later has forgotten the question.
+        await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
+        card = s.Game.Mods.Others.Single(c => c.CanInstall);
+        Assert.Contains("mystery.zip", card.State);
+        await card.InstallCommand.ExecuteAsync(null);
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
         await card.InstallCommand.ExecuteAsync(null);
         Assert.True(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
     }
@@ -284,10 +293,11 @@ public class ScreenTests
         Directory.CreateDirectory(broken);
         File.WriteAllText(Path.Combine(broken, "mod.json"), "{");
         s.Press(Pad.A, Pad.RB);
-        Assert.Contains("dañado", s.Main.Toast);
+        Assert.Contains("dañado", s.Game.Mods.Warning);
         s.Handheld.Running.Add(new(9, Path.Combine(s.GameFolder, "bin", "Full.exe"), 1, true, true));
         await s.Game.Mods.Others.Single().InstallCommand.ExecuteAsync(null);
         Assert.Contains("Cierra el juego", s.Main.Toast);
+        Assert.Contains("dañado", s.Game.Mods.Warning);
     }
 
     [AvaloniaFact]
@@ -479,7 +489,7 @@ public class ScreenTests
         Assert.NotNull(s.Hub.Session);
         s.Game.Tab = 1;
         s.Settle();
-        Assert.Contains("dañado", s.Main.Toast);
+        Assert.Contains("dañado", s.Game.Mods.Warning);
     }
 
     [AvaloniaFact]
@@ -509,17 +519,17 @@ public class ScreenTests
         foreach (var size in new[] { (860, 430), (1280, 672), (1920, 1080) })
         {
             using var s = new Stage().Show(size);
-            AllInside(s, $"{size}, juegos");
+            AllInside(s, $"{size}, games");
             s.Press(Pad.A);
             for (int tab = 0; tab < 3; tab++, s.Press(Pad.RB))
-                AllInside(s, $"{size}, pestaña {tab}");
+                AllInside(s, $"{size}, tab {tab}");
         }
     }
 
     private static void AllInside(Stage s, string where)
     {
         foreach (var b in s.Window!.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Bounds.Width > 0))
-            Assert.True(b.TranslatePoint(new(b.Bounds.Width, 0), s.Window!)!.Value.X <= s.Window!.Bounds.Width, $"{Name(b)} se sale en {where}");
+            Assert.True(b.TranslatePoint(new(b.Bounds.Width, 0), s.Window!)!.Value.X <= s.Window!.Bounds.Width, $"{Name(b)} sticks out in {where}");
     }
 
     private static List<InputElement> Reachable(Stage s) =>
