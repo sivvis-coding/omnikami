@@ -17,10 +17,11 @@ public static class SafeFile
             file.Write(content);
             file.Flush(flushToDisk: true); // or the name could reach the disk before the content
         }
-        for (int left = 10; ; left--)
+        for (int left = 50; ; left--)
         {
             try { File.Move(draft, path, overwrite: true); return; }
-            catch (Exception e) when (left > 0 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(20); } // an antivirus is looking at it
+            // An antivirus is looking at it. It takes a moment, and longer while a game keeps the machine busy.
+            catch (Exception e) when (left > 0 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(20); }
         }
     }
 

@@ -13,8 +13,9 @@ public sealed class SafeFileTests : IDisposable
         Task writing;
         using (File.OpenRead(path)) // Windows does not let it be replaced meanwhile
         {
-            writing = Task.Run(() => SafeFile.Write(path, new[] { 2 }));
-            await Task.Delay(60);
+            writing = Task.Factory.StartNew(() => SafeFile.Write(path, new[] { 2 }), TaskCreationOptions.LongRunning);
+            Assert.True(SpinWait.SpinUntil(() => writing.IsCompleted || File.Exists(path + ".omnikami"), 20_000));
+            Thread.Sleep(60); // here and not awaited: on a busy machine that would let go of it much later
         }
         await writing;
         Assert.Equal([2], SafeFile.Read<int[]>(path)!);
