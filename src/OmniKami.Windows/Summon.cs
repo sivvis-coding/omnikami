@@ -79,10 +79,14 @@ public static unsafe partial class FrontWindow
         SetForegroundWindow(window);
     }
 
+    /// <summary>The program that the player has just opened may come to the front; this lets another one do it instead.</summary>
+    public static void LetOthers() { const uint Any = uint.MaxValue; AllowSetForegroundWindow(Any); }
+
     public static void GiveBack(nint window) { if (window != 0) SetForegroundWindow(window); }
 
     [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint window);
+    [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool AllowSetForegroundWindow(uint process);
     [LibraryImport("user32.dll")] private static partial uint SendInput(uint count, byte* inputs, int size);
 }
 

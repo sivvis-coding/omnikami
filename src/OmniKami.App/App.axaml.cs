@@ -17,6 +17,9 @@ public sealed class App : Application
     /// <summary>Shows the widget after a while, to look at it without a gamepad.</summary>
     internal static bool ShowWidget { get; set; }
 
+    /// <summary>Signalled by a second copy of the program before it leaves.</summary>
+    internal static WaitHandle? Again { get; set; }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -39,8 +42,10 @@ public sealed class App : Application
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             window.Closing += (_, e) =>
             {
-                if (Demo) desktop.Shutdown();
-                else if (e.CloseReason == WindowCloseReason.WindowClosing) { e.Cancel = true; window.Hide(); }
+                if (e.CloseReason != WindowCloseReason.WindowClosing) return; // the app is ending, and closes it itself
+                e.Cancel = true;
+                if (Demo) onScreen(() => desktop.Shutdown());
+                else window.Hide();
             };
             model.Library.QuitAsked += () => desktop.Shutdown();
             var icon = new TrayIcon { ToolTipText = "OmniKami", Icon = window.Icon, Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
@@ -48,9 +53,18 @@ public sealed class App : Application
             TrayIcon.SetIcons(this, [icon]);
             if (!Background) window.Show();
             if (ShowWidget) DispatcherTimer.RunOnce(widget.Toggle, TimeSpan.FromSeconds(12));
-            desktop.Exit += (_, _) => { icon.Dispose(); stop.Cancel(); summon.Dispose(); };
+            // Opening the program again brings back the one that is by the clock.
+            var again = Again is { } a ? ThreadPool.RegisterWaitForSingleObject(a, (_, _) => onScreen(Open), null, Timeout.Infinite, executeOnlyOnce: false) : null;
+            desktop.Exit += (_, _) => { again?.Unregister(null); icon.Dispose(); stop.Cancel(); summon.Dispose(); };
 
-            void Open() { window.Show(); window.WindowState = WindowState.Maximized; window.Activate(); }
+            void Open()
+            {
+                window.Show();
+                window.WindowState = WindowState.Maximized;
+                window.Activate();
+                if (OperatingSystem.IsWindows() && window.TryGetPlatformHandle() is { } me) FrontWindow.Take(me.Handle);
+            }
+
             // Whatever ends the app, the driver goes back to how it was.
             desktop.Exit += (_, _) => hub.Dispose();
             AppDomain.CurrentDomain.UnhandledException += (_, e) => { Log(hub.Handheld.DataFolder, e.ExceptionObject); hub.Dispose(); };

@@ -35,4 +35,5 @@ dotnet test                                                   # everything
 dotnet test tests/OmniKami.Games.Tests                        # one module
 dotnet run --project tools/OmniKami.Cli -- new-game <app-id>  # start a game folder
 dotnet run --project tools/OmniKami.Cli -- check-game <id>    # check it
+tools/smoke.ps1 <OmniKami.exe>                                # Windows: open it and close it
 ```

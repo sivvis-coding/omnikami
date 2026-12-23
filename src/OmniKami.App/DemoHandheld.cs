@@ -32,8 +32,11 @@ public sealed class DemoHandheld : IHandheld
     public double Capable { get; set; } = 48;
     public bool InFront { get; set; } = true;
 
+    private readonly bool _ownFolder;
+
     public DemoHandheld(string? folder = null, HttpMessageHandler? steam = null)
     {
+        _ownFolder = folder is null;
         DataFolder = folder ?? Directory.CreateTempSubdirectory("omnikami-demo").FullName;
         Downloads = Path.Combine(DataFolder, "Downloads");
         Directory.CreateDirectory(Downloads);
@@ -91,5 +94,10 @@ public sealed class DemoHandheld : IHandheld
         return timer;
     }
 
-    public void Dispose() { }
+    public void Dispose()
+    {
+        if (!_ownFolder) return;
+        try { Directory.Delete(DataFolder, recursive: true); }
+        catch (Exception e) when (Trouble.Expected(e)) { } // Windows empties that folder sooner or later
+    }
 }
