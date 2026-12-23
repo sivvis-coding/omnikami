@@ -18,8 +18,16 @@ function WaitWindow($p) {
     throw 'No window after 30 seconds.'
 }
 
-$first = $null; $demo = $null; $second = $null
+$first = $null; $demo = $null; $second = $null; $warned = $null
+$fake = Join-Path (Split-Path $Exe) 'dxgi.dll' # what a mod would leave there
 try {
+    Set-Content $fake 'not a library'
+    $warned = Open
+    WaitWindow $warned
+    [void]$warned.CloseMainWindow()
+    if (-not $warned.WaitForExit(10000) -or $warned.ExitCode -ne 1) { throw 'It starts beside a library that pretends to be of Windows.' }
+    Remove-Item $fake
+
     $demo = Open '--demo'
     WaitWindow $demo
     [void]$demo.CloseMainWindow()
@@ -32,6 +40,9 @@ try {
     if (-not $second.WaitForExit(10000)) { throw 'A second copy stays open.' }
     if ($second.ExitCode -ne 0) { throw "The second copy ended with code $($second.ExitCode)." }
     if ($first.HasExited) { throw 'The second copy ended the first one.' }
-    'It opens, closes and keeps to one copy.'
+    'It opens, closes, keeps to one copy and does not let others in.'
 }
-finally { foreach ($p in $demo, $second, $first) { if ($p -and -not $p.HasExited) { $p.Kill() } } }
+finally {
+    foreach ($p in $warned, $demo, $second, $first) { if ($p -and -not $p.HasExited) { $p.Kill() } }
+    Remove-Item $fake -ErrorAction SilentlyContinue
+}
