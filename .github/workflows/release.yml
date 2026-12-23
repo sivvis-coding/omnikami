@@ -4,18 +4,39 @@ on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  release:
+  # Runs other people's code (packages and tests), so it cannot write to the repository.
+  build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
       - run: dotnet test
       - run: dotnet publish src/OmniKami.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=$($env:GITHUB_REF_NAME.TrimStart("v")) -o out
       - run: (Get-FileHash out/OmniKami.exe -Algorithm SHA256).Hash + "  OmniKami.exe" | Out-File out/SHA256.txt -Encoding ascii
-      - run: gh release create $env:GITHUB_REF_NAME out/OmniKami.exe out/SHA256.txt --prerelease --generate-notes
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: |
+            out/OmniKami.exe
+            out/SHA256.txt
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: out
+      - run: gh release create "$GITHUB_REF_NAME" out/OmniKami.exe out/SHA256.txt --prerelease --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

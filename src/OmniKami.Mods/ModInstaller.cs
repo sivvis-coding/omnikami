@@ -20,7 +20,7 @@ public sealed class ModException(string message) : Exception(message);
 public sealed class ModInstaller(string gameDir, string store)
 {
     // Mods are libraries and data. A program inside one is an installer or worse, and would run with the player's permissions.
-    private static readonly string[] Programs = [".exe", ".bat", ".cmd", ".ps1", ".msi", ".scr", ".com", ".vbs", ".lnk", ".reg", ".sh"];
+    private static readonly string[] Programs = [".exe", ".bat", ".cmd", ".ps1", ".msi", ".scr", ".com", ".vbs", ".lnk", ".reg", ".sh", ".pif", ".hta", ".wsf", ".cpl", ".msc", ".url"];
 
     private readonly string _game = Path.GetFullPath(gameDir);
 
@@ -58,7 +58,7 @@ public sealed class ModInstaller(string gameDir, string store)
     {
         if (!Directory.Exists(_game)) throw new ModException("No encuentro la carpeta del juego.");
         var root = ContentRoot(unpacked);
-        var all = Files(root).Select(f => (Source: f, Target: Path.Combine(into, Renamed(Path.GetRelativePath(root, f), rename)))).ToArray();
+        var all = Files(root).Select(f => (Source: f, Target: Plain(Path.Combine(into, Renamed(Path.GetRelativePath(root, f), rename))))).ToArray();
         var files = all.Where(f => !IsProgram(f.Target)).ToArray();
         var skipped = all.Where(f => IsProgram(f.Target)).Select(f => f.Target).ToArray();
         if (files.Length == 0)
@@ -67,7 +67,6 @@ public sealed class ModInstaller(string gameDir, string store)
         var others = Installed();
         foreach (var (_, target) in files)
         {
-            Inside(target);
             if (others.FirstOrDefault(m => m.Files.Any(f => SamePath(f.Path, target))) is { } owner)
                 throw new ModException($"Choca con «{owner.Name}»: los dos traen {target}. Quita ese primero.");
         }
@@ -154,6 +153,10 @@ public sealed class ModInstaller(string gameDir, string store)
         return full.StartsWith(_game + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             ? full : throw new ModException($"El mod intenta salir de la carpeta del juego ({relative}).");
     }
+
+    // The name that Windows will really use, so that "x.exe." or "a/./b" cannot pass for something else.
+    private string Plain(string relative) =>
+        relative.Contains(':') ? throw new ModException($"El mod trae un nombre no permitido ({relative}).") : Path.GetRelativePath(_game, Inside(relative)).TrimEnd('.', ' ');
 
     private static bool IsProgram(string path) => Programs.Contains(Path.GetExtension(path).ToLowerInvariant());
 

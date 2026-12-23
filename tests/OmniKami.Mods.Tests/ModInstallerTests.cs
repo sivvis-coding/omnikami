@@ -137,6 +137,19 @@ public class ModInstallerTests
         Assert.False(Snapshot().ContainsKey("setup.bat"));
     }
 
+    [Theory]
+    [InlineData("Nioh3.exe.")]
+    [InlineData("Nioh3.exe ")]
+    [InlineData("./Nioh3.exe")]
+    [InlineData("data/..//Nioh3.exe. .")]
+    public void A_program_in_disguise_is_still_a_program(string target)
+    {
+        var before = Snapshot();
+        Write("m/data.bin", "evil");
+        Assert.Contains("instalador", Assert.Throws<ModException>(() => _mods.Install("X", Unpacked("m"), rename: new Dictionary<string, string> { ["data.bin"] = target })).Message);
+        Assert.Equal(before, Snapshot());
+    }
+
     [Fact]
     public void Renames_what_the_mod_needs_renamed()
     {

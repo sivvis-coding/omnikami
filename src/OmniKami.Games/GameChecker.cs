@@ -8,7 +8,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
 {
     private static readonly string[] Roots = ["%LOCALAPPDATA%/", "%APPDATA%/", "%DOCUMENTS%/", "%GAME%/"];
     private static readonly string[] SettingsExtensions = [".xml", ".ini", ".json", ".cfg"];
-    private static readonly string[] Programs = [".exe", ".bat", ".cmd", ".ps1", ".msi", ".scr", ".com", ".vbs", ".lnk"];
+    private static readonly string[] Programs = [".exe", ".bat", ".cmd", ".ps1", ".msi", ".scr", ".com", ".vbs", ".lnk", ".pif", ".hta", ".wsf", ".cpl", ".msc", ".url"];
 
     public void Check(GameCatalog.GameFile game, IReadOnlyList<ModInfo> mods, IReadOnlyDictionary<string, TrophyGuide> trophies)
     {
@@ -46,6 +46,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         Unless(Roots.Any(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase)), file, field,
             $"must start with {string.Join(", ", Roots)} so that it works for every player.");
         Unless(!path.Split('/').Contains(".."), file, field, "cannot contain '..'.");
+        Unless(path.Split('/').All(Ordinary), file, field, "has an empty folder name, or one that ends in a dot or a space.");
         Unless(path.Count(c => c == '%') == 2 && path.IndexOfAny([':', '*', '?']) < 0, file, field,
             "can only use one %VARIABLE%, at the start, and no wildcards.");
         Unless(SettingsExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()), file, field,
@@ -63,6 +64,9 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
             var field = $"settings.options.{Camel(option)}";
             Unless(map.Key.Trim('/', ' ').Length > 0, file, $"{field}.key", "is empty.");
             Unless(s.Format != SettingsFormat.Ini || map.Key.Contains('/'), file, $"{field}.key", "must be 'Section/Key' in an INI file.");
+            Unless(s.Format != SettingsFormat.Xml || map.Key.Split('/').Select((p, n) => n > 0 && p.StartsWith('@') ? p[1..] : p).All(IsXmlName), file, $"{field}.key",
+                "must be 'Name', 'Parent/Name' or 'Parent/@attribute' in an XML file.");
+            foreach (var v in map.Values ?? []) Unless(OptionMap.IsPlain(v), file, $"{field}.values", $"'{v}' can only have letters, digits, spaces and . _ + -");
             bool range = map.Min is not null || map.Max is not null;
             Unless(map.Values is { Count: > 0 } != range, file, field, "needs either 'values' or 'min' and 'max', not both.");
             Unless(!range || map is { Min: { } min, Max: { } max } && min < max && map.Step is null or > 0, file, field, "needs 'min' below 'max' and a positive 'step'.");
@@ -97,6 +101,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         foreach (var f in m.Files.Append(m.Into ?? "").Concat(m.Rename?.SelectMany(r => new[] { r.Key, r.Value }) ?? []))
         {
             Unless(!Path.IsPathRooted(f) && !f.Contains(':') && !f.Split('/', '\\').Contains(".."), file, field, $"'{f}' must stay inside the game folder.");
+            Unless(f.Length == 0 || f.TrimEnd('/', '\\').Split('/', '\\').All(Ordinary), file, field, $"'{f}' has an empty folder name, or one that ends in a dot or a space.");
             Unless(!Programs.Contains(Path.GetExtension(f).ToLowerInvariant()), file, $"{field}.files", $"'{f}' is a program, and those are never installed.");
         }
         foreach (var to in m.Rename?.Values ?? [])
@@ -115,6 +120,15 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
             else
                 Unless(map.Allows(value), file, $"{field}.{Camel(option)}", $"'{value}' is not one of the accepted values.");
         }
+    }
+
+    // Windows drops dots and spaces at the end of a name, so "a.exe." would become a program after being checked.
+    private static bool Ordinary(string name) => name.Length > 0 && name[^1] is not ('.' or ' ') && !name.Any(char.IsControl) || name == "..";
+
+    private static bool IsXmlName(string name)
+    {
+        try { return name.Length > 0 && System.Xml.XmlConvert.VerifyNCName(name) == name; }
+        catch (System.Xml.XmlException) { return false; }
     }
 
     private void Link(string? url, string file, string field) =>

@@ -91,6 +91,21 @@ public class CaptureTests
     [InlineData("%LOCALAPPDATA%/X/a.xml", true)]
     [InlineData("%GAME%/a.ini", false)]
     [InlineData("C:/a.ini", false)]
+    [InlineData("%LOCALAPPDATA%///host/share/a.ini", false)]
+    [InlineData("%LOCALAPPDATA%//ProgramData/a.ini", false)]
+    [InlineData("%LOCALAPPDATA%/\\\\host\\share\\a.ini", false)]
+    [InlineData("%LOCALAPPDATA%/../a.ini", false)]
     public void Resolves_the_folders_games_may_use(string path, bool works) =>
         Assert.Equal(works, KnownFolders.Resolve(path, null) is not null);
+}
+
+public class FrameCaptureTests
+{
+    [Fact]
+    public void The_tool_that_comes_inside_can_be_started_and_stopped()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var c = FrameCapture.Start(Environment.ProcessId, Directory.CreateTempSubdirectory("ok").FullName, _ => { }, _ => { });
+        Thread.Sleep(500);
+    }
 }

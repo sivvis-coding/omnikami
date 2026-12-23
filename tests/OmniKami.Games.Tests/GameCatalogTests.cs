@@ -53,6 +53,14 @@ public class GameCatalogTests
     [InlineData("%LOCALAPPDATA%/Demo/", "C:/Users/me/", "must start with")]
     [InlineData("/Demo/config.xml", "/../config.xml", "cannot contain '..'")]
     [InlineData("config.xml", "SAVEDATA.BIN", "Saved games are off limits")]
+    [InlineData("%LOCALAPPDATA%/Demo/", "%LOCALAPPDATA%///host/share/", "empty folder name")]
+    [InlineData("%LOCALAPPDATA%/Demo/", "%LOCALAPPDATA%//ProgramData/", "empty folder name")]
+    [InlineData("%LOCALAPPDATA%/Demo/", "%LOCALAPPDATA%/Demo./", "ends in a dot")]
+    [InlineData("\"MIN\"", "\"a/@b c\"", "'Parent/@attribute'")]
+    [InlineData("\"MIN\"", "\"a/@\"", "'Parent/@attribute'")]
+    [InlineData("\"OFF\"", "\"1\\n[Other]\\nLoad=x\"", "can only have letters")]
+    [InlineData("\"OFF\"", "\"1, \\\"b\\\": 2\"", "can only have letters")]
+    [InlineData("\"OFF\"", "\"C:/evil.exe\"", "can only have letters")]
     [InlineData("\"60\"", "\"61\"", "'61' is not one of the accepted values")]
     [InlineData("{ \"renderScaleMin\": \"60\"", "{ \"shadows\": \"LOW\"", "not mapped")]
     [InlineData(", \"off\": \"OFF\"", "", "two at once")]
@@ -69,6 +77,9 @@ public class GameCatalogTests
     [InlineData("dinput8.dll", "../dinput8.dll", "inside the game folder")]
     [InlineData("dinput8.dll", "C:/Windows/a.dll", "inside the game folder")]
     [InlineData("dinput8.dll", "setup.exe", "is a program")]
+    [InlineData("dinput8.dll", "setup.exe.", "ends in a dot")]
+    [InlineData("dinput8.dll", "setup.exe ", "ends in a dot")]
+    [InlineData("dinput8.dll", "a//x.dll", "empty folder name")]
     public void Refuses_dangerous_mods(string text, string replacement, string expected) =>
         Assert.Contains(expected, OnlyError(Folder(Good, mods: Mods.Replace(text, replacement))));
 

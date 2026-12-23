@@ -31,7 +31,8 @@ public sealed class MeasurePermission(string note)
     {
         using var me = WindowsIdentity.GetCurrent();
         // Both are identifiers like S-1-5-…, never text that somebody typed, and they work in every language.
-        var command = $"Add-LocalGroupMember -SID '{Group.Value}' -Member '{me.User!.Value}' -ErrorAction Stop";
+        // Only Windows' own modules: one in the player's documents would run as administrator.
+        var command = $"$env:PSModulePath = $PSHOME + '\\Modules'; Add-LocalGroupMember -SID '{Group.Value}' -Member '{me.User!.Value}' -ErrorAction Stop";
         try
         {
             using var p = Process.Start(new ProcessStartInfo(

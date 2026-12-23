@@ -83,8 +83,12 @@ public sealed record OptionMap(
     string Key, IReadOnlyList<string>? Values = null, double? Min = null, double? Max = null, double? Step = null,
     string? On = null, string? Off = null)
 {
+    /// <summary>Values are written into the settings as they are, so nothing in them may mean something else there.</summary>
+    internal static bool IsPlain(string value) => value.Length is > 0 and <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '+' or '-' or ' ');
+
     public bool Allows(string value)
     {
+        if (!IsPlain(value)) return false;
         if (Values is not null) return Values.Contains(value);
         return double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)
             && v >= Min && v <= Max

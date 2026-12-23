@@ -24,6 +24,8 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
     private readonly ISettingsFormat _format = ISettingsFormat.For(file.Format);
     private readonly string _undo = Path.Combine(store, $"undo-{Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant()))[..12]}.json"); // two store versions, two files, two ways back
 
+    /// <summary>The file and the two folders above it: enough for the player to see whose it is.</summary>
+    public string Where => string.Join('/', path.Replace('\\', '/').Split('/').TakeLast(3));
     public bool Exists => File.Exists(path);
     public bool CanRestore => File.Exists(_undo);
 

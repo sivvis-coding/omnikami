@@ -52,6 +52,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="3">
                     <TextBlock Classes="title" Text="{Binding Title}" /><TextBlock Text="{Binding Why}" /><TextBlock Classes="note" Text="{Binding Trust}" />
+                    <TextBlock Classes="note" Text="{Binding Changes}" IsVisible="{Binding Changes, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </StackPanel>
                   <Button Grid.Column="1" Classes="main" Content="{Binding Action}" IsVisible="{Binding HasAction}" Command="{Binding ActCommand}" VerticalAlignment="Center" Margin="18,0,0,0" MinWidth="120" />
                 </Grid>

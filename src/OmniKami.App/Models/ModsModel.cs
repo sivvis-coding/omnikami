@@ -68,7 +68,7 @@ public sealed partial class ModsModel : ObservableObject
         {
             antiCheat = (_game.Folder ?? _hub.ProgramFolder(_game)) is { } folder ? AntiCheatScan.Find(folder) : null;
             if (_hub.ModsOf(_game) is { } installer) (installed, damaged) = (installer.Installed(), installer.Damaged);
-            downloads = [.. _game.Profile.Mods.Select(m => DownloadFinder.Find(_hub.Handheld.Downloads, m))];
+            downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
             archives = [.. DownloadFinder.Archives(_hub.Handheld.Downloads)];
         }
         catch (Exception e) when (Trouble.Expected(e)) { problem = Trouble.Text(e); }

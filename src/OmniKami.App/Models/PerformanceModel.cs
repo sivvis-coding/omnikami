@@ -10,12 +10,14 @@ using OmniKami.Windows;
 namespace OmniKami.App.Models;
 
 /// <summary>One recommendation, with the button that carries it out.</summary>
-public sealed partial class AdviceCard(Advice advice, Action<AdviceCard> act) : ObservableObject
+public sealed partial class AdviceCard(Advice advice, Action<AdviceCard> act, string? file = null) : ObservableObject
 {
     public Advice Advice { get; } = advice;
     public string Title => Advice.Title;
     public string Why => Advice.Why;
     public string Trust => Advice.Tested ? "Comprobado en esta consola" : "Por probar en esta consola";
+    /// <summary>The settings file it would change. Game folders are written by anybody, so the player gets to see it.</summary>
+    public string? Changes => Advice.Set is not null && file is not null ? $"Cambia el fichero {file}" : null;
     public string? Action => Advice switch
     {
         { Set: not null } or { Driver: not null } => "Aplicar",
@@ -224,7 +226,7 @@ public sealed partial class PerformanceModel : ObservableObject
 
         Advice.Clear();
         foreach (var a in Advisor.Advise(new(_game.Profile, _stats, driver, now, Plan.Target, _hub.Handheld.Helpers(), mods), Symptom))
-            Advice.Add(new(a, Act));
+            Advice.Add(new(a, Act, settings?.Where));
         NothingToAdvise = Advice.Count == 0;
     }
 

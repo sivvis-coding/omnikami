@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using OmniKami.Games;
 using SharpCompress.Archives;
 using SharpCompress.Common;
@@ -15,17 +16,27 @@ public static class ModArchive
 
     /// <summary>Names of the files inside, with forward slashes.</summary>
     public static IReadOnlyList<string> List(string archive) => Guard(archive, a =>
-        a.Entries.Where(e => !e.IsDirectory && e.Key is not null).Select(e => Clean(e.Key!)).ToArray());
+        Few(a).Where(e => e.Key is not null).Select(e => Clean(e.Key!)).ToArray());
+
+    private const string TooBig = "El archivo es demasiado grande para ser un mod.";
+
+    // Stops counting as soon as there are too many: an archive can claim to have millions.
+    private static IArchiveEntry[] Few(IArchive a)
+    {
+        var some = a.Entries.Take(MaxFiles + 1).ToArray();
+        return some.Length > MaxFiles ? throw new ModException(TooBig) : [.. some.Where(e => !e.IsDirectory)];
+    }
 
     /// <summary>Unpacks into an empty folder. Refuses links, encrypted files and anything that would land outside.</summary>
     public static void Extract(string archive, string into) => Guard(archive, a =>
     {
         var root = Path.GetFullPath(into);
         Directory.CreateDirectory(root);
-        var entries = a.Entries.Where(e => !e.IsDirectory).ToArray();
-        long size = entries.Sum(e => Math.Max(0, e.Size));
+        var entries = Few(a);
+        long size = 0;
+        foreach (var e in entries)
+            if (e.Size > MaxBytes || (size += Math.Max(0, e.Size)) > MaxBytes) throw new ModException(TooBig);
         if (entries.Length == 0) throw new ModException("El archivo está vacío.");
-        if (entries.Length > MaxFiles || size > MaxBytes) throw new ModException("El archivo es demasiado grande para ser un mod.");
         if (entries.Any(e => e.IsEncrypted)) throw new ModException("El archivo tiene contraseña. Descomprímelo tú y vuelve a comprimirlo sin ella.");
         if (new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace < size + (200L << 20)) throw new ModException("No hay espacio suficiente en el disco.");
 
@@ -78,7 +89,8 @@ public static class ModArchive
             using var a = ArchiveFactory.OpenArchive(archive);
             return use(a);
         }
-        catch (Exception e) when (e is SharpCompressException or InvalidOperationException or InvalidDataException or EndOfStreamException or NotSupportedException or ArgumentException or IndexOutOfRangeException)
+        // A damaged file can make the library fail in any way, not only in the ones it documents.
+        catch (Exception e) when (e is EndOfStreamException or not (ModException or IOException or UnauthorizedAccessException))
         {
             throw new ModException($"No puedo abrir {Path.GetFileName(archive)}: está dañado o a medio descargar.");
         }
@@ -94,14 +106,37 @@ public static class DownloadFinder
         new DirectoryInfo(downloads).EnumerateFiles().Where(f => ModArchive.IsArchive(f.Name))
             .OrderByDescending(f => f.LastWriteTimeUtc).Select(f => f.FullName);
 
-    public static string? Find(string downloads, ModInfo mod, int look = 30)
+    public static string? Find(string downloads, ModInfo mod) => Find(downloads, [mod])[0];
+
+    /// <summary>For each mod, its download or null. Opens each archive once.</summary>
+    public static IReadOnlyList<string?> Find(string downloads, IReadOnlyList<ModInfo> mods, int look = 30)
     {
+        var found = new string?[mods.Count];
+        if (mods.Count == 0) return found;
         foreach (var path in Archives(downloads).Take(look))
         {
-            try { if (Matches(ModArchive.List(path), mod)) return path; }
-            catch (Exception e) when (e is ModException or IOException or UnauthorizedAccessException) { } // still downloading, or somebody else's problem
+            if (Contents(path) is not { } files) continue;
+            for (int i = 0; i < mods.Count; i++)
+                if (found[i] is null && Matches(files, mods[i])) found[i] = path;
         }
-        return null;
+        return found;
+    }
+
+    // Reading an archive can be slow, and the same ones are looked at again and again.
+    private static readonly ConcurrentDictionary<(string, long, DateTime), IReadOnlyList<string>?> Seen = [];
+
+    private static IReadOnlyList<string>? Contents(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return Seen.GetOrAdd((path, file.Length, file.LastWriteTimeUtc), _ =>
+            {
+                try { return ModArchive.List(path); }
+                catch (ModException) { return null; } // still downloading, or not a mod
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>True if it has every main file, under the name it has in the download.</summary>

@@ -27,7 +27,9 @@ public sealed class FrameCapture : IDisposable
     /// <param name="stopped">Called once, also from there, if measuring stops by itself, with the reason.</param>
     public static FrameCapture Start(int gameProcess, string folder, Action<Frame> frame, Action<string> stopped)
     {
-        var info = new ProcessStartInfo(Unpack(folder))
+        var path = Unpack(folder);
+        using var held = Verified(path); // while it is open for reading, nobody can replace it
+        var info = new ProcessStartInfo(path)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
         };
@@ -70,7 +72,6 @@ public sealed class FrameCapture : IDisposable
         _tool.Dispose();
     }
 
-    // The copy on disk could have been replaced, so it is checked every time before running it.
     private static string Unpack(string folder)
     {
         Directory.CreateDirectory(folder);
@@ -79,7 +80,16 @@ public sealed class FrameCapture : IDisposable
         using (var from = typeof(FrameCapture).Assembly.GetManifestResourceStream("PresentMon.exe")!)
         using (var to = File.Create(path))
             from.CopyTo(to);
-        return Hash(path) == Sha256 ? path : throw new InvalidOperationException("PresentMon no es el original. No lo ejecuto.");
+        return path;
+    }
+
+    // The copy on disk could have been replaced, so it is checked every time before running it.
+    private static FileStream Verified(string path)
+    {
+        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (Convert.ToHexString(SHA256.HashData(file)) == Sha256) return file;
+        file.Dispose();
+        throw new InvalidOperationException("PresentMon no es el original. No lo ejecuto.");
     }
 
     private static string Hash(string path)

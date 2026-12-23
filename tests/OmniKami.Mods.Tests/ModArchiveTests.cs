@@ -29,6 +29,29 @@ public class ModArchiveTests
         Assert.Equal("one", File.ReadAllText(Path.Combine(Out, "x", "a.dll")));
     }
 
+    [Theory]
+    [InlineData("damaged-null.7z")]
+    [InlineData("damaged-overflow.7z")]
+    [InlineData("damaged-inside.7z")]
+    [InlineData("huge-sizes.zip")]
+    public void A_hostile_archive_is_refused_without_drama(string name)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
+        Assert.Throws<ModException>(() => ModArchive.Extract(path, Out));
+        var downloads = Directory.CreateDirectory(Path.Combine(_root, "downloads")).FullName;
+        File.Copy(path, Path.Combine(downloads, name));
+        Assert.Null(DownloadFinder.Find(downloads, Mod("other.dll"))); // looking at it does not fail either
+    }
+
+    [Fact]
+    public void Too_many_files_are_refused_even_to_list()
+    {
+        var path = Path.Combine(_root, "many.zip");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            for (int i = 0; i <= 20_000; i++) zip.CreateEntry($"{i}");
+        Assert.Contains("demasiado grande", Assert.Throws<ModException>(() => ModArchive.List(path)).Message);
+    }
+
     [Fact]
     public void Unpacks_a_7z()
     {
