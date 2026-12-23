@@ -35,4 +35,10 @@ public class CleanerTests
         var once = _cleaner.Clean(@"Lucía, en C:\Users\lucia\x.log, lucia@example.com");
         Assert.Equal(once, _cleaner.Clean(once));
     }
+
+    [Theory]
+    [InlineData("usuario", "equipo")]
+    [InlineData("Usuário", "EQUIPO")]
+    public void An_account_called_like_what_takes_its_place_says_nothing(string user, string machine) =>
+        Assert.Equal("El usuario no ve el equipo", new Cleaner(user, machine, @"C:\Users\usuario").Clean("El usuario no ve el equipo"));
 }

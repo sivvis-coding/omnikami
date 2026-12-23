@@ -6,13 +6,10 @@ namespace OmniKami.App;
 /// <summary>What the machine is doing, in lines ready to read. It goes with what the player says is wrong.</summary>
 public static class Facts
 {
-    /// <summary>The version of this program, without the code that goes after it.</summary>
-    public static string Version { get; } =
-        Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-
     public static IReadOnlyList<string> Now(GameHub hub)
     {
-        List<string> facts = [$"OmniKami {Version}, {DateTime.Now:d/M/yyyy H:mm}"];
+        var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0]; // without the code that goes after it
+        List<string> facts = [$"OmniKami {version}, {DateTime.Now:d/M/yyyy H:mm}"];
         try
         {
             if (hub is { Active: { } game, Session: { } session })

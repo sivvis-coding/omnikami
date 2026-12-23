@@ -31,11 +31,18 @@ public partial class ReportsView : UserControl
     {
         base.OnDataContextChanged(e);
         if (DataContext is not ReportsModel model) return;
-        // A question starts on "no": pressing twice by mistake publishes nothing. To choose another one, on the list.
+        // A question starts on "no": pressing twice by mistake publishes nothing. To choose another one, on the list. And it all ends on
+        // the button that asks before doing anything.
         model.PropertyChanged += (_, c) =>
         {
             if (c.PropertyName != nameof(ReportsModel.Doing)) return;
-            var start = model.Doing switch { Doing.Publishing or Doing.Deleting => NoButton, Doing.Joining => List.ContainerFromItem(model.Selected!), _ => null };
+            var start = model.Doing switch
+            {
+                Doing.Publishing or Doing.Deleting => NoButton,
+                Doing.Joining => List.ContainerFromItem(model.Selected!),
+                Doing.Nothing when !List.IsKeyboardFocusWithin => PublishButton,
+                _ => null,
+            };
             start?.Focus(NavigationMethod.Directional);
         };
     }

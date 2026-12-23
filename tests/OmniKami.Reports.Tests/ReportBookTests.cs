@@ -32,6 +32,15 @@ public sealed class ReportBookTests : IDisposable
     }
 
     [Fact]
+    public void One_that_another_program_is_using_does_not_hide_the_others()
+    {
+        var (one, _) = (_book.Add("Uno.", []), _book.Add("Dos.", []));
+        using (new FileStream(Path.Combine(_folder, one.Id + ".json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Equal("Dos.", Assert.Single(_book.Pending()).Text);
+        Assert.Equal(2, _book.Pending().Count);
+    }
+
+    [Fact]
     public void A_damaged_file_does_not_hide_the_others()
     {
         _book.Add("El panel no se cierra.", []);
@@ -53,10 +62,6 @@ public sealed class ReportBookTests : IDisposable
     [InlineData("El contador de fotogramas se queda congelado cada vez que vuelvo del escritorio al juego", "El contador de fotogramas se queda congelado cada vez que vuelvo del escritorio…")]
     public void The_title_is_the_first_sentence(string text, string title) =>
         Assert.Equal(title, new Report("1", default, text, []).Headline);
-
-    [Fact]
-    public void The_player_can_think_of_a_better_title() =>
-        Assert.Equal("Otro", new Report("1", default, "El panel no se cierra.", [], "Otro").Headline);
 
     [Fact]
     public void Nothing_in_the_facts_is_read_as_a_sign_by_GitHub()

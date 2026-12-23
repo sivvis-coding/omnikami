@@ -41,7 +41,7 @@ public interface IHandheld : IDisposable
     IEar OpenEar();
     IMicrophone Microphone { get; }
     /// <inheritdoc cref="RunGitHub"/>
-    Task<ToolAnswer>? GitHub(IReadOnlyList<string> arguments, string input, CancellationToken stop);
+    Task<(int Code, string Output, string Error)>? GitHub(IReadOnlyList<string> arguments, string input);
 }
 
 public sealed class WindowsHandheld : IHandheld
@@ -99,15 +99,9 @@ public sealed class WindowsHandheld : IHandheld
     public IEar OpenEar() => new Ear(_speech.Path, Path.Combine(DataFolder, "voice"));
     public IMicrophone Microphone { get; } = new Microphone();
 
-    public Task<ToolAnswer>? GitHub(IReadOnlyList<string> arguments, string input, CancellationToken stop)
-    {
-        return Tool.Find("gh.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI")) is { } gh ? Run() : null;
-        async Task<ToolAnswer> Run()
-        {
-            var (code, output, error) = await Tool.Run(gh, arguments, input, TimeSpan.FromSeconds(45), stop, ("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1"), ("GH_TELEMETRY", "false"), ("NO_COLOR", "1")).ConfigureAwait(false);
-            return new(code, output, error);
-        }
-    }
+    public Task<(int Code, string Output, string Error)>? GitHub(IReadOnlyList<string> arguments, string input) =>
+        Tool.Find("gh.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI")) is { } gh
+            ? Tool.Run(gh, arguments, input, TimeSpan.FromSeconds(45), default, Reports.GitHub.Quietly) : null;
 
     public void Dispose() { _amd?.Dispose(); _http.Dispose(); }
 }

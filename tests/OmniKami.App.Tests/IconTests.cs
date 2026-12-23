@@ -20,7 +20,7 @@ public class IconTests
             using var image = new RenderTargetBitmap(new PixelSize(size, size));
             image.Render(emblem);
             if (Environment.GetEnvironmentVariable("OMNIKAMI_SHOTS") is { Length: > 0 } folder)
-                image.Save(Path.Combine(folder, $"icon-{size}.png"), PngBitmapEncoderOptions.Default);
+                image.Save(Path.Combine(Directory.CreateDirectory(folder).FullName, $"icon-{size}.png"), PngBitmapEncoderOptions.Default);
         }
     }
 }

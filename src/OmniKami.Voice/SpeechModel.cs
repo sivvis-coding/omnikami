@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 
 namespace OmniKami.Voice;
@@ -46,7 +47,7 @@ public sealed class SpeechModel(HttpClient http, string folder)
             }
             File.Move(part, Path, overwrite: true);
         }
-        catch (Exception e) when (e is HttpRequestException or HttpIOException || e is OperationCanceledException && !stop.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or HttpIOException or IOException { InnerException: SocketException } || e is OperationCanceledException && !stop.IsCancellationRequested)
         {
             throw new VoiceException($"La descarga se ha parado. Mira la conexión y vuelve a pulsar: seguirá donde estaba. Detalle técnico: {e.Message}");
         }
@@ -71,7 +72,8 @@ public sealed class SpeechModel(HttpClient http, string folder)
         while (file.Position < Size)
         {
             quiet.CancelAfter(Stalled);
-            int read = await from.ReadAsync(block.AsMemory(0, (int)Math.Min(block.Length, Size - file.Position)), quiet.Token).ConfigureAwait(false);
+            var room = block.AsMemory(0, (int)Math.Min(block.Length, Size - file.Position));
+            int read = await from.ReadAtLeastAsync(room, room.Length, throwOnEndOfStream: false, quiet.Token).ConfigureAwait(false); // or it comes, and is told, in crumbs
             if (read == 0) throw new HttpIOException(HttpRequestError.ResponseEnded, "The connection ended.");
             await file.WriteAsync(block.AsMemory(0, read), stop).ConfigureAwait(false);
             progress((double)file.Position / Size);

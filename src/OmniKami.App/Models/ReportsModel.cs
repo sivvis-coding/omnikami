@@ -19,23 +19,32 @@ public enum Doing { Nothing, Publishing, Deleting, Joining, Talking, Sending }
 public sealed partial class ReportsModel : ObservableObject
 {
     private readonly GameHub _hub;
-    private readonly ListenModel _voice;
     private readonly Action<string> _say;
     private readonly GitHub _gitHub;
 
     [ObservableProperty] public partial IReadOnlyList<ReportRow> Rows { get; private set; } = [];
-    [ObservableProperty] public partial ReportRow? Selected { get; set; }
+    /// <summary>Never none if there are some: a list lets go of it whenever it changes, and the button under the finger would go with it.</summary>
+    public ReportRow? Selected
+    {
+        get;
+        set
+        {
+            if (value is null && !IsEmpty || !SetProperty(ref field, value)) return;
+            if (Doing is Doing.Publishing or Doing.Deleting) Doing = Doing.Nothing; // the question was about another one
+            OnPropertyChanged(string.Empty);
+        }
+    }
     [ObservableProperty] public partial Doing Doing { get; private set; }
     private readonly List<Report> _published = []; // they stay until the player leaves
     private Report? _joining;
 
     public ReportsModel(GameHub hub, ListenModel voice, Action<string> say)
     {
-        (_hub, _voice, _say, _gitHub) = (hub, voice, say, new(hub.Reports, hub.Handheld.GitHub));
+        (_hub, Voice, _say, _gitHub) = (hub, voice, say, new(hub.Reports, hub.Handheld.GitHub));
         Refresh();
     }
 
-    public ListenModel Voice => _voice;
+    public ListenModel Voice { get; }
     public bool IsEmpty => Rows.Count == 0;
     public bool HasSelected => Selected is not null;
     public string Title => Selected?.Name ?? "";
@@ -52,23 +61,19 @@ public sealed partial class ReportsModel : ObservableObject
     public bool IsPublished => Doing == Doing.Nothing && Selected is { Published: true };
     public bool IsTalking => Doing == Doing.Talking;
     public bool IsReading => HasSelected && !IsTalking;
-    public bool IsAsking => Question.Length > 0;
+    public bool IsAsking => Doing is Doing.Publishing or Doing.Deleting or Doing.Joining;
     public bool CanSayYes => IsAsking && (Doing != Doing.Joining || Selected is { Published: false } other && other.Id != _joining!.Id);
-    public string Question => Doing switch
+    /// <summary>A question, or how it went. Empty when there is nothing to say.</summary>
+    public string Status => Doing switch
     {
         Doing.Publishing => $"Lo verá cualquiera en github.com/{GitHub.Repository}, con tu cuenta de GitHub. ¿Lo publico?",
         Doing.Deleting => "¿Lo borro? No se puede recuperar.",
         Doing.Joining => $"Elige en la lista el que va con «{_joining!.Headline}».",
-        _ => "",
+        Doing.Sending => "Publicando…",
+        _ => IsPublished ? "Publicado." : "",
     };
     public string Yes => Doing switch { Doing.Publishing => "Sí, publicarlo", Doing.Deleting => "Sí, borrarlo", _ => "Juntar los dos" };
-    public bool IsSending => Doing == Doing.Sending;
 
-    partial void OnSelectedChanged(ReportRow? value)
-    {
-        if (Doing is Doing.Publishing or Doing.Deleting) Doing = Doing.Nothing; // the question was about another one
-        OnPropertyChanged(string.Empty);
-    }
     partial void OnDoingChanged(Doing value) => OnPropertyChanged(string.Empty);
 
     [RelayCommand] private void Publish() => Doing = Doing.Publishing;
@@ -77,8 +82,8 @@ public sealed partial class ReportsModel : ObservableObject
     [RelayCommand]
     public void Stop()
     {
-        if (IsTalking) _voice.GiveUp();
-        else if (Doing != Doing.Sending) Doing = Doing.Nothing;
+        if (IsTalking) Voice.GiveUp();
+        else if (IsAsking) Doing = Doing.Nothing;
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -92,7 +97,7 @@ public sealed partial class ReportsModel : ObservableObject
         {
             if (asked == Doing.Publishing)
             {
-                _published.Add(await Task.Run(() => _gitHub.Publish(report, CancellationToken.None)));
+                _published.Add(await Task.Run(() => _gitHub.Publish(report)));
                 _say("Publicado. Gracias.");
             }
             else if (asked == Doing.Deleting) _hub.Reports.Delete(report);
@@ -109,19 +114,19 @@ public sealed partial class ReportsModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     public async Task SayAgain()
     {
-        if (IsTalking) { _voice.PressFirst(); return; }
+        if (IsTalking) { Voice.PressFirst(); return; }
         if (!CanAct) return;
         var report = Selected!.Report;
         Doing = Doing.Talking;
-        var words = await _voice.Listen("¿Qué ha fallado?", $"Lo que digas ahora sustituye a «{Title}».", TimeSpan.FromSeconds(2));
-        _voice.Leave(); // this window may stay open for hours, and what understands speech takes a lot of memory
+        var words = await Voice.Listen("¿Qué ha fallado?", $"Lo que digas ahora sustituye a «{Title}».", TimeSpan.FromSeconds(2));
+        Voice.Free(); // this window may stay open for hours, and what understands speech takes a lot of memory
         Doing = Doing.Nothing;
         if (words is not null) Correct(report, words);
     }
 
     private void Correct(Report report, string text)
     {
-        try { _hub.Reports.Keep(report with { Text = text, Title = null }); }
+        try { _hub.Reports.Keep(report with { Text = text }); }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }

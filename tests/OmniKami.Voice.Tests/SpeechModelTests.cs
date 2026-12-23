@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 
 namespace OmniKami.Voice.Tests;
@@ -22,7 +23,7 @@ public sealed class SpeechModelTests : IDisposable
         public readonly List<long> AskedFrom = [];
         public byte[] Content = Whole;
         public int CutAfter = int.MaxValue;
-        public bool CanGoOn = true, Offline;
+        public bool CanGoOn = true, Offline, Drops;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop)
         {
@@ -31,8 +32,15 @@ public sealed class SpeechModelTests : IDisposable
             AskedFrom.Add(from);
             if (!CanGoOn) from = 0;
             var rest = Content.AsSpan(from);
+            if (Drops) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Dropped()) });
             var reply = new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = new ByteArrayContent(rest[..Math.Min(rest.Length, CutAfter)].ToArray()) };
             return Task.FromResult(reply);
+        }
+
+        /// <summary>The wifi goes in the middle.</summary>
+        private sealed class Dropped : MemoryStream
+        {
+            public override ValueTask<int> ReadAsync(Memory<byte> into, CancellationToken stop = default) => throw new IOException("Unable to read data from the transport connection.", new SocketException(10054));
         }
     }
 
@@ -73,10 +81,12 @@ public sealed class SpeechModelTests : IDisposable
         Assert.Empty(Directory.GetFiles(_folder));
     }
 
-    [Fact]
-    public async Task Without_a_connection_it_says_what_to_do()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // or without it since half way
+    public async Task Without_a_connection_it_says_what_to_do(bool offline)
     {
-        _server.Offline = true;
+        (_server.Offline, _server.Drops) = (offline, !offline);
         Assert.Contains("Mira la conexión", (await Assert.ThrowsAsync<VoiceException>(() => Download())).Message);
     }
 

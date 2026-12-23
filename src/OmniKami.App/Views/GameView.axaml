@@ -5,9 +5,7 @@
       <!-- Its picture gives the band its colours, out of focus so that the name can be read. -->
       <Panel ClipToBounds="True" Opacity="0.35"><Border Margin="-40" Effect="blur(28)"><Border.Background><ImageBrush Source="{Binding Picture}" Stretch="UniformToFill" /></Border.Background></Border></Panel>
       <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="30,16">
-        <Button Width="46" Padding="0" VerticalAlignment="Center" Command="{Binding $parent[Window].((m:MainModel)DataContext).ToLibraryCommand}" AutomationProperties.Name="Volver a los juegos">
-          <Path Data="M 9,0 L 0,9 L 9,18" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="3" StrokeLineCap="Round" StrokeJoin="Round" Margin="0,0,3,0" />
-        </Button>
+        <Button Classes="back" Command="{Binding $parent[Window].((m:MainModel)DataContext).ToLibraryCommand}" />
         <Border Grid.Column="1" Width="134" Height="62" Margin="18,0,0,0" CornerRadius="10" ClipToBounds="True" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNotNull}}"><Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" /></Border>
         <TextBlock Grid.Column="2" Classes="big sky" Text="{Binding Name}" Margin="18,0" MaxLines="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         <Border Grid.Column="3" Classes="group" VerticalAlignment="Center">

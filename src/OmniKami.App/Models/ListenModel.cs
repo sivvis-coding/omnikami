@@ -45,8 +45,7 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
         async Task<string?> Turn(Task before)
         {
             int mine = ++_latest;
-            _away = false;
-            Show("Un momento…", "", "", "");
+            (Title, Detail, First, Second) = ("Un momento…", "", "", "");
             End();
             // One at a time. What was being understood is still kept, though its player is talking about something else.
             await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
@@ -69,7 +68,7 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
                 }
                 return null;
             }
-            finally { if (_away) Rest(); }
+            finally { if (_away) ForgetEar(); }
         }
     }
 
@@ -87,8 +86,11 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
     {
         _latest++;
         End();
-        if (_turn.IsCompleted) Rest();
+        Free();
     }
+
+    /// <summary>Gives back the memory that it takes to understand, unless somebody is waiting to talk.</summary>
+    public void Free() { if (_turn.IsCompleted) ForgetEar(); }
 
     private void End()
     {
@@ -105,19 +107,15 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
         Give(true);
     }
 
-    [RelayCommand]
-    private void PressSecond()
-    {
-        _stop?.Cancel();
-        Give(false);
-    }
+    [RelayCommand] private void PressSecond() => GiveUp();
 
     /// <summary>What B does.</summary>
     /// <returns>False if there is nothing to give up.</returns>
     public bool GiveUp()
     {
         if (Second.Length == 0) return false;
-        PressSecond();
+        _stop?.Cancel();
+        Give(false);
         return true;
     }
 
@@ -155,7 +153,7 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
             stop.Token.ThrowIfCancellationRequested(); // thrown away just as it ended
             return words;
         }
-        catch (VoiceException) { Rest(); throw; } // it may be the ear, so better a new one
+        catch (VoiceException) { ForgetEar(); throw; } // it may be the ear, so better a new one
         finally { (_enough, _stop, Open, Level) = (null, null, false, 0); }
 
         void Update(Heard heard)
@@ -193,8 +191,8 @@ public sealed partial class ListenModel(GameHub hub, Action<Action> onScreen) : 
         return Task.Run(() => _handheld.GetSpeech(p => onScreen(() => Percent = p * 100), stop.Token));
     }
 
-    /// <summary>What understands speech takes too much memory to keep it for later.</summary>
-    private void Rest()
+    /// <summary>It takes too much memory to keep it for later.</summary>
+    private void ForgetEar()
     {
         _ear?.Dispose();
         _ear = null;

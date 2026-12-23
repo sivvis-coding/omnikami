@@ -55,7 +55,7 @@ public sealed class App : Application
                 else window.Hide();
             };
             model.Library.QuitAsked += () => desktop.Shutdown();
-            model.Wanted += Open;
+            model.Wanted += () => widget.Afterwards(Open);
             var icon = new TrayIcon { ToolTipText = "OmniKami", Icon = window.Icon, Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
             icon.Clicked += (_, _) => Open();
             TrayIcon.SetIcons(this, [icon]);

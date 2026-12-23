@@ -20,7 +20,7 @@ public abstract class PadWindow : Window
     /// <summary>False if there is nowhere to go back to.</summary>
     protected abstract bool Back();
     /// <summary>What Y is for: the player wants to say something.</summary>
-    protected virtual void Talk() { }
+    protected abstract void Talk();
 
     static PadWindow()
     {

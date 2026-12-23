@@ -75,7 +75,11 @@ public sealed partial class WidgetModel : ObservableObject
             await Task.Run(async () => _hub.Note(words, await facts));
             if (Here() && await Voice.Tell("Apuntado", $"«{words}»", BackText, Glance)) _hide();
         }
-        catch (Exception e) when (Trouble.Expected(e)) { Say($"No he podido apuntarlo. {Trouble.Text(e)}"); }
+        catch (Exception e) when (Trouble.Expected(e))
+        {
+            var why = $"No he podido apuntarlo. {Trouble.Text(e)}";
+            if (Here()) Say(why); else _hub.Tell(why);
+        }
         finally { if (Here()) Noting = false; }
     }
     /// <summary>Enough to see that it has been noted.</summary>

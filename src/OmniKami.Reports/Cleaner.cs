@@ -26,8 +26,9 @@ public sealed partial class Cleaner(string user, string machine, string home)
     // The account may be "ivan" and the player say "Iván".
     private static string Without(string text, string name, string instead, bool whole = true)
     {
-        if (name.Trim().Length < 3) return text;
         var compare = CultureInfo.InvariantCulture.CompareInfo;
+        // An account called "usuario" says nothing about anybody, and what is clean must not change when it is cleaned again.
+        if (name.Trim().Length < 3 || compare.Compare($"({name})", instead, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0) return text;
         for (int from = 0; from < text.Length;)
         {
             int at = compare.IndexOf(text.AsSpan(from), name, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace, out int length);

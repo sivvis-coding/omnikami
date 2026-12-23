@@ -100,8 +100,6 @@ public sealed class DemoHandheld : IHandheld
         public int TimesOpened { get; private set; }
         /// <summary>What understands speech is taking memory.</summary>
         public bool Loaded { get; set; }
-        /// <summary>Call it to pretend that the microphone has been taken out.</summary>
-        public Action<string> Break { get; private set; } = _ => { };
         /// <summary>What happens when it has to understand something.</summary>
         public Action Thinking { get; set; } = () => { };
 
@@ -110,7 +108,7 @@ public sealed class DemoHandheld : IHandheld
 
         public IDisposable Open(Action<float[]> heard, Action<string> broke)
         {
-            (IsOpen, Break) = (true, broke);
+            IsOpen = true;
             TimesOpened++;
             int block = 0;
             var pace = new Timer(_ =>
@@ -156,8 +154,8 @@ public sealed class DemoHandheld : IHandheld
     public IMicrophone Microphone => Voice;
 
     /// <summary>What GitHub says. Null when its program is not installed.</summary>
-    public Func<string, ToolAnswer>? GitHubSays { get; set; } = _ => new(0, $$"""{"html_url":"https://github.com/{{Reports.GitHub.Repository}}/issues/1"}""", "");
-    public Task<ToolAnswer>? GitHub(IReadOnlyList<string> arguments, string input, CancellationToken stop) => GitHubSays is { } says ? Task.Run(() => says(input), stop) : null;
+    public Func<string, (int Code, string Output, string Error)>? GitHubSays { get; set; } = _ => (0, $$"""{"html_url":"https://github.com/{{Reports.GitHub.Repository}}/issues/1"}""", "");
+    public Task<(int Code, string Output, string Error)>? GitHub(IReadOnlyList<string> arguments, string input) => GitHubSays is { } says ? Task.Run(() => says(input)) : null;
 
     public int TimesMeasured { get; private set; }
     /// <summary>Call it to pretend that measuring has failed.</summary>

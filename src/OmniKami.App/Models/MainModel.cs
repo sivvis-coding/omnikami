@@ -113,16 +113,16 @@ public sealed partial class MainModel : ObservableObject
     private readonly GameHub _hub;
     private readonly ListenModel _voice;
     private readonly Pictures _pictures;
-    private bool _noted; // something, while playing
+    private bool _played, _noted; // a game has been open since the list came out, and something was noted
+    private ReportsModel? _reports;
 
     public LibraryModel Library { get; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
     public bool InGame => Screen is GameModel;
-    /// <summary>What B does now: closes the message, then goes back. Null when there is nowhere to go back to.</summary>
-    private Action? Way => Toast.Length > 0 ? CloseToast : Screen switch
+    /// <summary>What B does now: stops what is going on, closes the message or goes back. Null when there is nowhere to go back to.</summary>
+    private Action? Way => Screen is ReportsModel { Doing: not (Doing.Nothing or Doing.Sending) } busy ? busy.Stop : Toast.Length > 0 ? CloseToast : Screen switch
     {
-        ReportsModel { Doing: not Doing.Nothing } r => r.Stop,
         LibraryModel l => l.Choosing ? l.StopChoosing : null,
         _ => ToLibrary,
     };
@@ -145,8 +145,9 @@ public sealed partial class MainModel : ObservableObject
         hub.Message += m => onScreen(() => Say(m));
         hub.Noted += () => onScreen(() =>
         {
-            _noted = hub.Active is not null;
-            if (Shown) Library.Refresh();
+            _noted = _played |= hub.Active is not null;
+            if (hub.Active is null) ActiveChanged(); // the game may have closed while it was being told
+            else if (Shown && Screen == Library) Library.Refresh();
             (Screen as ReportsModel)?.Refresh();
         });
     }
@@ -170,10 +171,11 @@ public sealed partial class MainModel : ObservableObject
 
     private void ActiveChanged()
     {
+        _played |= _hub.Active is not null;
         // What was noted while playing is looked at now, when there is time for it.
         if (_hub.Active is null && _noted)
         {
-            _noted = false;
+            _noted = _played = false;
             ToReports();
             Wanted?.Invoke();
             return;
@@ -196,16 +198,25 @@ public sealed partial class MainModel : ObservableObject
     [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }
     private void ToReports()
     {
-        var reports = new ReportsModel(_hub, _voice, Say);
-        reports.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(ReportsModel.Doing)) OnPropertyChanged(nameof(CanGoBack)); };
-        Screen = reports;
+        // A new one would not know what this one is still sending or being told.
+        if (_reports is not { Doing: Doing.Sending or Doing.Talking })
+        {
+            _reports = new(_hub, _voice, Say);
+            _reports.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(ReportsModel.Doing)) OnPropertyChanged(nameof(CanGoBack)); };
+        }
+        Screen = _reports;
     }
     partial void OnScreenChanging(ObservableObject value) => Away();
 
     /// <summary>What Y does.</summary>
     public void Talk() => (Screen as ReportsModel)?.SayAgainCommand.Execute(null);
     /// <summary>Another window is in front.</summary>
-    public void Away() { if (Screen is ReportsModel { IsTalking: true }) _voice.Leave(); }
+    public void Away()
+    {
+        if (Screen is not ReportsModel { IsTalking: true }) return;
+        if (_voice.Open) _voice.GiveUp(); // half a sentence must not take the place of a whole one
+        _voice.Leave();
+    }
 
     public void MoveTab(int by) => (Screen as GameModel)?.MoveTab(by);
 }

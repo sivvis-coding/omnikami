@@ -1,5 +1,8 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using OmniKami.App.Models;
 using OmniKami.App.Views;
@@ -140,6 +143,23 @@ public class VoiceTests
         s.Until(() => told == "Instala eso.");
     }
 
+    [AvaloniaFact]
+    public void What_cannot_be_kept_is_told_wherever_the_player_is()
+    {
+        using var s = Playing();
+        string told = "";
+        s.Hub.Message += m => told = m;
+        File.WriteAllText(Path.Combine(s.Handheld.DataFolder, "reports"), ""); // where the folder should be
+        s.Press(Pad.Y);
+        s.Until(() => s.Widget.Toast.StartsWith("No he podido apuntarlo."));
+        Assert.Equal("", told);
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Level > .3);
+        Toggle(s);
+        s.Until(() => told.StartsWith("No he podido apuntarlo."));
+    }
+
     // --- the file it needs ---
 
     [AvaloniaFact]
@@ -234,12 +254,66 @@ public class VoiceTests
         Assert.IsType<ReportsModel>(s.Main.Screen);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void If_the_game_closes_while_it_is_told_the_list_waits_for_the_end(bool another)
+    {
+        using var s = new Stage();
+        s.Show();
+        var main = s.Main;
+        using var window = new Closing(s.Window!);
+        s.StartGame("Full");
+        if (another) s.Hub.Note("Uno de antes.", []);
+        s.ShowWidget();
+        var widget = (WidgetWindow)s.Window!;
+        int came = 0;
+        main.Wanted += () => widget.Afterwards(() => { came++; Assert.False(widget.IsVisible); });
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Level > .3);
+        s.CloseGame();
+        Assert.True(s.Handheld.Voice.IsOpen);
+        s.Until(() => came == 1);
+        Assert.Equal(s.Handheld.Voice.Says, Noted(s)[^1].Text);
+        Assert.Equal(another ? 2 : 1, ((ReportsModel)main.Screen).Rows.Count);
+    }
+
+    /// <summary>The other window, when there are two.</summary>
+    private sealed class Closing(Window window) : IDisposable { public void Dispose() => window.Close(); }
+
+    [AvaloniaFact]
+    public void From_the_list_to_the_panel_nothing_is_lost()
+    {
+        using var s = Later("El mapa no carga.");
+        using var window = new Closing(s.Window!);
+        var (main, list) = (s.Main, s.Reports);
+        using var understand = new ManualResetEventSlim(true);
+        s.Handheld.Voice.Speed = 5;
+        s.Handheld.Voice.Thinking = understand.Wait;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Detail.StartsWith("La pantalla") && s.Voice.Level > .3);
+        understand.Reset();
+        s.Press(Pad.A); // that is all
+        s.Until(() => !s.Handheld.Voice.IsOpen && !s.Voice.Open);
+        s.ShowWidget();
+        main.Away();
+        s.Press(Pad.Y);
+        s.Handheld.Voice.Speed = 50;
+        understand.Set();
+        s.Until(() => !list.IsTalking);
+        s.Handheld.Voice.Says = "Y ahora no se oye nada.";
+        s.Until(() => Noted(s).Count == 2);
+        Assert.StartsWith("La pantalla", Noted(s)[0].Text);
+        Assert.Equal("Y ahora no se oye nada.", Noted(s)[1].Text);
+    }
+
     [AvaloniaFact]
     public void Pressing_twice_by_mistake_publishes_nothing()
     {
         using var s = Later("El mapa no carga. Me ha pasado dos veces.");
         var sent = new List<string>();
-        s.Handheld.GitHubSays = input => { sent.Add(input); return new(0, $$"""{"html_url":"https://github.com/{{GitHub.Repository}}/issues/7"}""", ""); };
+        s.Handheld.GitHubSays = input => { sent.Add(input); return (0, $$"""{"html_url":"https://github.com/{{GitHub.Repository}}/issues/7"}""", ""); };
         s.Settle();
         s.Shot("reports");
         s.Press(Pad.A); // from the list to the button
@@ -274,25 +348,79 @@ public class VoiceTests
         s.Handheld.GitHubSays = null;
         Publish();
         Assert.Contains("cli.github.com", s.Main.Toast);
-        s.Handheld.GitHubSays = _ => new(4, "", "To get started with GitHub CLI, please run:  gh auth login");
-        Publish();
-        Assert.Contains("gh auth login", s.Main.Toast);
-
-        // The answer never came back, but it had arrived: the second time only looks for it.
-        string body = "";
-        s.Handheld.GitHubSays = input =>
-        {
-            if (input.Length > 0) { body = input; return new(1, "", "error connecting to api.github.com"); }
-            using var json = System.Text.Json.JsonDocument.Parse(body);
-            return new(0, System.Text.Json.JsonSerializer.Serialize(new[] { new { html_url = $"https://github.com/{GitHub.Repository}/issues/8", body = json.RootElement.GetProperty("body").GetString() } }), "");
-        };
-        Publish();
-        Assert.Contains("no se publicará dos veces", s.Main.Toast);
         Assert.Single(Noted(s));
-        body = body.Length > 0 ? body : throw new InvalidOperationException();
+
+        // If the answer does not come back, the next time asks before sending it again.
+        var sent = new List<string>();
+        s.Handheld.GitHubSays = input => { sent.Add(input); return (1, "", "error connecting to api.github.com"); };
         Publish();
-        Assert.Empty(Noted(s));
-        Assert.Equal($"https://github.com/{GitHub.Repository}/issues/8", s.Reports.Selected!.Report.Url);
+        Publish();
+        Assert.Equal((2, ""), (sent.Count, sent[1])); // it looks for it, and sends nothing
+    }
+
+    [AvaloniaFact]
+    public void Leaving_the_list_while_it_is_sent_does_not_send_it_twice()
+    {
+        using var s = Later("El mapa no carga.");
+        using var arrive = new ManualResetEventSlim();
+        int sent = 0;
+        s.Handheld.GitHubSays = _ => { sent++; arrive.Wait(TimeSpan.FromSeconds(20)); return (0, $$"""{"html_url":"https://github.com/{{GitHub.Repository}}/issues/7"}""", ""); };
+        s.Reports.PublishCommand.Execute(null);
+        s.Reports.SayYesCommand.Execute(null);
+        s.Press(Pad.B); // nobody has to wait there
+        Assert.Same(s.Main.Library, s.Main.Screen);
+        s.Main.Library.OpenReportsCommand.Execute(null);
+        s.Settle();
+        Assert.Equal((Doing.Sending, "Publicando…"), (s.Reports.Doing, s.Reports.Status));
+        arrive.Set();
+        s.Until(() => s.Reports.IsPublished);
+        Assert.Equal(1, sent);
+    }
+
+    [AvaloniaFact]
+    public void B_stops_what_is_going_on_before_it_closes_a_message()
+    {
+        using var s = Later("El mapa no carga.");
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Open);
+        s.Hub.Tell("Otra cosa.");
+        s.Press(Pad.B);
+        s.Until(() => !s.Reports.IsTalking);
+        Assert.Equal(("El mapa no carga.", "Otra cosa."), (s.Reports.Text, s.Main.Toast));
+        s.Press(Pad.B);
+        Assert.Equal("", s.Main.Toast);
+        Assert.IsType<ReportsModel>(s.Main.Screen);
+    }
+
+    [AvaloniaFact]
+    public void Half_a_sentence_does_not_take_the_place_of_a_whole_one()
+    {
+        using var s = Later("El mapa no carga dentro de una casa.");
+        s.Handheld.Voice.Speed = 5;
+        s.Press(Pad.Y);
+        s.Until(() => s.Voice.Detail.StartsWith("La pantalla"));
+        s.Main.Away(); // something else has come to the front
+        s.Until(() => !s.Reports.IsTalking);
+        Assert.False(s.Handheld.Voice.IsOpen);
+        Assert.Equal("El mapa no carga dentro de una casa.", Assert.Single(Noted(s)).Text);
+    }
+
+    [AvaloniaFact]
+    public void The_first_tap_after_writing_already_counts()
+    {
+        using var s = Later("El mapa no caga.", "Otro.");
+        var all = s.Window!.GetVisualDescendants();
+        var box = all.OfType<TextBox>().Single(t => t.IsEffectivelyVisible);
+        box.Focus();
+        box.SelectAll();
+        s.Window!.KeyTextInput("El mapa no carga.");
+        var button = all.OfType<Button>().Single(b => b.Name == "PublishButton");
+        var at = button.TranslatePoint(new(20, 20), s.Window!)!.Value;
+        var finger = s.Window!.TouchBegin(at);
+        s.Settle();
+        s.Window!.TouchEnd(finger, at);
+        Assert.Equal((Doing.Publishing, "El mapa no carga."), (s.Reports.Doing, s.Reports.Text));
     }
 
     [AvaloniaFact]
@@ -329,7 +457,7 @@ public class VoiceTests
         s.Reports.Selected = s.Reports.Rows[1];
         s.Settle();
         var window = s.Window!;
-        var last = window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(t => t.Text?.StartsWith("Y una marca") == true);
+        var last = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text?.StartsWith("Y una marca") == true);
         double Bottom() => last.TranslatePoint(new(0, last.Bounds.Height), window)!.Value.Y;
         Assert.True(Bottom() > window.Height);
         for (int i = 0; i < 100; i++) { window.Scroll(18); s.Settle(); }
@@ -348,12 +476,14 @@ public class VoiceTests
         s.Press(Pad.Down, Pad.Down, Pad.A, Pad.A);
         Assert.Equal(["Primero", "Segundo"], s.Reports.Rows.Select(r => r.Name));
         Assert.Equal("Primero.\n\nTercero.", s.Reports.Text);
-        while (!s.Reports.IsEmpty)
-        {
-            s.Reports.DeleteCommand.Execute(null);
-            s.Reports.SayYesCommand.Execute(null);
-            s.Settle();
-        }
+        s.Reports.DeleteCommand.Execute(null);
+        s.Settle();
+        s.Press(Pad.Right, Pad.A, Pad.A); // twice, by mistake
+        Assert.Equal(Doing.Publishing, s.Reports.Doing); // which asks. The microphone would not
+        s.Press(Pad.A);
+        s.Reports.DeleteCommand.Execute(null);
+        s.Settle();
+        s.Press(Pad.Right, Pad.A);
         Assert.Empty(Noted(s));
         s.Shot("reports-none");
         s.Press(Pad.B);

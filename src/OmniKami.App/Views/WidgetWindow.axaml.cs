@@ -9,6 +9,7 @@ namespace OmniKami.App.Views;
 public partial class WidgetWindow : PadWindow
 {
     private nint _game;
+    private Action? _next;
 
     public WidgetWindow()
     {
@@ -22,6 +23,8 @@ public partial class WidgetWindow : PadWindow
     protected override void Talk() => Model?.NoteCommand.Execute(null);
 
     public void Toggle() { if (IsVisible) Leave(); else Come(); }
+    /// <summary>Runs it when the panel is out of the way, which may be now.</summary>
+    public void Afterwards(Action run) { if (IsVisible) _next = run; else run(); }
 
     private void Come()
     {
@@ -45,6 +48,8 @@ public partial class WidgetWindow : PadWindow
         Hide();
         Model?.Disappear();
         if (OperatingSystem.IsWindows()) FrontWindow.GiveBack(_game);
+        (_next, var next) = (null, _next);
+        next?.Invoke();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)

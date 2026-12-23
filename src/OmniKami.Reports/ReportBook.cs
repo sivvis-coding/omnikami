@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using OmniKami.Games;
 
 namespace OmniKami.Reports;
@@ -5,15 +6,14 @@ namespace OmniKami.Reports;
 /// <summary>Something that went wrong, as the player told it.</summary>
 /// <param name="Facts">What the machine was doing then, in lines ready to read.</param>
 /// <param name="Tried">When it was first sent. Written down before sending it, because the answer may never come back.</param>
-/// <param name="Url">The issue, once it is published.</param>
-public sealed record Report(string Id, DateTimeOffset When, string Text, IReadOnlyList<string> Facts, string? Title = null, DateTimeOffset? Tried = null, string? Url = null)
+/// <param name="Url">The issue, once it is published. Those are no longer kept.</param>
+public sealed record Report(string Id, DateTimeOffset When, string Text, IReadOnlyList<string> Facts, DateTimeOffset? Tried = null, string? Url = null)
 {
-    /// <summary>The first sentence, unless somebody has thought of something better.</summary>
-    public string Headline
+    /// <summary>The first sentence.</summary>
+    [JsonIgnore] public string Headline
     {
         get
         {
-            if (Title is { Length: > 0 }) return Title;
             var line = Text.Trim().Split('\n')[0].Trim().TrimEnd('.');
             int end = line.IndexOfAny(['.', '?', '!']);
             if (end > 15) line = line[..(line[end] == '.' ? end : end + 1)];
@@ -23,7 +23,7 @@ public sealed record Report(string Id, DateTimeOffset When, string Text, IReadOn
     }
 
     /// <summary>Exactly what is published. GitHub shows the facts as they are, without giving a meaning to any sign.</summary>
-    public string Body => $"{Text.Trim()}\n\n```text\n{string.Join('\n', Facts).Replace("```", "'''")}\n```\n\n{Mark}\n";
+    [JsonIgnore] public string Body => $"{Text.Trim()}\n\n```text\n{string.Join('\n', Facts).Replace("```", "'''")}\n```\n\n{Mark}\n";
 
     /// <summary>Tells this report from any other in the repository. It is not seen there.</summary>
     internal string Mark => $"<!-- omnikami:{Id} -->";
@@ -35,18 +35,25 @@ public sealed class ReportBook(string folder, Cleaner cleaner)
 {
     /// <summary>The ones that are not published yet, oldest first.</summary>
     public IReadOnlyList<Report> Pending() => !Directory.Exists(folder) ? [] :
-        [.. Directory.EnumerateFiles(folder, "*.json").Select(Read).OfType<Report>().Where(r => r.Url is null).OrderBy(r => r.When)];
+        [.. Directory.EnumerateFiles(folder, "*.json").Select(Read).OfType<Report>().OrderBy(r => r.When)];
 
     // The name of the file says which one it is, whatever is written inside. It is published too, so it can only be one of ours.
-    private static Report? Read(string path) => Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var id)
-        && SafeFile.Read<Report>(path) is { Text: not null, Facts: not null } r && !r.Facts.Contains(null) ? r with { Id = id.ToString("N") } : null;
+    private static Report? Read(string path)
+    {
+        try
+        {
+            return Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var id)
+                && SafeFile.Read<Report>(path) is { Text: not null, Facts: not null } r && !r.Facts.Contains(null) ? r with { Id = id.ToString("N") } : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } // another program has it: the next time
+    }
 
     public Report Add(string text, IEnumerable<string> facts) => Keep(new(Guid.NewGuid().ToString("N"), DateTimeOffset.Now, text, [.. facts]));
 
     /// <returns>As it has been kept, which is as it will be published.</returns>
     public Report Keep(Report report)
     {
-        report = report with { Text = cleaner.Clean(report.Text), Title = report.Title is { } t ? cleaner.Clean(t) : null, Facts = [.. report.Facts.Select(cleaner.Clean)] };
+        report = report with { Text = cleaner.Clean(report.Text), Facts = [.. report.Facts.Select(cleaner.Clean)] };
         SafeFile.Write(Path.Combine(folder, report.Id + ".json"), report);
         return report;
     }
@@ -62,7 +69,7 @@ public sealed class ReportBook(string folder, Cleaner cleaner)
         var joined = Keep(stays with
         {
             When = first.When < second.When ? first.When : second.When,
-            Text = $"{first.Text.Trim()}\n\n{second.Text.Trim()}", Title = first.Title ?? second.Title, Facts = [.. first.Facts, "", .. second.Facts],
+            Text = $"{first.Text.Trim()}\n\n{second.Text.Trim()}", Facts = [.. first.Facts, "", .. second.Facts],
         });
         Delete(stays == first ? second : first);
         return joined;

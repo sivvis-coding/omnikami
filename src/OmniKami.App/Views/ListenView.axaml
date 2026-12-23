@@ -15,9 +15,7 @@
       <UniformGrid Rows="1" ColumnSpacing="14">
         <Button Name="FirstButton" Classes="main fill" Content="{Binding First}" Command="{Binding PressFirstCommand}" IsVisible="{Binding First, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <!-- Only B, or a finger: a second A must not throw away what has been said. -->
-        <Button Classes="fill" Focusable="False" Command="{Binding PressSecondCommand}" IsVisible="{Binding Second, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding Second}">
-          <StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="B" Foreground="{StaticResource PadB}" /></Border><TextBlock Text="{Binding Second}" VerticalAlignment="Center" /></StackPanel>
-        </Button>
+        <Button Classes="fill b" Focusable="False" Content="{Binding Second}" Command="{Binding PressSecondCommand}" IsVisible="{Binding Second, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </UniformGrid>
     </StackPanel>
   </Grid>
