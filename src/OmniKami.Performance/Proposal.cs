@@ -49,16 +49,22 @@ public static class Proposals
         ("afmf", "fotogramas generados por el driver de AMD", d => d.Afmf, s => new(Afmf: s)),
     ];
 
-    /// <summary>What can be chosen, a line each: its name, what it is, what it admits and how it is now.</summary>
+    /// <summary>What can be chosen, a line each: its name, what it is, what it admits and how it is now. Also what cannot be turned on, and why.</summary>
     public static IReadOnlyList<string> Choices(Situation now)
     {
         List<string> all = ["para: lo que mejora. Vale fluidez, imagen, otra.", "Al momento:",
             $"limite: límite de FPS. Vale un número de {GamePlan.LowestTarget} a {GamePlan.HighestTarget}, no. Ahora {(now.Target is { } t ? $"{t}" : "no")}."];
         foreach (var d in Driver)
-            if (d.Of(now.Driver) is { } s) all.Add($"{d.Name}: {d.What}. Vale {(d.Name == "ris" ? "un número de 0 a 100" : "sí")}, no. Ahora {Say(d.Name, s)}.");
+            if (d.Of(now.Driver) is { } s)
+                Add(d.Name, d.What, d.Name == "ris" ? "un número de 0 a 100, no" : "sí, no", Say(d.Name, s), s.On ? null : now with { Driver = d.With(s with { On = true }).Or(now.Driver) });
         if (Own(now).Any()) all.Add("Al cerrar el juego:");
-        foreach (var (option, map) in Own(now)) all.Add($"{Name(option)}: {Names[option]}. Vale {Admits(map)}. Ahora {now.Settings[option]}.");
+        foreach (var (option, map) in Own(now))
+            Add(Name(option), Names[option], Admits(map), now.Settings[option],
+                now.Settings[option] == map.Off && map.Values?.FirstOrDefault(v => v != map.Off) is { } on ? now with { Settings = now.Settings.With(new Dictionary<Option, string> { [option] = on }) } : null);
         return all;
+
+        void Add(string name, string what, string admits, string current, Situation? on) =>
+            all.Add($"{name}: {what}. " + (on is not null && Advisor.Against(now, on) is { } why ? $"Ahora {current}, y no se puede activar. {why}" : $"Vale {admits}. Ahora {current}."));
     }
 
     /// <returns>Null if it changes nothing.</returns>

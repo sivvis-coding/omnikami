@@ -40,6 +40,20 @@ public class ProposalTests
     }
 
     [Fact]
+    public void Tells_what_cannot_be_turned_on_and_why()
+    {
+        string Of(string name, Situation now) => Proposals.Choices(now).Single(l => l.StartsWith(name + ":"));
+        Assert.EndsWith("Vale sí, no. Ahora no.", Of("afmf", Now));
+        Assert.EndsWith("Vale OFF, FSR. Ahora OFF.", Of("frameGeneration", Now));
+        var slow = Now with { Stats = Now.Stats with { AvgFps = 34 } };
+        Assert.EndsWith("Ahora no, y no se puede activar. Generar fotogramas solo sale bien a partir de 40 FPS reales, y ahora va a 34.", Of("afmf", slow));
+        Assert.Contains("a partir de 40 FPS reales", Of("frameGeneration", slow));
+        var sharp = Now with { Game = Game with { AlwaysHas = [Option.Sharpness] } };
+        Assert.Contains("El juego ya añade nitidez", Of("ris", sharp));
+        Assert.EndsWith("Vale un número de 0 a 100, no. Ahora 50.", Of("ris", sharp with { Driver = Off with { Ris = new(true, 50) } })); // it can still be turned off
+    }
+
+    [Fact]
     public void Joins_what_changes_at_once_and_what_has_to_wait()
     {
         var p = Read(null, ("para", "imagen"), ("limite", "40"), ("ris", "50"), ("shadows", "Q_LOW"), ("renderScale", "80"))!;
