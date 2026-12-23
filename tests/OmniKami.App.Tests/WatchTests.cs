@@ -1,0 +1,109 @@
+using Avalonia.Headless.XUnit;
+using OmniKami.Games;
+using OmniKami.Performance;
+using OmniKami.Windows;
+using Xunit;
+
+namespace OmniKami.App.Tests;
+
+/// <summary>Which game is being played, among everything that is open.</summary>
+public class WatchTests
+{
+    /// <summary>Has Steam install something.</summary>
+    /// <returns>Its program.</returns>
+    private static string Install(Stage s, int id, string name)
+    {
+        var apps = Path.Combine(s.Root, "Steam", "steamapps");
+        Directory.CreateDirectory(Path.Combine(apps, "common", name));
+        File.WriteAllText(Path.Combine(apps, $"appmanifest_{id}.acf"), $"\"AppState\"\n{{\n\t\"appid\"\t\t\"{id}\"\n\t\"name\"\t\t\"{name}\"\n\t\"installdir\"\t\t\"{name}\"\n}}\n");
+        return Path.Combine(apps, "common", name, name + ".exe");
+    }
+
+    [AvaloniaFact]
+    public void Lossless_Scaling_is_not_a_game_and_does_not_hide_the_one_that_is()
+    {
+        using var s = new Stage();
+        string tool = Install(s, 993090, "Lossless Scaling"), game = Install(s, 10, "Some Game");
+        s.Handheld.Library.AddRange(SteamLibrary.Installed(Path.Combine(s.Root, "Steam")));
+        s.Hub.Reload();
+        var driver = s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 1000) };
+        s.Handheld.Running.Add(new(3, tool, 900, true, true));
+        s.Hub.Tick();
+        Assert.Null(s.Hub.Active);
+        Assert.Equal(driver, s.Handheld.Amd.State);
+        Assert.False(s.Handheld.Driver!.Changed);
+
+        s.Handheld.Running.Add(new(4, game, 100, true, false)); // it opens behind
+        s.Hub.Tick();
+        Assert.Equal("Some Game", s.Hub.Active!.Profile.Name);
+        Assert.Equal(4, s.Handheld.Measured);
+    }
+
+    [AvaloniaFact]
+    public void The_game_in_front_is_the_one_that_is_played_though_another_is_still_open()
+    {
+        using var s = new Stage();
+        foreach (var (g, fps) in s.Hub.Games.Zip([40, 30])) s.Hub.SetPlan(g, new(fps)); // Full and Plain
+        var before = s.Handheld.Amd.State;
+        int changes = 0;
+        s.Hub.ActiveChanged += () => changes++;
+        s.StartGame("Plain", 5);
+        s.StartGame("Full", 6);
+        Assert.Equal(("Full", 6, 2), (s.Hub.Active!.Profile.Name, s.Handheld.Measured, changes));
+        Assert.Equal(new Setting(true, 40), s.Handheld.Amd.State.Cap);
+
+        foreach (var f in s.Handheld.Play(3)) s.Hub.Session!.Add(f);
+        s.Handheld.Running.Add(new(7, "/windows/explorer.exe", 1, true, true)); // neither of them
+        s.Hub.Tick();
+        Assert.Equal(("Full", 6, 2), (s.Hub.Active!.Profile.Name, s.Handheld.Measured, changes));
+        foreach (var f in s.Handheld.Play(3)) s.Hub.Session!.Add(f);
+        Assert.Equal(0, s.Hub.Session!.Overall.Frames); // three seconds before and three after are not six of playing
+
+        s.Handheld.Running.RemoveAll(p => p.Id != 5); // back to the first one, which has been there all along
+        s.Hub.Tick();
+        Assert.Equal(("Plain", 5, 3), (s.Hub.Active!.Profile.Name, s.Handheld.Measured, changes));
+        Assert.Equal(new Setting(true, 30), s.Handheld.Amd.State.Cap);
+        s.CloseGame();
+        Assert.Null(s.Hub.Active);
+        Assert.Equal(before, s.Handheld.Amd.State);
+    }
+
+    [AvaloniaFact]
+    public void A_launcher_gives_way_to_the_game_that_it_opens()
+    {
+        using var s = new Stage();
+        s.StartGame("Plain", 5);
+        s.Handheld.Running.Add(new(6, Path.Combine(s.Root, "steam", "Plain", "real.exe"), 1, true, true));
+        s.Hub.Tick();
+        Assert.Equal(("Plain", 6), (s.Hub.Active!.Profile.Name, s.Handheld.Measured));
+    }
+
+    [AvaloniaFact]
+    public void What_cannot_be_seen_is_not_being_played_but_its_files_are_not_touched()
+    {
+        using var s = new Stage();
+        var plain = s.Hub.Games.First(g => g.Profile.Name == "Plain");
+        var program = new Program(5, Path.Combine(s.Root, "steam", "Plain", "bin", "Plain.exe"), 900, HasWindow: false, InFront: false);
+        s.Handheld.Running.Add(program);
+        s.Hub.Tick();
+        Assert.Null(s.Hub.Active);
+        Assert.True(s.Hub.IsOpen(plain));
+        s.Handheld.Running[0] = program with { HasWindow = true };
+        s.Hub.Tick();
+        Assert.Equal("Plain", s.Hub.Active!.Profile.Name);
+    }
+
+    [AvaloniaFact]
+    public void What_was_kept_of_something_that_is_not_a_game_is_forgotten()
+    {
+        using var s = new Stage();
+        var saved = Path.Combine(s.Handheld.DataFolder, "games.json");
+        s.Hub.SetPlan(new(GameProfile.Generic("Lossless Scaling", "", 993090)), new(60));
+        s.Hub.SetPlan(s.Hub.Games[0], new(40));
+        Assert.Contains("993090", File.ReadAllText(saved));
+        using var again = new GameHub(s.Handheld, [Stage.Full]);
+        again.SetPlan(again.Games[1], new(30));
+        Assert.DoesNotContain("993090", File.ReadAllText(saved));
+        Assert.Equal([40, 30], again.Games.Select(g => again.Saved(g.Profile.Id).Plan.Target));
+    }
+}

@@ -22,6 +22,7 @@ public class SteamLibraryTests
         string steam = Path.Combine(_root, "Steam"), second = Path.Combine(_root, "Games D");
         Game(steam, 10, "Uno", "Uno");
         Game(steam, 228980, "Steamworks Common Redistributables", "Shared");
+        Game(second, 993090, "Lossless Scaling", "Lossless Scaling");
         Game(steam, 11, "Desinstalado", "Gone", installed: false);
         Game(second, 20, "Dos \\\"II\\\"", "Dos");
         File.WriteAllText(Path.Combine(steam, "steamapps", "appmanifest_9.acf"), "half a fi");

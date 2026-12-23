@@ -21,7 +21,8 @@ public interface IHandheld : IDisposable
     IReadOnlyList<Program> Programs();
     /// <summary>The picture of a Steam game, or null.</summary>
     Task<byte[]?> Picture(int appId);
-    (bool Open, bool InFront) Look(int process);
+    /// <inheritdoc cref="GameWatcher.Look"/>
+    (bool Open, Program? Front) Look(int process);
     IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped);
     Conditions Now(IReadOnlyList<string> mods, string? gameBuild);
     IReadOnlyList<string> Helpers();
@@ -78,7 +79,7 @@ public sealed class WindowsHandheld : IHandheld
     public IReadOnlyList<InstalledGame> SteamGames() => SteamLibrary.Installed();
     public IReadOnlyList<Program> Programs() => GameWatcher.Programs();
     public Task<byte[]?> Picture(int appId) => _pictures.Find(appId);
-    public (bool Open, bool InFront) Look(int process) => GameWatcher.Look(process);
+    public (bool Open, Program? Front) Look(int process) => GameWatcher.Look(process);
     public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped) =>
         FrameCapture.Start(process, Path.Combine(DataFolder, "bin"), frame, stopped);
     public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => Machine.Now(Driver?.Read() ?? new(), _amd?.GpuName ?? "", mods, gameBuild);

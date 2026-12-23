@@ -69,6 +69,7 @@ public sealed class GameHub : IDisposable
         Reports = new(Path.Combine(handheld.DataFolder, "reports"), Cleaner.ForThisMachine());
         _savedPath = Path.Combine(handheld.DataFolder, "games.json");
         _saved = SafeFile.Read<Dictionary<string, SavedGame>>(_savedPath) ?? [];
+        foreach (var id in SteamLibrary.NotGames) _saved.Remove(GameProfile.Generic("", "", id).Id); // v0.1.3 took them for games
         // If the last time ended badly, the driver is still as that game wanted it.
         TryRestoreDriver();
         Reload();
@@ -211,24 +212,32 @@ public sealed class GameHub : IDisposable
 
     public void Tick()
     {
-        KnownGame? opened = null, closed = null;
-        var programs = Active is null ? Handheld.Programs() : []; // slow, so nobody waits for it
+        bool changed = true;
+        // Slow, so nobody waits for it. And what cannot be seen is not being played, though it is in the folder of a game.
+        var programs = Active is null ? Handheld.Programs().Where(p => p.HasWindow || p.InFront).ToArray() : [];
         lock (_lock)
         {
-            if (Active is { } game)
+            if (Active is null)
+            {
+                if (GameWatcher.Find(Games, programs) is { } found) Begin(found);
+                else changed = false;
+            }
+            else
             {
                 var (open, front) = Handheld.Look(_process);
-                if (!open) { closed = game; Stop(); }
-                else if (!front) Session?.Away();
-                else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
-            }
-            else if (GameWatcher.Find(Games, programs) is { } found)
-            {
-                opened = found.Game;
-                Begin(found);
+                bool away = front?.Id != _process;
+                // The first one to open may have been a launcher, or a game that is still there while another is played.
+                if (away && front is not null && GameWatcher.Find(Games, [front]) is { } played) { Stop(); Begin(played); }
+                else if (!open) Stop();
+                else
+                {
+                    changed = false;
+                    if (away) Session?.Away();
+                    else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
+                }
             }
         }
-        if (opened is not null || closed is not null) ActiveChanged?.Invoke();
+        if (changed) ActiveChanged?.Invoke();
     }
 
     private void Begin(RunningGame running)

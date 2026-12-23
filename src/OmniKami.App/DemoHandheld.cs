@@ -35,7 +35,6 @@ public sealed class DemoHandheld : IHandheld
     public Permission Allowed { get; set; } = Windows.Permission.Granted;
     /// <summary>FPS that the pretend game can reach.</summary>
     public double Capable { get; set; } = 48;
-    public bool InFront { get; set; } = true;
 
     private readonly bool _ownFolder;
 
@@ -70,7 +69,7 @@ public sealed class DemoHandheld : IHandheld
     public IReadOnlyList<Program> Programs() => Running;
     public Func<int, Task<byte[]?>> Pictures { get; set; } = _ => Task.FromResult<byte[]?>(null);
     public Task<byte[]?> Picture(int appId) => Pictures(appId);
-    public (bool Open, bool InFront) Look(int process) => (Running.Any(p => p.Id == process), InFront);
+    public (bool Open, Program? Front) Look(int process) => (Running.Any(p => p.Id == process), Running.LastOrDefault(p => p.InFront));
     public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => new(false, "Mejor rendimiento", "demo", 1, false, 8000, Amd.State, [], mods, gameBuild);
     public IReadOnlyList<string> Helpers() => [];
     public int RefreshHz() => 120;
@@ -242,12 +241,14 @@ public sealed class DemoHandheld : IHandheld
     public Task<(int Code, string Output, string Error)>? GitHub(IReadOnlyList<string> arguments, string input) => GitHubSays is { } says ? Task.Run(() => says(input)) : null;
 
     public int TimesMeasured { get; private set; }
+    /// <summary>The program that was measured last.</summary>
+    public int Measured { get; private set; }
     /// <summary>Call it to pretend that measuring has failed.</summary>
     public Action<string> BreakMeasuring { get; private set; } = _ => { };
     public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped)
     {
         TimesMeasured++;
-        BreakMeasuring = stopped;
+        (Measured, BreakMeasuring) = (process, stopped);
         var timer = new Timer(_ => { foreach (var f in Play(1)) frame(f); }, null, 1000, 1000);
         return timer;
     }
