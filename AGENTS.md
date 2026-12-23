@@ -1,0 +1,31 @@
+# Working on OmniKami
+
+A modular monolith in C# / .NET 10: one Windows app, separate modules, games as data.
+
+| Folder | What lives there |
+|---|---|
+| `games/<id>/` | One folder per game. Data only. |
+| `src/OmniKami.Games` | Reads and validates game folders |
+| `src/OmniKami.Performance` | Frame rate, diagnosis, advice, game settings |
+| `src/OmniKami.Mods` | Installing and removing mods |
+| `src/OmniKami.Trophies` | Trophy tracking and guides |
+| `src/OmniKami.Windows` | PresentMon, AMD driver, Steam, gamepad |
+| `src/OmniKami.App` | Screens. The only place where modules meet |
+| `tools/OmniKami.Cli` | `omnikami` command |
+
+Each module has a short `README.md` with what it offers and what it must not do. Read it before changing the module.
+
+## Rules
+
+- Performance, Mods and Trophies know only Games, never each other. `tests/OmniKami.Architecture.Tests` checks it.
+- No game names in `src/`. If a game needs something special, express it in its folder.
+- Every change to the driver, a settings file or a game folder must be undoable: save the original to disk first.
+- Game folders and downloaded mods are untrusted input.
+- Text the player sees is in Spanish. Code, comments and docs are in English.
+- No tokens, keys or passwords, ever. The app does not need any.
+
+## Commands
+
+```
+dotnet test
+```

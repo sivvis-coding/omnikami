@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>omnikami</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OmniKami.Trophies/OmniKami.Trophies.csproj" />
+    <ProjectReference Include="../../src/OmniKami.Windows/OmniKami.Windows.csproj" />
+  </ItemGroup>
+</Project>

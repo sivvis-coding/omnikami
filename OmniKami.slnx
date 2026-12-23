@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OmniKami.Games/OmniKami.Games.csproj" />
+    <Project Path="src/OmniKami.Mods/OmniKami.Mods.csproj" />
+    <Project Path="src/OmniKami.Performance/OmniKami.Performance.csproj" />
+    <Project Path="src/OmniKami.Trophies/OmniKami.Trophies.csproj" />
+    <Project Path="src/OmniKami.Windows/OmniKami.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OmniKami.Architecture.Tests/OmniKami.Architecture.Tests.csproj" />
+    <Project Path="tests/OmniKami.Games.Tests/OmniKami.Games.Tests.csproj" />
+    <Project Path="tests/OmniKami.Mods.Tests/OmniKami.Mods.Tests.csproj" />
+    <Project Path="tests/OmniKami.Performance.Tests/OmniKami.Performance.Tests.csproj" />
+    <Project Path="tests/OmniKami.Trophies.Tests/OmniKami.Trophies.Tests.csproj" />
+    <Project Path="tests/OmniKami.Windows.Tests/OmniKami.Windows.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/OmniKami.Cli/OmniKami.Cli.csproj" />
+  </Folder>
+</Solution>
