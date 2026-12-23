@@ -41,7 +41,7 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 
 ## Try it
 
-Download `OmniKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases). Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `OmniKami.exe --demo`.
+Download `OmniKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases) and put it in a folder of its own: beside the files of a mod it does not start, because they would get into it too. Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `OmniKami.exe --demo`.
 
 To measure, Windows asks for a permission once. OmniKami explains it and adds your user to the *Performance Log Users* group. You have to sign out and in again afterwards.
 
