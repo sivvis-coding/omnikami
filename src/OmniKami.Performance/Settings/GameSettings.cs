@@ -24,7 +24,14 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
     private readonly string _undo = Path.Combine(store, $"undo-{Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant()))[..12]}.json"); // two store versions, two files, two ways back
 
     /// <summary>For the player to see whose file it is. The first folder says so, and those in the middle say nothing.</summary>
-    public string Where => file.Path.Replace('\\', '/').Split('/') is [_, var whose, _, _, .., var name] ? $"{whose}/…/{name}" : file.Path.Replace('\\', '/').Split('/', 2)[^1];
+    public string Where => Whose(file.Path.Replace('\\', '/').Split('/', 2)[^1].Split('/'));
+    private static string Whose(string[] path) => path switch
+    {
+        [var shelf, .. { Length: > 2 } theirs] when Shelves.Contains(shelf, StringComparer.OrdinalIgnoreCase) => Whose(theirs),
+        [var whose, _, _, .., var name] => $"{whose}/…/{name}",
+        _ => string.Join('/', path),
+    };
+    private static readonly string[] Shelves = ["My Games", "Packages", "Programs"]; // there everybody has a folder, and the next one says whose it is
     public bool Exists => File.Exists(path);
     public bool CanRestore => File.Exists(_undo);
 
@@ -56,7 +63,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
                 throw Cannot(value);
         if (there.Length == 0) return missing;
 
-        var undo = earlier is not null ? earlier with { Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
+        var undo = earlier is not null ? earlier with { Before = new(earlier.Before), After = new(earlier.After), Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
         foreach (var (option, value) in there.Concat(file.WithEveryChange?.Where(w => !changes.ContainsKey(w.Key)) ?? []))
         {
             if (Find(text, file.Options[option].Key) is not { } spot) continue;
@@ -72,9 +79,14 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
             return missing;
         }
         var result = Encode(text, encoding);
-        // The way back is saved before the change, never after.
+        // The way back is saved before the change, never after. If it cannot be made, the one there was is still good.
         SafeFile.Write(_undo, undo with { HashAfter = Hash(result) });
-        SafeFile.Write(path, result);
+        try { SafeFile.Write(path, result); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (earlier is null) File.Delete(_undo); else SafeFile.Write(_undo, earlier);
+            throw;
+        }
         return missing;
     }
 
@@ -92,7 +104,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         {
             foreach (var (option, before) in undo.Before)
                 if (file.Options.GetValueOrDefault(option) is { } map && Find(text, map.Key) is { } spot && Same(option, spot.Value, undo.After[option]))
-                    text = Replace(text, spot, before);
+                    text = Replace(text, spot, before) is var put && Says(put, map.Key, before) ? put : text; // better ours than one that cannot be read
             SafeFile.Write(path, Encode(text, encoding));
         }
         File.Delete(_undo);

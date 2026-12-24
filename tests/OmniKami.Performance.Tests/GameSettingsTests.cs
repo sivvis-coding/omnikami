@@ -76,6 +76,19 @@ public class GameSettingsTests : InFolder
     }
 
     [Theory, MemberData(nameof(All))]
+    public void A_change_that_could_not_be_written_does_not_lose_what_the_player_had(SettingsFormat format, string text)
+    {
+        var s = Make(format, text);
+        s.Apply(Set("LIGHT", "60"));
+        Directory.CreateDirectory(File_ + ".omnikami"); // the disk is full, or somebody has the file open
+        Assert.ThrowsAny<Exception>(() => s.Apply(Set("LIGHT", "70")));
+        Directory.Delete(File_ + ".omnikami");
+        s.Apply(Set("LIGHT", "70")); // it is tried again when the next game is closed
+        s.Restore();
+        Assert.Equal(text, File.ReadAllText(File_));
+    }
+
+    [Theory, MemberData(nameof(All))]
     public void The_game_may_write_our_numbers_in_its_own_way(SettingsFormat format, string text)
     {
         var s = Make(format, text);
@@ -153,6 +166,10 @@ public class GameSettingsTests : InFolder
     [InlineData("%LOCALAPPDATA%/Game/Saved/Config/Windows/GameUserSettings.ini", "Game/…/GameUserSettings.ini")]
     [InlineData("%APPDATA%\\Chat\\settings.json", "Chat/settings.json")]
     [InlineData("%GAME%/settings.ini", "settings.ini")]
+    [InlineData("%DOCUMENTS%/My Games/Game/Saved/Config/Windows/GameUserSettings.ini", "Game/…/GameUserSettings.ini")] // there everybody has a folder
+    [InlineData("%DOCUMENTS%/My Games/Game/config.xml", "My Games/Game/config.xml")]
+    [InlineData("%LOCALAPPDATA%/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json", "Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json")]
+    [InlineData("%LOCALAPPDATA%\\packages\\Other.Program\\LocalState\\a\\settings.json", "Other.Program/…/settings.json")]
     public void Says_whose_file_it_is(string written, string told) =>
         Assert.Equal(told, new GameSettings(new(written, SettingsFormat.Ini, new Dictionary<Option, OptionMap>()), File_, _root, () => false).Where);
 
@@ -164,6 +181,16 @@ public class GameSettingsTests : InFolder
         var s = Make(SettingsFormat.Json, text);
         Assert.Contains("«LIGHT»", Assert.Throws<SettingsException>(() => s.Apply(Set("LIGHT", "60"))).Message);
         Assert.Equal((text, false), (File.ReadAllText(File_), s.CanRestore));
+    }
+
+    [Fact]
+    public void And_also_after_putting_back_what_it_had()
+    {
+        var s = Make(SettingsFormat.Json, Json.Replace("25", "\"auto\""));
+        s.Apply(Set("LIGHT", "60"));
+        File.WriteAllText(File_, File.ReadAllText(File_).Replace("\"60\"", "60")); // the game writes our number in its own way
+        s.Restore();
+        Assert.Equal(("HIGH", "60"), (s.Read()[Option.GlobalIllumination], s.Read()[Option.RenderScaleMin])); // ours is better than one that cannot be read
     }
 
     [Fact]
