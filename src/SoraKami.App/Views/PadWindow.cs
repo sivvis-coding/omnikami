@@ -31,6 +31,8 @@ public abstract class PadWindow : Window
     protected abstract void Talk();
     /// <summary>What X is for: the player wants to play.</summary>
     protected virtual void Play() { }
+    /// <summary>What is pressed now is to choose it.</summary>
+    protected virtual bool Deaf => false;
 
     static PadWindow()
     {
@@ -75,6 +77,7 @@ public abstract class PadWindow : Window
 
     internal void Press(Pad button)
     {
+        if (Deaf) return;
         KeepFocus();
         switch (button)
         {
@@ -112,6 +115,7 @@ public abstract class PadWindow : Window
 
     private void Shortcuts(object? sender, KeyEventArgs e)
     {
+        if (Deaf) { e.Handled = true; return; }
         bool writing = Writing;
         if (e.Key == Key.Escape) e.Handled = Back();
         else if (!writing && e.Key is Key.Q or Key.PageUp) { MoveTab(-1); e.Handled = true; }

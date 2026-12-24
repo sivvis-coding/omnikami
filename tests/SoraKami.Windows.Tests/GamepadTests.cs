@@ -31,7 +31,7 @@ public class SummonTests
     [Fact]
     public void Both_buttons_have_to_be_held_and_call_only_once()
     {
-        using var s = new Summon(() => Combination.MenuLB);
+        using var s = new Summon(() => Call.Default);
         Assert.False(s.Held(0x0110, 1000));
         Assert.False(s.Held(0x0110, 1400));
         Assert.True(s.Held(0x0110, 1500));
@@ -44,7 +44,7 @@ public class SummonTests
     [Fact]
     public void One_button_alone_belongs_to_the_game()
     {
-        using var s = new Summon(() => Combination.MenuLB);
+        using var s = new Summon(() => Call.Default);
         Assert.False(s.Held(0x0010, 1000));
         Assert.False(s.Held(0x0010, 9000));
     }
@@ -52,15 +52,42 @@ public class SummonTests
     [Fact]
     public void The_player_may_change_them()
     {
-        var with = Combination.MenuLB;
+        var with = Call.Default;
         using var s = new Summon(() => with);
-        foreach (var (each, held) in new[] { (Combination.MenuRB, 0x0210), (Combination.ViewLB, 0x0120), (Combination.ViewRB, 0x0220), (Combination.BothSticks, 0x00C0), (Combination.ViewMenu, 0x0030) })
-        {
-            Assert.False(s.Held((ushort)held, 1000));
-            Assert.False(s.Held((ushort)held, 9000)); // not yet
-            with = each;
-            Assert.False(s.Held((ushort)held, 10000));
-            Assert.True(s.Held((ushort)held, 10500));
-        }
+        Assert.False(s.Held(0x0C20, 1000));
+        with = new(0x0C20);
+        Assert.False(s.Held(0x0C20, 9000));
+        Assert.False(s.Held(0x0420, 9400)); // one of the three is missing
+        Assert.False(s.Held(0x0C20, 9600));
+        Assert.True(s.Held(0x0C20, 10100));
+        with = new(0, 0x78);
+        Assert.False(s.Held(0, 10200)); // a key does not come from the gamepad
+        Assert.False(s.Held(0, 19000));
     }
+
+    [Fact]
+    public void Choosing_them_waits_until_all_are_down()
+    {
+        using var s = new Summon(() => Call.Default);
+        Assert.Null(s.Kept(0x1000, 1000)); // the A that was pressed to begin
+        Assert.Null(s.Kept(0x1000, 9000));
+        Assert.Null(s.Kept(0x0020, 9100));
+        Assert.Null(s.Kept(0x0220, 9550));
+        Assert.Null(s.Kept(0x0220, 10000));
+        Assert.Equal(new Call(0x0220), s.Kept(0x0220, 10050));
+    }
+
+    [Theory]
+    [InlineData(0x0110, 0, 0, true)]
+    [InlineData(0x0100, 0, 0, false)] // one button is of the game
+    [InlineData(0, 0, 0, false)]
+    [InlineData(0, 0x78, 0, true)] // F9
+    [InlineData(0, 0x87, 0, true)] // F24
+    [InlineData(0, 'W', 0, false)]
+    [InlineData(0, 'W', Call.Shift, false)]
+    [InlineData(0, 'W', Call.Ctrl | Call.Shift, true)]
+    [InlineData(0, 0x0D, Call.Alt, false)] // the program itself needs Enter
+    [InlineData(0x0110, 0x78, 0, false)]
+    [InlineData(0, 0x78, 99, false)]
+    public void Not_everything_can_be_chosen(int buttons, int key, int with, bool fine) => Assert.Equal(fine, new Call((ushort)buttons, key, with).IsFine);
 }

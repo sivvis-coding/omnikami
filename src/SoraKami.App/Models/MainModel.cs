@@ -84,23 +84,48 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
     }
     private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate) }) OnPropertyChanged(what); }
 
-    internal static string Name(Combination c) => c switch
+    public string CallText => Learning ? "Escuchando…" : $"Llamarme jugando: {Calls.Name(hub.CallWith)}";
+    /// <summary>What the player presses now is to choose it, and does nothing else.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CallText))] public partial bool Learning { get; private set; }
+    /// <inheritdoc cref="Summon.Learn"/>
+    internal Action<Action<Call, Chosen>?> Learn { get; set; } = _ => { };
+    internal TimeSpan LearnFor { get; set; } = TimeSpan.FromSeconds(15);
+    private int _lessons;
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ChangeCall()
     {
-        Combination.MenuRB => "Menú + RB",
-        Combination.ViewLB => "Vista + LB",
-        Combination.ViewRB => "Vista + RB",
-        Combination.BothSticks => "los dos joysticks hundidos",
-        Combination.ViewMenu => "Vista + Menú",
-        _ => "Menú + LB",
-    };
-    public string CallText => $"Llamarme jugando: {Name(hub.CallWith)}";
-    [RelayCommand]
-    private void ChangeCall()
+        if (Learning) { StopLearning(); return; }
+        int mine = ++_lessons;
+        Learning = true;
+        Problems = "Mantén a la vez los botones del mando que quieras, o pulsa el botón de atrás si en Armoury Crate le has puesto una tecla. Si no pulsas nada, se queda como estaba.";
+        Learn((call, how) => onScreen(() => { if (mine == _lessons && Learning) Learned(call, how); }));
+        await Task.Delay(LearnFor);
+        if (mine == _lessons) StopLearning();
+    }
+
+    internal void StopLearning()
     {
+        if (!Learning) return;
+        Learn(null);
+        (Learning, Problems) = (false, "");
+    }
+
+    private void Learned(Call call, Chosen how)
+    {
+        Learning = false;
+        var name = Calls.Name(call);
         try
         {
-            hub.CallWith = (Combination)(((int)hub.CallWith + 1) % Enum.GetValues<Combination>().Length);
-            Problems = hub.CallWith == Combination.ViewMenu && hub.Handheld.HasXboxMode ? "En el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo." : "";
+            if (how == Chosen.Fine) hub.CallWith = call;
+            Problems = how switch
+            {
+                Chosen.OfTheGames => $"La tecla {name} sola la usan los juegos. Elige una de las F, como F9, o una combinación con Ctrl o Alt.",
+                Chosen.Taken => $"{name} ya lo usa otro programa. Prueba con otra tecla.",
+                _ when (call.Buttons & (Call.View | Call.Menu)) == (Call.View | Call.Menu) && hub.Handheld.HasXboxMode =>
+                    $"Guardado: {name}. Pero en el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo.",
+                _ => $"Guardado: {(call.Key == 0 ? "mantén" : "pulsa")} {name} y vendré.",
+            };
         }
         catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
         OnPropertyChanged(nameof(CallText));
@@ -148,7 +173,7 @@ public sealed partial class GameModel : ObservableObject
         try
         {
             _hub.Play(Game);
-            _say($"Abriendo {Name}… Para llamarme mientras juegas, mantén {LibraryModel.Name(_hub.CallWith)}.");
+            _say($"Abriendo {Name}… Para llamarme mientras juegas, {(_hub.CallWith.Key == 0 ? "mantén" : "pulsa")} {Calls.Name(_hub.CallWith)}.");
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
     }
@@ -312,6 +337,7 @@ public sealed partial class MainModel : ObservableObject
     /// <summary>Another window is in front.</summary>
     public void Away()
     {
+        Library.StopLearning();
         if (!(Screen is ReportsModel { IsTalking: true } || Screen is GameModel game && game.Mods.StopHearing())) return;
         if (_voice.Open) _voice.GiveUp(); // half a sentence must not take the place of a whole one
         _voice.Leave();

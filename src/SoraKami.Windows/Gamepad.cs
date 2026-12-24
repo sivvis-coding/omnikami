@@ -10,7 +10,7 @@ public enum Pad { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu, View }
 /// </summary>
 public sealed partial class Gamepad
 {
-    private static readonly (Pad Button, ushort Mask)[] Buttons =
+    private static readonly (Pad Button, ushort Mask)[] Known =
     [
         (Pad.Up, 0x0001), (Pad.Down, 0x0002), (Pad.Left, 0x0004), (Pad.Right, 0x0008), (Pad.Menu, 0x0010), (Pad.View, 0x0020),
         (Pad.LB, 0x0100), (Pad.RB, 0x0200), (Pad.A, 0x1000), (Pad.B, 0x2000), (Pad.X, 0x4000), (Pad.Y, 0x8000),
@@ -31,8 +31,12 @@ public sealed partial class Gamepad
         return Pressed(Held(), Environment.TickCount64);
     }
 
-    /// <summary>Everything that is down right now, in any gamepad.</summary>
-    internal ushort Held()
+    /// <summary>Everything that is down right now, in any gamepad. The left stick counts as directions.</summary>
+    internal ushort Held() => Read(WithStick);
+    /// <summary>Only what is a button, and the triggers.</summary>
+    internal ushort Buttons() => Read(WithTriggers);
+
+    private ushort Read(Func<State, ushort> what)
     {
         ushort held = 0;
         Scroll = 0;
@@ -43,7 +47,7 @@ public sealed partial class Gamepad
             {
                 if (now < _tryAgain[i]) continue;
                 if (XInputGetState(i, out var s) != 0) { _tryAgain[i] = now + 3000; continue; }
-                held |= WithStick(s);
+                held |= what(s);
                 if (Math.Abs((int)s.RightY) > StickRest) Scroll = s.RightY / -32768.0;
             }
         }
@@ -54,13 +58,13 @@ public sealed partial class Gamepad
     /// <summary>Forget what is held, so that a button pressed in the game does not act here.</summary>
     public void Reset()
     {
-        foreach (var (button, _) in Buttons) _next[button] = long.MaxValue;
+        foreach (var (button, _) in Known) _next[button] = long.MaxValue;
     }
 
     internal IReadOnlyList<Pad> Pressed(ushort held, long now)
     {
         List<Pad>? pressed = null;
-        foreach (var (button, mask) in Buttons)
+        foreach (var (button, mask) in Known)
         {
             if ((held & mask) == 0) { _next.Remove(button); continue; }
             bool first = !_next.TryGetValue(button, out long next);
@@ -69,6 +73,12 @@ public sealed partial class Gamepad
             _next[button] = button > Pad.Right ? long.MaxValue : now + (first ? FirstRepeatMs : NextRepeatMs);
         }
         return pressed ?? (IReadOnlyList<Pad>)[];
+    }
+
+    private static ushort WithTriggers(State s)
+    {
+        const byte Down = 128;
+        return (ushort)(s.Buttons | (s.LeftTrigger > Down ? Call.LT : 0) | (s.RightTrigger > Down ? Call.RT : 0));
     }
 
     private static ushort WithStick(State s)

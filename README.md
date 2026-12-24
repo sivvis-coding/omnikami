@@ -14,9 +14,9 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 
 ## A widget over your game
 
-Hold **Menu + LB** for half a second, or the two buttons that you choose, and a panel slides over the right side of the game: how it runs, the limit, what to change, the trophy you are after with its guide, and somebody to ask. **B** takes you back to playing. Without a game open, the same buttons bring the whole window.
+Hold **Menu + LB** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, the trophy you are after with its guide, and somebody to ask. **B** takes you back to playing. Without a game open, the same buttons bring the whole window.
 
-It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time SoraKami waits by the clock. It can start with Windows if you ask it to. In Xbox mode Windows makes programs wait until you go to the desktop, unless you choose *Start at log in* for them: a button takes you to the place (**not confirmed on the handheld yet**). And it is light or dark as Windows is.
+You choose what calls it: press *Llamarme jugando* and hold the buttons that you like. Or one of the back ones: give it a key in Armoury Crate, such as F9, and press it there. `Ctrl+Alt+Shift+O` always works. The rest of the time SoraKami waits by the clock. It can start with Windows if you ask it to. In Xbox mode Windows makes programs wait until you go to the desktop, unless you choose *Start at log in* for them: a button takes you to the place (**not confirmed on the handheld yet**). And it is light or dark as Windows is.
 
 Games in *exclusive* full screen cannot be covered. Borderless works.
 

@@ -46,6 +46,7 @@ public sealed class App : Application
             var summon = new Summon(() => hub.CallWith);
             summon.Called += () => onScreen(() => widget.Call(window, playing: hub.Active is not null, Open));
             _ = Task.Run(() => hub.Watch(stop.Token));
+            model.Library.Learn = summon.Learn;
             if (OperatingSystem.IsWindows()) summon.Start();
 
             // Closing the window leaves SoraKami by the clock, or there would be nobody to call from a game.
