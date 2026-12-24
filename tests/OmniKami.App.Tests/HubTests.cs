@@ -581,16 +581,25 @@ public class HubTests
         Assert.Null(s.Hub.Judge(Full(s.Hub)));
     }
 
-    [AvaloniaFact]
-    public void What_the_player_turns_on_by_themselves_is_not_thanks_to_the_change()
+    [AvaloniaTheory]
+    [InlineData("just before it", null)] [InlineData("after it", "No puedo compararlo")] [InlineData("after it, and off again before looking", null)]
+    public void What_the_player_turns_on_by_themselves_is_not_thanks_to_the_change(string when, string? said)
     {
         using var s = Playing();
         Play(s, 240);
+        if (when.StartsWith("just")) Scale(true);
         Agree(s, ("para", "fluidez"), ("ris", "50")); // which cannot make it any faster
-        s.Handheld.Amd.State = s.Handheld.Amd.State with { Rsr = new(true, 80) }; // in the panel of AMD or in the one of the console
-        s.Handheld.Capable = 58; // because of that
+        Assert.Equal(when.StartsWith("after"), s.Hub.Saved("full").Trial is not null); // or it would promise to compare them
+        if (when.StartsWith("after")) Scale(true);
         Play(s, 240);
-        Assert.Equal("No puedo compararlo", s.Hub.Judge(Full(s.Hub))?.Title);
+        if (when.EndsWith("looking")) Scale(false);
+        Assert.Equal(said, s.Hub.Judge(Full(s.Hub))?.Title);
+
+        void Scale(bool on) // in the panel of AMD or in the one of the console
+        {
+            s.Handheld.Amd.State = s.Handheld.Amd.State with { Rsr = new(on, 80) };
+            s.Handheld.Capable = on ? 58 : 48; // because of that
+        }
     }
 
     [AvaloniaFact]
