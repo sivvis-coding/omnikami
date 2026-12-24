@@ -32,9 +32,9 @@ Anything else is for Claude, if you turn it on. *Why does it stutter? How do I g
 
 **報告 Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. Your account, your folders, mail addresses and keys are taken out, and nothing is published that you have not read. Do read it: only you know what else says who you are.
 
-| | |
-|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/trophies-night.png"><img src="docs/images/trophies.png" alt="The guide for a trophy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/reports-night.png"><img src="docs/images/reports.png" alt="Something that failed, ready to be published"></picture> |
+| | | |
+|---|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/mods-night.png"><img src="docs/images/mods.png" alt="The mods for a game, with one that has just been downloaded"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/trophies-night.png"><img src="docs/images/trophies.png" alt="The guide for a trophy"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/reports-night.png"><img src="docs/images/reports.png" alt="Something that failed, ready to be published"></picture> |
 
 ## Any game, and adding one needs no code
 
