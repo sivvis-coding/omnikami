@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.GameView" x:DataType="m:GameModel">
   <Grid RowDefinitions="Auto,*">
-    <Panel Classes="tabs">
+    <Panel Classes="tabs" IsEnabled="{Binding !Mods.Hearing}">
       <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="30,18,30,4">
         <Button Classes="back" Command="{Binding $parent[Window].((m:MainModel)DataContext).ToLibraryCommand}" />
         <Border Grid.Column="1" Width="118" Height="55" Margin="16,0,0,0" CornerRadius="6" ClipToBounds="True" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNotNull}}"><Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" /></Border>

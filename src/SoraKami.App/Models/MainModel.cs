@@ -104,12 +104,12 @@ public sealed partial class GameModel : ObservableObject
     [ObservableProperty] public partial Bitmap? Picture { get; private set; }
     [ObservableProperty] public partial int Tab { get; set; }
 
-    public GameModel(GameHub hub, KnownGame game, Action<string> say, Pictures? pictures = null)
+    public GameModel(GameHub hub, KnownGame game, Action<string> say, Pictures? pictures = null, ListenModel? voice = null)
     {
         Game = game;
         if (pictures is not null) _ = Ask(pictures);
         Performance = new(hub, game, say, () => Tab = 1);
-        Mods = new(hub, game, say, Performance.Refresh);
+        Mods = new(hub, game, say, Performance.Refresh, voice);
         Trophies = new(hub, game, say);
     }
 
@@ -138,7 +138,7 @@ public sealed partial class MainModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
     public bool InGame => Screen is GameModel;
     /// <summary>What B does now: stops what is going on, closes the message or goes back. Null when there is nowhere to go back to.</summary>
-    private Action? Way => Screen is ReportsModel { Doing: not (Doing.Nothing or Doing.Sending) } busy ? busy.Stop : Toast.Length > 0 ? CloseToast : Screen switch
+    private Action? Way => Screen is ReportsModel { Doing: not (Doing.Nothing or Doing.Sending) } busy ? busy.Stop : Screen is GameModel { Mods.Hearing: true } ? () => _voice.GiveUp() : Toast.Length > 0 ? CloseToast : Screen switch
     {
         LibraryModel l => l.Choosing ? l.StopChoosing : null,
         _ => ToLibrary,
@@ -185,7 +185,7 @@ public sealed partial class MainModel : ObservableObject
     public void Say(string message) { Toast = message; _hub.Remember(message); }
     [RelayCommand] private void CloseToast() => Toast = "";
 
-    private void Open(KnownGame game) => Screen = new GameModel(_hub, game, Say, _pictures);
+    private void Open(KnownGame game) => Screen = new GameModel(_hub, game, Say, _pictures, _voice);
 
     private void ActiveChanged()
     {
@@ -228,15 +228,20 @@ public sealed partial class MainModel : ObservableObject
     partial void OnScreenChanging(ObservableObject value) => Away();
 
     /// <summary>What Y does.</summary>
-    public void Talk() => (Screen as ReportsModel)?.SayAgainCommand.Execute(null);
+    public void Talk() => (Screen switch { ReportsModel r => r.SayAgainCommand, GameModel { Tab: 1 } g => g.Mods.AskCommand, _ => null })?.Execute(null);
     /// <summary>Another window is in front.</summary>
     public void Away()
     {
-        if (Screen is not ReportsModel { IsTalking: true }) return;
+        if (!(Screen is ReportsModel { IsTalking: true } || Screen is GameModel game && game.Mods.StopHearing())) return;
         if (_voice.Open) _voice.GiveUp(); // half a sentence must not take the place of a whole one
         _voice.Leave();
     }
 
     /// <returns>False if there are no tabs here.</returns>
-    public bool MoveTab(int by) { (Screen as GameModel)?.MoveTab(by); return InGame; }
+    public bool MoveTab(int by)
+    {
+        if (Screen is not GameModel { Mods.Hearing: false } game) return false;
+        game.MoveTab(by);
+        return true;
+    }
 }

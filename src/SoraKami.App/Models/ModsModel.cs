@@ -70,7 +70,7 @@ public sealed partial class ModsModel : ObservableObject
     private readonly Action<string> _say;
     private readonly Action _changed;
     private AntiCheatVerdict _antiCheat = new(false, "");
-    private int _reading;
+    private int _reading, _heard;
     private Wanted _wanted, _shown;
 
     /// <summary>How much of what is in Downloads the player wants to see: what is known to be for this game, also what could be, or all.</summary>
@@ -88,10 +88,18 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>The button to see more of what is in Downloads, or null if that is all.</summary>
     [ObservableProperty] public partial string? MoreText { get; private set; }
 
+    /// <summary>What hears the player, or null where there is no place for it.</summary>
+    public ListenModel? Voice { get; }
+    /// <summary>The page is for listening, until there are words or the player leaves it.</summary>
+    [ObservableProperty] public partial bool Hearing { get; private set; }
+    [ObservableProperty] public partial bool CanAsk { get; private set; }
+    /// <summary>This is the one that the player has asked for. Null if it is none of these.</summary>
+    public event Action<ModCard?>? Chosen;
+
     /// <param name="changed">Called after installing or removing, because the advice depends on it.</param>
-    public ModsModel(GameHub hub, KnownGame game, Action<string> say, Action changed)
+    public ModsModel(GameHub hub, KnownGame game, Action<string> say, Action changed, ListenModel? voice = null)
     {
-        (_hub, _game, _say, _changed) = (hub, game, say, changed);
+        (_hub, _game, _say, _changed, Voice) = (hub, game, say, changed, voice);
         Nexus = new(hub.Handheld.Nexus, game.Profile.NexusDomain, page =>
         {
             if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // it will not be one of the recommended ones
@@ -149,6 +157,7 @@ public sealed partial class ModsModel : ObservableObject
 
         _antiCheat = seen.AntiCheat;
         Nexus.Shown = seen.Nexus;
+        CanAsk = Voice is not null && !_antiCheat.Blocked;
         Nexus.HasPage = !seen.Nexus && !_antiCheat.Blocked && _game.Profile.NexusDomain is not null;
         Warning = string.Join("\n\n", new[]
         {
@@ -215,13 +224,61 @@ public sealed partial class ModsModel : ObservableObject
             : theirs == 0 ? "No hay más mods en Descargas." : theirs == 1 ? "Solo hay 1, y parece de otro juego." : $"Solo hay {theirs}, y parecen de otros juegos.");
     }
 
+    /// <summary>
+    /// Listens to which mod the player wants. A recommended one is brought, but talking puts nothing in the game: that takes a button. For
+    /// any other it goes to where they can be looked for.
+    /// </summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    public async Task Ask()
+    {
+        if (Hearing) { Voice!.PressFirst(); return; }
+        if (!CanAsk || Busy) return;
+        Hearing = true;
+        int mine = ++_heard;
+        string? words;
+        try { words = await Voice!.Listen("¿Qué mod quieres?", Recommended.FirstOrDefault(c => c.CanInstall) is { } one ? $"Di su nombre. Por ejemplo, «{one.Name}»." : "Di su nombre.", TimeSpan.FromSeconds(1.3)); }
+        finally
+        {
+            Voice!.Free(); // this window may stay open for hours, and what understands speech takes a lot of memory
+            if (mine == _heard) Hearing = false;
+        }
+        if (words is null || mine != _heard) return;
+        if (ModWish.Of(words) is not { } wish) _say($"He entendido «{words}». Dime solo el nombre del mod que quieres poner.");
+        else if (ModWish.Among(_game.Profile.Mods, wish) is { } mod && Recommended.FirstOrDefault(c => c.Info == mod) is { } card)
+        {
+            Chosen?.Invoke(card);
+            if (card.CanGiveBack) _say($"{card.Name} lo quitaste, y está guardado. Pulsa «Devolver».");
+            else if (card.Found is not null || card.Installed is { Complete: true, Lost: false }) _say($"{card.Name} ya está en el juego.");
+            else if (card.CanInstall) await Install(card, spoken: true);
+            else _say(card.CanOpen ? $"{card.Name} solo se puede descargar en su página. Pulsa «Abrir página»." : $"{card.Name}: {card.State}");
+        }
+        else
+        {
+            if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // if they download it, it will not be one of the recommended ones
+            Nexus.Text = wish;
+            Chosen?.Invoke(null);
+            _say($"«{wish}» no está entre los recomendados. " + (Nexus.Shown ? "Pulsa «Buscar» y lo busco en Nexus." : Nexus.HasPage ? "Pulsa «Ver mods en Nexus» y búscalo allí."
+                : "Si lo descargas tú, pulsa después «Volver a mirar en Descargas»."));
+        }
+    }
+
+    /// <summary>The player has gone to something else: what was being said is for nobody.</summary>
+    /// <returns>False if nobody was being heard.</returns>
+    public bool StopHearing()
+    {
+        if (!Hearing) return false;
+        _heard++;
+        return !(Hearing = false);
+    }
+
     internal void Open(ModCard card)
     {
         _hub.Handheld.OpenPage(card.Url!);
         _say("Descarga el archivo y vuelve aquí: lo encontraré en Descargas.");
     }
 
-    internal Task Install(ModCard card) => Change(async mods =>
+    /// <param name="spoken">It has been asked for out loud, so it always ends in a question.</param>
+    internal Task Install(ModCard card, bool spoken = false) => Change(async mods =>
     {
         if (card.CanBring && !File.Exists(card.Brought?.Archive))
         {
@@ -244,7 +301,8 @@ public sealed partial class ModsModel : ObservableObject
         var archive = card.Archive ?? card.Brought!.Archive;
         var ask = string.Join(" ", new[] { card.NotFor, card.Brought is { } b ? $"He descargado {card.Name} {b.From}." : null }.OfType<string>()
             .Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, archive, card.Info, card.Choice))));
-        if (ask.Length > 0 && ask != card.Asked)
+        if (spoken && ask.Length == 0) ask = $"¿Instalo {card.Name}?";
+        if (ask.Length > 0 && (spoken || ask != card.Asked))
         {
             card.Asked = ask;
             _say($"{ask} Pulsa otra vez para instalarlo.");

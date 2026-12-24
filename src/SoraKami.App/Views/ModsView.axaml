@@ -19,12 +19,14 @@
       </Border>
     </DataTemplate>
   </UserControl.Resources>
-  <ScrollViewer>
+  <Panel>
+  <v:ListenView DataContext="{Binding Voice}" IsVisible="{Binding $parent[UserControl].((m:ModsModel)DataContext).Hearing}" />
+  <ScrollViewer IsVisible="{Binding !Hearing}">
     <StackPanel Spacing="16" Margin="30,18,30,20">
       <Border Classes="card notice" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Warning}" /></Border>
       <StackPanel Spacing="12" IsVisible="{Binding HasRecommended}">
         <TextBlock Classes="title" Text="Recomendados para este juego" />
-        <ItemsControl ItemsSource="{Binding Recommended}" ItemTemplate="{StaticResource Mod}" />
+        <ItemsControl x:Name="Cards" ItemsSource="{Binding Recommended}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
       <StackPanel Spacing="12" IsVisible="{Binding HasOthers}">
         <TextBlock Classes="title" Text="Otros, instalados o en tus Descargas" />
@@ -34,6 +36,7 @@
       <WrapPanel x:Name="Looking" ItemSpacing="12" LineSpacing="12">
         <Button x:Name="LookButton" Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" />
         <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="y" Content="Pedir un mod hablando" Command="{Binding AskCommand}" IsVisible="{Binding CanAsk}" />
       </WrapPanel>
       <StackPanel Spacing="12" Margin="0,14,0,0" DataContext="{Binding Nexus}" IsVisible="{Binding HasPage}" x:DataType="m:NexusModel">
         <TextBlock Classes="title" Text="¿Buscas otros?" />
@@ -45,7 +48,7 @@
         <TextBlock Text="Los hacen otros jugadores y SoraKami no los ha probado. Lee su página antes de descargarlos." />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <TextBox Text="{Binding Text}" MaxLength="60" PlaceholderText="Parte del nombre, en inglés" AutomationProperties.Name="Parte del nombre, en inglés" KeyDown="SearchWithEnter" />
-          <Button Grid.Column="1" Content="Buscar" Command="{Binding SearchCommand}" />
+          <Button x:Name="SearchButton" Grid.Column="1" Content="Buscar" Command="{Binding SearchCommand}" />
         </Grid>
         <WrapPanel ItemSpacing="12" LineSpacing="12">
           <Button Content="Más valorados" Command="{Binding LikedCommand}" />
@@ -73,4 +76,5 @@
       </StackPanel>
     </StackPanel>
   </ScrollViewer>
+  </Panel>
 </UserControl>

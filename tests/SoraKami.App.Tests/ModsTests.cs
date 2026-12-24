@@ -132,12 +132,122 @@ public class ModsTests
         Assert.Equal(0, asked);
     }
 
+    private static void Ask(Stage s, string words)
+    {
+        s.Handheld.Voice.Says = words;
+        s.Press(Pad.Y);
+        Assert.True(s.Game.Mods.Hearing);
+        s.Until(() => s.Game.Mods is { Hearing: false, Busy: false });
+    }
+
+    [AvaloniaFact]
+    public void A_mod_can_be_asked_for_out_loud()
+    {
+        using var s = new Stage([Published]);
+        Publish(s);
+        var mods = Open(s);
+        s.Shot("mods-ask");
+        Ask(s, "Oye, instálame el Beter.");
+        Assert.StartsWith("He descargado Better v2", s.Main.Toast);
+        Assert.Equal("Sí, instalar", (s.Focused as Button)?.Content); // and it is under the thumb
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "better.dll")));
+        s.Press(Pad.A);
+        s.Until(() => !mods.Busy && mods.Recommended.Single().State == "Instalado");
+        Ask(s, "Better");
+        Assert.Equal("Better ya está en el juego.", s.Main.Toast);
+    }
+
+    [AvaloniaFact]
+    public void One_that_is_not_recommended_is_looked_for_by_the_player()
+    {
+        using var s = new Stage([Known]);
+        var mods = Open(s);
+        Ask(s, "Ponme un mod de trajes.");
+        Assert.Equal("«trajes» no está entre los recomendados. Pulsa «Ver mods en Nexus» y búscalo allí.", s.Main.Toast);
+        Assert.Empty(s.Handheld.Opened);
+        s.Press(Pad.A);
+        Assert.Equal(["https://www.nexusmods.com/fullgame/mods/"], s.Handheld.Opened);
+        Ask(s, "No instales el Better.");
+        Assert.StartsWith("He entendido «No instales el Better.».", s.Main.Toast);
+        Assert.Single(s.Handheld.Opened);
+        Assert.False(mods.Busy);
+    }
+
+    [AvaloniaFact]
+    public void Talking_alone_puts_nothing_in_the_game()
+    {
+        using var s = new Stage();
+        s.Download("better-1.zip", "better.dll");
+        var mods = Open(s);
+        for (int i = 0; i < 2; i++) // saying it again is not a yes either
+        {
+            Ask(s, "Instálame el Better.");
+            Assert.Equal(("Sí, instalar", "Descargado, listo para instalar: better-1.zip"), ((s.Focused as Button)?.Content, mods.Recommended.Single().State));
+        }
+        s.Press(Pad.A);
+        s.Until(() => !mods.Busy && mods.Recommended.Single().State == "Instalado");
+    }
+
+    [AvaloniaFact]
+    public void What_is_said_goes_to_Nexus_only_with_a_button()
+    {
+        using var s = new Stage([Known]);
+        int asked = 0;
+        s.Handheld.NexusKey = () => "a-key-of-the-player-0123456789";
+        s.Handheld.NexusSays = _ => { asked++; throw new HttpRequestException("offline"); };
+        var mods = Open(s);
+        Ask(s, "Ponme un mod de trajes.");
+        Assert.Equal((0, "trajes", "Buscar"), (asked, mods.Nexus.Text, (s.Focused as Button)?.Content));
+        s.Press(Pad.A);
+        s.Until(() => asked == 1);
+    }
+
+    [AvaloniaFact]
+    public void What_is_said_is_for_nobody_once_the_player_has_gone()
+    {
+        using var s = new Stage([Published]);
+        int asked = 0;
+        s.Handheld.AuthorSays = _ => { asked++; return new(); };
+        s.Handheld.Voice.Says = "Instálame el Better";
+        var mods = Open(s);
+        s.Press(Pad.Y);
+        s.Until(() => s.HalfSaid);
+        Assert.False(s.Window!.GetVisualDescendants().OfType<Button>().First(b => b.Tag as string == "0").IsEffectivelyEnabled); // nor with a finger
+        s.Main.Away(); // another window
+        Assert.False(mods.Hearing);
+        s.Until(() => !s.Handheld.Voice.IsOpen);
+        for (int i = 0; i < 20; i++) { Thread.Sleep(10); s.Settle(); }
+        Assert.Equal((0, "", false), (asked, s.Main.Toast, mods.Busy));
+    }
+
+    [AvaloniaFact]
+    public void While_it_listens_only_B_leaves_it()
+    {
+        using var s = new Stage([Published]);
+        s.Handheld.Voice.Speed = 5;
+        s.Handheld.Voice.Says = "Instálame el Better";
+        var mods = Open(s);
+        s.Press(Pad.Y);
+        s.Until(() => s.HalfSaid);
+        s.Shot("mods-hearing");
+        s.Press(Pad.RB);
+        Assert.Equal((1, true), (s.Game.Tab, mods.Hearing));
+        s.Press(Pad.B);
+        s.Until(() => !mods.Hearing);
+        Assert.Equal((true, ""), (s.Main.InGame, s.Main.Toast));
+        s.Press(Pad.RB, Pad.Y); // elsewhere it does nothing
+        Assert.False(mods.Hearing);
+        Assert.False(s.Handheld.Voice.IsOpen);
+    }
+
+    private static GameFolder Known => new("full", f => f == "game.json" ? Stage.Full.Read(f)!.Replace("\"steamAppId\":1", "\"steamAppId\":1,\"nexusDomain\":\"fullgame\"") : Stage.Full.Read(f));
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
     public void All_those_of_Nexus_can_be_seen_without_a_key(bool known)
     {
-        using var s = new Stage([known ? new("full", f => f == "game.json" ? Stage.Full.Read(f)!.Replace("\"steamAppId\":1", "\"steamAppId\":1,\"nexusDomain\":\"fullgame\"") : Stage.Full.Read(f)) : Stage.Full]);
+        using var s = new Stage([known ? Known : Stage.Full]);
         Open(s);
         var button = s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AllOnNexus");
         Assert.Equal(known, button.IsEffectivelyVisible);
@@ -438,7 +548,7 @@ public class ModsTests
         using var s = new Stage();
         Downloads(s, [.. Enumerable.Range(1, found).Select(i => ($"m{i}.zip", new[] { $"m{i}.dll" }))]);
         var mods = Open(s);
-        s.Press(Pad.Down);
+        s.Press(Pad.Down, Pad.Left);
         Assert.Equal("Buscar otro archivo en Descargas", (s.Focused as Button)?.Content);
         s.Press(Pad.A);
         s.Until(() => mods.Others.Count == found);
@@ -452,7 +562,7 @@ public class ModsTests
         using var s = new Stage();
         Downloads(s, [.. Enumerable.Range(1, 6).Select(i => ($"m{i}.zip", new[] { $"m{i}.dll" })), ("cool.zip", ["Cool.ucas"])]);
         var mods = Open(s);
-        s.Press(Pad.Down, Pad.A);
+        s.Press(Pad.Down, Pad.Left, Pad.A);
         s.Until(() => mods.Others.Count == 6);
         Assert.Equal("Ver también 1 que parece de otro juego", (s.Focused as Button)?.Content);
         var (here, page) = (s.Focused!, s.Focused!.GetVisualAncestors().OfType<ScrollViewer>().Last());
@@ -466,7 +576,7 @@ public class ModsTests
         Downloads(s, [.. Enumerable.Range(1, 4).Select(i => ($"m{i}.zip", Enumerable.Range(1, 9).Select(f => $"{new string((char)('a' + f), 60)}.dll").ToArray()))]);
         s.Show((860, 430));
         s.Press(Pad.A, Pad.RB);
-        s.Press(Pad.Down, Pad.A);
+        s.Game.Mods.MoreCommand.Execute(null);
         s.Until(() => s.Game.Mods.Others.Count == 4);
         for (int i = 0; i < 9 && (s.Focused as Button)?.Content as string != "Instalar"; i++) s.Press(Pad.Down);
         var page = s.Focused!.GetVisualAncestors().OfType<ScrollViewer>().Last();
@@ -539,12 +649,12 @@ public class ModsTests
         using var s = new Stage();
         Downloads(s, ("mystery.zip", ["cool.dll"]), ("cool.zip", ["Cool.ucas"]));
         var mods = Open(s);
-        for (int i = 0; i < 6 && (s.Focused as Button)?.Content as string != "Buscar otro archivo en Descargas"; i++) s.Press(i % 2 == 0 ? Pad.Down : Pad.Right);
+        for (int i = 0; i < 6 && (s.Focused as Button)?.Content as string != "Buscar otro archivo en Descargas"; i++) s.Press(i % 2 == 0 ? Pad.Down : Pad.Left);
         s.Press(Pad.A);
         s.Until(() => mods.Others.Count == 1);
         Assert.Equal("Ver también 1 que parece de otro juego", (s.Focused as Button)?.Content);
         s.Press(Pad.A);
         s.Until(() => mods.Others.Count == 2);
-        Assert.Equal("Volver a mirar en Descargas", (s.Focused as Button)?.Content); // and not on one that installs something
+        Assert.Equal("Pedir un mod hablando", (s.Focused as Button)?.Content); // and not on one that installs something
     }
 }

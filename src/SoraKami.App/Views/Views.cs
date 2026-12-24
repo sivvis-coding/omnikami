@@ -34,6 +34,12 @@ public partial class ModsView : UserControl
         {
             if (c.PropertyName == nameof(model.Ready) && LookButton.IsFocused) (TopLevel.GetTopLevel(this) as PadWindow)?.StartOver();
         };
+        if (DataContext is ModsModel mods) mods.Chosen += card =>
+        {
+            UpdateLayout();
+            var buttons = card is null ? [SearchButton, AllOnNexus] : Cards.ContainerFromItem(card)?.GetVisualDescendants().OfType<Button>() ?? [];
+            buttons.FirstOrDefault(b => b.IsEffectivelyVisible)?.Focus(NavigationMethod.Directional);
+        };
         // Whoever has asked for more goes on from the first of them, and not from a button that is now far below.
         if (DataContext is ModsModel { Nexus: var nexus }) nexus.Added += first =>
         {
