@@ -31,7 +31,7 @@
         <ItemsControl ItemsSource="{Binding Others}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
       <TextBlock IsVisible="{Binding Empty}" Text="No hay mods recomendados para este juego. Si has descargado uno en .zip, .7z o .rar, búscalo aquí." />
-      <WrapPanel ItemSpacing="12" LineSpacing="12">
+      <WrapPanel x:Name="Looking" ItemSpacing="12" LineSpacing="12">
         <Button x:Name="LookButton" Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" />
         <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </WrapPanel>

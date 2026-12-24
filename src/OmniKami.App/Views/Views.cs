@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using OmniKami.App.Models;
 using OmniKami.Trophies;
 
@@ -14,7 +15,15 @@ public partial class TrophiesView : UserControl { public TrophiesView() => Initi
 
 public partial class ModsView : UserControl
 {
-    public ModsView() => InitializeComponent();
+    public ModsView()
+    {
+        InitializeComponent();
+        // What they find goes above them, and would push out of sight the one that is chosen.
+        Looking.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == BoundsProperty && Looking.IsKeyboardFocusWithin) Dispatcher.UIThread.Post(() => (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control)?.BringIntoView());
+        };
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {

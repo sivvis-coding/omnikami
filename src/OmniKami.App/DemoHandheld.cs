@@ -198,7 +198,7 @@ public sealed class DemoHandheld : IHandheld
         public void Dispose() => Loaded = false;
     }
 
-    public DemoMouth Mouth => field ??= new(Voice);
+    public DemoMouth Mouth => LazyInitializer.EnsureInitialized(ref field, () => new(Voice)); // two may ask for it at once
     public Func<IReadOnlyList<string>> AllVoices { get; set; } = () => ["Helena", "Laura", "Pablo"];
     public IReadOnlyList<string> Voices() => AllVoices();
     public IMouth OpenMouth(string? voice)

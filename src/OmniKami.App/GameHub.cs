@@ -99,8 +99,9 @@ public sealed class GameHub : IDisposable
     public void Reload()
     {
         var catalog = GameCatalog.Load(_builtIn, GameFolder.InDirectory(Path.Combine(Handheld.DataFolder, "games")));
+        // Of these only the program is known. Its folder is not the one of the game: there may be more of it above.
         var added = _saved.Where(s => s.Value is { AddedName: not null, ExePath: not null })
-            .Select(s => new KnownGame(GameProfile.Generic(s.Value.AddedName!, GameWatcher.FileName(s.Value.ExePath!), null), Folder(s.Value.ExePath!)));
+            .Select(s => new KnownGame(GameProfile.Generic(s.Value.AddedName!, GameWatcher.FileName(s.Value.ExePath!), null)));
         (Games, Errors) = ([.. KnownGame.From(catalog.Games, Handheld.SteamGames()), .. added], catalog.Errors);
     }
 

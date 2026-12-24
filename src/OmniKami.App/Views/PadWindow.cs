@@ -15,6 +15,7 @@ public abstract class PadWindow : Window
     private readonly DispatcherTimer _padTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     /// <summary>Null means "start at the top".</summary>
     protected Point? LastFocus { get; set; }
+    private ScrollViewer? _page; // the one that was on, if it was on any
 
     /// <returns>False if there is nowhere to go now.</returns>
     protected abstract bool ChangeTab(int by);
@@ -41,7 +42,7 @@ public abstract class PadWindow : Window
         Activated += (_, _) => { _pad.Reset(); _padTimer.Start(); Dispatcher.UIThread.Post(KeepFocus, DispatcherPriority.Background); };
         Deactivated += (_, _) => _padTimer.Stop();
         AddHandler(KeyDownEvent, Shortcuts, RoutingStrategies.Tunnel);
-        AddHandler(GotFocusEvent, (_, e) => { if (e.Source is Visual v) LastFocus = Center(v); }, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(GotFocusEvent, (_, e) => { if (e.Source is Visual v) (LastFocus, _page) = (Center(v), Page(v)); }, RoutingStrategies.Bubble, handledEventsToo: true);
         // Lists are rebuilt after each action. Never leave the gamepad without a place to be.
         LayoutUpdated += (_, _) => KeepFocus();
     }
@@ -105,16 +106,18 @@ public abstract class PadWindow : Window
     {
         if (FocusManager?.GetFocusedElement() is InputElement { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } and not Window and var here)
         {
-            LastFocus = Center(here); // it may have moved
+            (LastFocus, _page) = (Center(here), Page(here)); // it may have moved
             return;
         }
         var nearest = this.GetVisualDescendants().OfType<Control>()
             .Where(c => c is Button or ListBoxItem or TextBox && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && c.Bounds.Width > 0)
             .Where(c => c is not Button { TemplatedParent: not null }) // parts of scroll bars and the like
-            .OrderBy(c => LastFocus is { } last ? Distance(Center(c), last) : Top(c)).ThenBy(c => Center(c).X).FirstOrDefault();
+            .OrderBy(c => LastFocus is not null && _page is not null && Page(c) != _page) // the tabs may be closer than what is left on it
+            .ThenBy(c => LastFocus is { } last ? Distance(Center(c), last) : Top(c)).ThenBy(c => Center(c).X).FirstOrDefault();
         nearest?.Focus(NavigationMethod.Directional);
     }
 
+    private static ScrollViewer? Page(Visual v) => v.GetVisualAncestors().OfType<ScrollViewer>().LastOrDefault();
     private Point Center(Visual v) => v.TranslatePoint(new(v.Bounds.Width / 2, v.Bounds.Height / 2), this) ?? default;
     // The tabs are at the top of everything, but nobody comes to press them.
     private double Top(Control c) => c.GetVisualAncestors().OfType<Control>().Any(a => a.Classes.Contains("tabs")) ? double.MaxValue : Math.Round(Center(c).Y / 20);

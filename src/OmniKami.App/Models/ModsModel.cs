@@ -185,7 +185,7 @@ public sealed partial class ModsModel : ObservableObject
     {
         _wanted = _wanted == Wanted.Known ? Wanted.Unknown : Wanted.All;
         if (await Read() is not var (more, theirs)) return;
-        _say(_wanted == Wanted.All ? theirs == 1 ? "El último parece de otro juego. Míralo bien antes de instalarlo." : "Los últimos parecen de otros juegos. Míralos bien antes de instalarlos."
+        _say(_wanted == Wanted.All && theirs > 0 ? theirs == 1 ? "El último parece de otro juego. Míralo bien antes de instalarlo." : "Los últimos parecen de otros juegos. Míralos bien antes de instalarlos."
             : more == 1 ? "He encontrado 1 archivo más." : more > 0 ? $"He encontrado {more} archivos más."
             : theirs == 0 ? "No hay más mods en Descargas." : theirs == 1 ? "Solo hay 1, y parece de otro juego." : $"Solo hay {theirs}, y parecen de otros juegos.");
     }

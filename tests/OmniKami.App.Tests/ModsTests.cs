@@ -1,6 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using OmniKami.App.Models;
+using OmniKami.Games;
 using OmniKami.Windows;
 
 namespace OmniKami.App.Tests;
@@ -224,6 +227,27 @@ public class ModsTests
     }
 
     [AvaloniaFact]
+    public async Task A_game_added_by_hand_takes_them_too()
+    {
+        using var s = new Stage();
+        // As the Xbox app installs one. All that is known of it is the program that was running.
+        string home = Path.Combine(s.Root, "XboxGames", "Proj", "Content", "Proj"), exe = Path.Combine(home, "Binaries", "WinGDK", "Proj.exe"), paks = Path.Combine(home, "Content", "Paks"), forMods = Path.Combine(paks, "~mods");
+        foreach (var f in new[] { exe, Path.Combine(paks, "game.pak"), Path.Combine(forMods, "Mine_P.pak") }) SafeFile.Write(f, []);
+        Downloads(s, ("Hair.zip", ["Hair_P.pak"]));
+        ModsModel mods = new(s.Hub, s.Hub.Add(new(5, exe, 1, true, true)), _ => { }, () => { });
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal([("Mine_P", "1 fichero en ~mods", "Puesto a mano.")], mods.Others.Select(c => (c.Name, c.What, c.State)));
+        await mods.MoreCommand.ExecuteAsync(null);
+        for (int i = 0; i < 2; i++) await mods.Others[1].InstallCommand.ExecuteAsync(null);
+        Assert.Equal(["Hair_P.pak", "Mine_P.pak"], Directory.EnumerateFiles(forMods).Select(f => Path.GetFileName(f)).Order());
+        foreach (var card in mods.Others.ToArray())
+            for (int i = 0; i < 2; i++) await card.RemoveCommand.ExecuteAsync(null);
+        Assert.False(Directory.Exists(forMods));
+        await mods.Others.Single().GiveBackCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(Path.Combine(forMods, "Mine_P.pak")));
+    }
+
+    [AvaloniaFact]
     public async Task Only_one_of_the_versions_that_a_download_brings_goes_in()
     {
         using var s = new Stage();
@@ -270,6 +294,40 @@ public class ModsTests
         var mods = Open(s);
         await mods.MoreCommand.ExecuteAsync(null);
         Assert.Equal((null, "No hay más mods en Descargas."), (mods.MoreText, s.Main.Toast));
+
+        Downloads(s, ("cool.zip", ["Cool.ucas"]));
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Ver también 1 que parece de otro juego", mods.MoreText);
+        File.Delete(Path.Combine(s.Handheld.Downloads, "cool.zip")); // the player tidies up before pressing it
+        await mods.MoreCommand.ExecuteAsync(null);
+        Assert.Equal((0, "No hay más mods en Descargas."), (mods.Others.Count, s.Main.Toast));
+    }
+
+    [AvaloniaTheory, InlineData(3), InlineData(12)]
+    public void The_gamepad_stays_with_what_it_has_found(int found)
+    {
+        using var s = new Stage();
+        Downloads(s, [.. Enumerable.Range(1, found).Select(i => ($"m{i}.zip", new[] { $"m{i}.dll" }))]);
+        var mods = Open(s);
+        s.Press(Pad.Down);
+        Assert.Equal("Buscar otro archivo en Descargas", (s.Focused as Button)?.Content);
+        s.Press(Pad.A);
+        s.Until(() => mods.Others.Count == found);
+        Assert.Null(mods.MoreText); // that button is gone, and the closest ones on the screen are the tabs
+        Assert.True(s.Focused?.DataContext is ModCard or ModsModel, $"{s.Focused?.DataContext}");
+    }
+
+    [AvaloniaFact]
+    public void What_it_has_found_does_not_push_the_gamepad_out_of_sight()
+    {
+        using var s = new Stage();
+        Downloads(s, [.. Enumerable.Range(1, 6).Select(i => ($"m{i}.zip", new[] { $"m{i}.dll" })), ("cool.zip", ["Cool.ucas"])]);
+        var mods = Open(s);
+        s.Press(Pad.Down, Pad.A);
+        s.Until(() => mods.Others.Count == 6);
+        Assert.Equal("Ver también 1 que parece de otro juego", (s.Focused as Button)?.Content);
+        var (here, page) = (s.Focused!, s.Focused!.GetVisualAncestors().OfType<ScrollViewer>().Last());
+        Assert.InRange(here.TranslatePoint(new(0, here.Bounds.Height), page)!.Value.Y, here.Bounds.Height, page.Bounds.Height);
     }
 
     [AvaloniaFact]
