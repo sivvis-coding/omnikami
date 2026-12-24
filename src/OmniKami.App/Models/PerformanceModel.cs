@@ -27,7 +27,7 @@ public sealed partial class AdviceCard(Advice advice, Action<AdviceCard> act, st
     public bool HasAction => Action is not null;
     /// <summary>In the widget the game is open, so its settings file cannot be touched and mods cannot be installed.</summary>
     public bool NeedsClosedGame => Advice.Set is not null || Advice.ModId is not null;
-    public bool InGame => Advice.Driver is not null;
+    public bool InGame => Advice is { Driver: not null, Set: null };
     [RelayCommand] private void Act() => act(this);
 }
 
@@ -136,15 +136,12 @@ public sealed partial class PerformanceModel : ObservableObject
             if (card.Advice.Set is { } set)
             {
                 if (_hub.SettingsOf(_game) is not { } settings) { _say("Abre el juego una vez para que sepa dónde está."); return; }
-                var missing = settings.Apply(set);
-                _say(missing.Count < set.Count ? "Hecho. Lo verás la próxima vez que abras el juego." : "Esta versión del juego no tiene ese ajuste.");
+                if (settings.Apply(set).Count == set.Count) { _say("Esta versión del juego no tiene ese ajuste."); return; }
             }
-            else if (card.Advice.Driver is { } driver)
-            {
-                _hub.SetPlan(_game, Plan with { Driver = driver.Or(Plan.Driver ?? new()) });
-                _say(Session is null ? "Guardado. Se activará al abrir el juego y se quitará al cerrarlo." : "Hecho. Se quitará al cerrar el juego.");
-            }
-            else if (card.Advice.ModId is not null) _showMods();
+            if (card.Advice.Driver is { } driver) _hub.SetPlan(_game, Plan with { Driver = driver.Or(Plan.Driver ?? new()) });
+            if (card.Advice.ModId is not null) _showMods();
+            else _say(card.Advice.Set is not null ? "Hecho. Lo verás la próxima vez que abras el juego."
+                : Session is null ? "Guardado. Se activará al abrir el juego y se quitará al cerrarlo." : "Hecho. Se quitará al cerrar el juego.");
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();

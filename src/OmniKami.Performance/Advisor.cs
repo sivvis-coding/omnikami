@@ -11,13 +11,14 @@ public sealed record Advice(
     string Title, string Why, IReadOnlyDictionary<Option, string>? Set = null, DriverState? Driver = null,
     string? ModId = null, bool Tested = false);
 
-/// <param name="Settings">The game's current options. Empty if unknown.</param>
+/// <param name="Settings">The game's options, counting as done what waits for it to be closed. Empty if unknown.</param>
 /// <param name="Target">FPS the player wants; null means as many as possible.</param>
 /// <param name="Helpers">Other scaling programs that are open.</param>
 /// <param name="Mods">Ids of the installed mods.</param>
+/// <param name="Meanwhile">The game's options until it is closed, when something waits for that.</param>
 public sealed record Situation(
     GameProfile Game, FrameStats Stats, DriverState Driver, IReadOnlyDictionary<Option, string> Settings, int? Target,
-    IReadOnlyList<string> Helpers, IReadOnlyList<string> Mods);
+    IReadOnlyList<string> Helpers, IReadOnlyList<string> Mods, IReadOnlyDictionary<Option, string>? Meanwhile = null);
 
 /// <summary>
 /// Decides what to recommend and in which order. The general rules live here and work for any game;
@@ -32,7 +33,7 @@ public static class Advisor
     public static IReadOnlyList<Advice> Advise(Situation s, Symptom? symptom)
     {
         var all = new List<Advice>();
-        all.AddRange(Clashes(s));
+        all.AddRange(Clashes(s).Select(c => c.Set is { } set ? Alone(s, c, set) : c));
         all.AddRange(Limit(s));
         if (symptom is { } what)
         {
@@ -43,14 +44,19 @@ public static class Advisor
         return all;
     }
 
-    /// <summary>The same rules, for a change that somebody else proposes.</summary>
+    /// <summary>The same rules, for any change. What was already wrong is no reason against it, unless it is what changes.</summary>
     /// <returns>Why it should not be made, or null.</returns>
     public static string? Against(Situation now, Situation then)
     {
-        // One by one: a mod may need several things of its game, and miss only some of them.
-        static IEnumerable<string> wrong(Advice clash) => clash.Set?.Keys.Select(option => $"{clash.Title}, {option}") ?? [clash.Title];
-        var already = Clashes(now).SelectMany(wrong).ToHashSet();
-        if (Clashes(then).FirstOrDefault(c => wrong(c).Except(already).Any()) is { } clash) return clash.Why;
+        bool on(Func<Situation, bool> what) => what(then) && !what(now);
+        bool touched(Advice clash) => clash switch
+        {
+            { Set: { } needs } => needs.Keys.Any(o => then.Settings[o] != now.Settings.GetValueOrDefault(o)),
+            { Driver.Rsr: not null } => on(s => s.Driver.Rsr is { On: true }) || on(s => IsOn(s, Option.Upscaler)),
+            { Driver.Ris: not null } => on(s => s.Driver.Ris is { On: true }) || on(GameSharpens),
+            _ => on(s => s.Driver.Afmf is { On: true }) || on(s => IsOn(s, Option.FrameGeneration)),
+        };
+        if (Clashes(then).FirstOrDefault(touched) is { } clash) return clash.Why;
         var enough = $"Generar fotogramas solo sale bien a partir de {RealFpsForGeneration} FPS reales";
         if (starved(then) && !starved(now)) return $"{enough}, y con un límite de {then.Target} no llega.";
         if (Generates(then) && !Generates(now))
@@ -60,7 +66,8 @@ public static class Advisor
             if (now.Stats.AvgFps < RealFpsForGeneration * .95) return $"{enough}, y ahora va a {now.Stats.AvgFps:0}.";
         }
         static bool starved(Situation s) => Generates(s) && s.Target < RealFpsForGeneration;
-        bool less = then.Settings.Any(o => LowersResolution(o.Key, o.Value, now)) || then.Driver.Rsr is { On: true } && now.Driver.Rsr is { On: false };
+        if (on(s => Number(s, Option.RenderScaleMin) > Number(s, Option.RenderScaleMax))) return "La resolución mínima no puede pasar de la máxima.";
+        bool less = then.Settings.Any(o => LowersResolution(o.Key, o.Value, now)) || on(s => s.Driver.Rsr is { On: true });
         return less && now.Stats.Limit == Performance.Limit.Cpu ? "El procesador va al máximo, así que bajar la resolución solo haría que se viera peor." : null;
     }
 
@@ -132,9 +139,20 @@ public static class Advisor
             var set = step.Set.Where(c => !s.Settings.TryGetValue(c.Key, out var now) || now != c.Value).ToDictionary();
             foreach (var held in HeldByMods(s)) set.Remove(held);
             if (s.Driver.Ris is { On: true }) set.Remove(Option.Sharpness);
-            if (s.Stats.Limit == Performance.Limit.Cpu && set.Any(c => LowersResolution(c.Key, c.Value, s))) continue;
-            if (set.Count > 0) yield return new(step.Title, step.Why, Set: set, Tested: step.Tested);
+            var advice = Alone(s, new(step.Title, step.Why, Set: set, Tested: step.Tested), set);
+            if (set.Count > 0 && Against(s, s with { Settings = s.Settings.With(set), Driver = advice.Driver?.Or(s.Driver) ?? s.Driver }) is null) yield return advice;
         }
+    }
+
+    /// <summary>What the game is going to do by itself, the driver has to stop doing.</summary>
+    private static Advice Alone(Situation s, Advice advice, IReadOnlyDictionary<Option, string> set)
+    {
+        var already = Clashes(s).Select(c => c.Title).ToHashSet();
+        foreach (var clash in Clashes(s with { Settings = s.Settings.With(set) }).Where(c => c.Driver is not null && !already.Contains(c.Title)))
+            advice = advice with { Driver = clash.Driver!.Or(advice.Driver ?? new()), Why = $"{advice.Why} Y {Small(clash.Title)}: {Small(clash.Why)}" };
+        return advice;
+
+        static string Small(string text) => char.ToLowerInvariant(text[0]) + text[1..];
     }
 
     private static bool Applies(When? w, FrameStats stats) => w is null
@@ -188,18 +206,21 @@ public static class Advisor
 
     internal static bool Generates(Situation s) => s.Driver.Afmf is { On: true } || s.Helpers.Contains(Helper.LosslessScaling) || IsOn(s, Option.FrameGeneration);
 
-    private static bool GameSharpens(Situation s) => s.Game.AlwaysHas.Contains(Option.Sharpness) ||
-        IsOn(s, Option.Upscaler) && s.Settings.TryGetValue(Option.Sharpness, out var v)
-        && double.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0;
+    private static bool GameSharpens(Situation s) => s.Game.AlwaysHas.Contains(Option.Sharpness) || IsOn(s, Option.Upscaler) && Number(s, Option.Sharpness) > 0;
 
     private static bool NoGeneration(ModInfo mod) => mod.Needs?.ContainsKey(Option.FrameGeneration) == true;
 
     private static IEnumerable<Option> HeldByMods(Situation s) =>
         s.Game.Mods.Where(m => s.Mods.Contains(m.Id)).SelectMany(m => m.Needs?.Keys ?? []);
 
-    private static bool LowersResolution(Option option, string value, Situation s) =>
-        option is Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax
-        && s.Settings.TryGetValue(option, out var now)
-        && double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var to)
-        && double.TryParse(now, System.Globalization.CultureInfo.InvariantCulture, out var from) && to < from;
+    private static bool LowersResolution(Option option, string value, Situation s) => option switch
+    {
+        Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax => Number(value) < Number(s, option),
+        Option.DynamicResolution => s.Settings.ContainsKey(option) && !IsOn(s, option) && IsOn(s with { Settings = s.Settings.With(new Dictionary<Option, string> { [option] = value }) }, option),
+        _ => false,
+    };
+
+    // Null compares as neither more nor less.
+    private static double? Number(Situation s, Option option) => Number(s.Settings.GetValueOrDefault(option));
+    private static double? Number(string? value) => double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
 }

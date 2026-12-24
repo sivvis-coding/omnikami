@@ -90,6 +90,34 @@ public class AdvisorTests
         Assert.Equal("OFF", fix.Set![Option.FrameGeneration]);
     }
 
+    [Fact]
+    public void What_the_game_is_going_to_do_by_itself_the_driver_stops_doing()
+    {
+        var recipe = new Dictionary<Symptom, IReadOnlyList<RecipeStep>> { [Symptom.Blurry] = [new("Pon FSR", "Escala mejor.", new Dictionary<Option, string> { [Option.Upscaler] = "FSR" })] };
+        var s = At(50, Limit.Gpu, Rich with { Recipes = recipe }, Off with { Rsr = new(true, 80), Ris = new(true, 50) }, new(Usual) { [Option.Upscaler] = "OFF" });
+        var advice = Advisor.Advise(s, Symptom.Blurry).Single(a => a.Title == "Pon FSR");
+        Assert.Equal(new DriverState(Rsr: new(false, 80), Ris: new(false, 50)), advice.Driver);
+        Assert.Contains("Escala mejor. Y apaga RSR: el juego ya escala la imagen", advice.Why);
+        Assert.Null(Advisor.Advise(s with { Driver = Off }, Symptom.Blurry).Single(a => a.Title == "Pon FSR").Driver);
+
+        // The same if it is a mod that needs it.
+        var opti = Rich with { Mods = [new("opti", "Opti", "x", "https://example.com", ["b.dll"], Needs: new Dictionary<Option, string> { [Option.Upscaler] = "FSR" })] };
+        var fix = Advisor.Advise(s with { Game = opti, Mods = ["opti"] }, null)[0];
+        Assert.Equal(("FSR", false), (fix.Set![Option.Upscaler], fix.Driver!.Rsr!.Value.On));
+    }
+
+    [Fact]
+    public void A_recipe_does_not_break_the_rules_either()
+    {
+        Situation with(string value, Option option, double fps = 50, string[]? helpers = null) => At(fps, Limit.Gpu, helpers: helpers, game: Rich with
+        {
+            Recipes = new Dictionary<Symptom, IReadOnlyList<RecipeStep>> { [Symptom.Stutter] = [new("Receta", "x", new Dictionary<Option, string> { [option] = value })] },
+        });
+        Assert.Contains("Receta", Titles(with("FSR", Option.FrameGeneration), Symptom.Stutter));
+        Assert.DoesNotContain("Receta", Titles(with("FSR", Option.FrameGeneration, fps: 30), Symptom.Stutter));
+        Assert.DoesNotContain("Receta", Titles(with("FSR", Option.FrameGeneration, helpers: [Helper.LosslessScaling]), Symptom.Stutter));
+    }
+
     [Theory]
     [InlineData(40, "60", true)]    // between steps: the driver limits, the game must cope
     [InlineData(60, "60", false)]

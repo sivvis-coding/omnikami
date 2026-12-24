@@ -165,6 +165,85 @@ public class ProposalTests
     }
 
     [Fact]
-    public void Every_option_has_a_name_that_the_player_understands() =>
-        Assert.Equal(Enum.GetValues<Option>().Except([Option.Preset, Option.DisplayMode, Option.Hdr]).Order(), Proposals.Names.Keys.Order());
+    public void What_was_already_wrong_does_not_get_worse()
+    {
+        // The game generates its own, and so does Lossless Scaling: a third one is out of the question, and one less is welcome.
+        var two = Now with { Helpers = [Helper.LosslessScaling], Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.FrameGeneration] = "FSR" }) };
+        Assert.Contains("Dos a la vez", Refused(two, ("afmf", "sí")));
+        Assert.NotNull(Read(two with { Driver = Off with { Afmf = new(true, 0) } }, ("afmf", "no")));
+        Assert.NotNull(Read(two, ("frameGeneration", "OFF")));
+        // Nor can what a mod forbids be changed for something else that it forbids.
+        var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap>(Game.Settings.Options) { [Option.Upscaler] = new("U", ["OFF", "DLSS", "FSR"], Off: "OFF") } },
+            Mods = [new("opti", "Opti", "x", "https://example.com", ["b.dll"], Needs: new Dictionary<Option, string> { [Option.Upscaler] = "FSR" })] };
+        var modded = Now with { Game = game, Mods = ["opti"] };
+        Assert.Contains("Opti", Refused(modded, ("upscaler", "DLSS")));
+        Assert.Equal("FSR", Read(modded, ("upscaler", "FSR"))!.Set[Option.Upscaler]);
+        Assert.Contains("upscaler: escalador del juego. Vale FSR, y con Opti ningún otro. Ahora OFF.", Proposals.Choices(modded));
+    }
+
+    [Fact]
+    public void A_switch_is_turned_on_only_as_its_folder_says()
+    {
+        var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap>(Game.Settings.Options) { [Option.FrameGeneration] = new("G", ["OFF", "DLSS", "FSR"], On: "FSR", Off: "OFF") } } };
+        Assert.Contains("frameGeneration: generación de fotogramas del juego. Vale OFF, FSR. Ahora OFF.", Proposals.Choices(Now with { Game = game }));
+        Refused(Now with { Game = game }, ("frameGeneration", "DLSS"));
+        // And if it does not say, it can only be turned off.
+        game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap>(Game.Settings.Options) { [Option.FrameGeneration] = new("G", ["0", "17"], Off: "0") } } };
+        var on = Now with { Game = game, Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.FrameGeneration] = "17" }) };
+        Assert.Equal("0", Read(on, ("frameGeneration", "0"))!.Set[Option.FrameGeneration]);
+        var off = on with { Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.FrameGeneration] = "0" }) };
+        Assert.Contains("frameGeneration: generación de fotogramas del juego. Ahora 0. Se cambia en el menú del juego, no desde aquí.", Proposals.Choices(off));
+        Refused(off, ("frameGeneration", "17"));
+    }
+
+    [Fact]
+    public void Less_resolution_may_come_with_another_name()
+    {
+        var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap>
+        {
+            [Option.DynamicResolution] = new("D", ["OFF", "60FPS"], Off: "OFF"), [Option.RenderScaleMin] = new("I", Min: 25, Max: 100), [Option.RenderScaleMax] = new("A", Min: 25, Max: 100),
+        } } };
+        Situation with(string dynamic, string min) => Now with { Game = game, Settings = new Dictionary<Option, string> { [Option.DynamicResolution] = dynamic, [Option.RenderScaleMin] = min, [Option.RenderScaleMax] = "80" } };
+        var cpu = Now.Stats with { Limit = Limit.Cpu };
+        Assert.NotNull(Read(with("OFF", "50"), ("dynamicResolution", "60FPS")));
+        Assert.Contains("El procesador", Refused(with("OFF", "50") with { Stats = cpu }, ("dynamicResolution", "60FPS")));
+        Assert.NotNull(Read(with("60FPS", "50") with { Stats = cpu }, ("dynamicResolution", "OFF")));
+        Assert.Contains("mínima", Refused(with("60FPS", "50"), ("renderScaleMin", "90")));
+        Assert.Contains("mínima", Refused(with("60FPS", "50"), ("renderScaleMax", "40")));
+        Assert.NotNull(Read(with("60FPS", "90"), ("renderScaleMin", "85"))); // it was so already
+    }
+
+    [Fact]
+    public void Says_so_when_there_will_be_two_until_the_game_is_closed()
+    {
+        var two = Now with { Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.FrameGeneration] = "FSR" }) };
+        var swap = Read(two, ("frameGeneration", "OFF"), ("afmf", "sí"))!;
+        Assert.Equal("Hasta que cierres el juego puede ir peor. Ya genera fotogramas el propio juego. Dos a la vez añaden retraso y fallos en la imagen.", Proposals.Mind(swap, two));
+        // Also if what turns it off had been agreed on before.
+        var waiting = Now with { Meanwhile = two.Settings };
+        Assert.StartsWith("Hasta que cierres el juego puede ir peor.", Proposals.Mind(Read(waiting, ("afmf", "sí"))!, waiting));
+        Assert.Empty(Proposals.Mind(Read(null, ("afmf", "sí"))!, Now));
+    }
+
+    [Fact]
+    public void There_are_no_more_changes_than_can_be_seen_at_once()
+    {
+        (string, string)[] five = [("ris", "50"), ("rsr", "sí"), ("shadows", "Q_LOW"), ("renderScale", "75"), ("motionBlur", "0")];
+        Assert.NotNull(Read(null, five));
+        Assert.NotNull(Read(null, [.. five.Skip(1), ("limite", "30")]));
+        Assert.Contains("demasiados", Refused(null, [.. five, ("limite", "30")])); // the limit of the game itself comes along, and that makes seven
+    }
+
+    [Theory]
+    [InlineData("5e1", "50")] [InlineData("50.0", "50")] [InlineData("+50", "50")]
+    public void A_number_is_written_as_a_number(string asked, string written) => Assert.Equal(written, Read(null, ("renderScale", asked))!.Set[Option.RenderScale]);
+
+    [Fact]
+    public void The_same_number_written_in_another_way_is_no_change() => Assert.Null(Read(Now with { Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.Sharpness] = "0.50" }) }, ("sharpness", "0.5")));
+
+    [Fact]
+    public void What_somebody_else_has_written_is_not_repeated_whole() => Assert.InRange(Refused(null, ("shadows", new string('x', 5000))).Length, 60, 160);
+
+    [Fact]
+    public void Every_option_has_a_name_that_the_player_understands() => Assert.Equal(Enum.GetValues<Option>().Order(), Proposals.Names.Keys.Order());
 }

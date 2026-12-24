@@ -33,9 +33,13 @@ public static class Proposals
     // They change the screen that the panel is on, or many things at once, or follow from the limit.
     private static readonly Option[] NotToChoose = [Option.Preset, Option.DisplayMode, Option.Hdr, Option.FrameCap, Option.DynamicFps];
 
+    /// <summary>Lines that fit on the screen: the player has to see all that changes before saying yes.</summary>
+    public const int AtMost = 6;
+
     /// <summary>What the player calls them.</summary>
     public static readonly IReadOnlyDictionary<Option, string> Names = new Dictionary<Option, string>
     {
+        [Option.Preset] = "calidad general", [Option.DisplayMode] = "modo de pantalla", [Option.Hdr] = "HDR",
         [Option.FrameCap] = "límite del propio juego", [Option.DynamicFps] = "velocidad correcta a cualquier FPS",
         [Option.Vsync] = "sincronización vertical", [Option.FrameGeneration] = "generación de fotogramas del juego",
         [Option.Upscaler] = "escalador del juego", [Option.UpscalerQuality] = "calidad del escalador", [Option.Sharpness] = "nitidez del juego",
@@ -67,13 +71,24 @@ public static class Proposals
                 Add(d.Name, d.What, d.Name == "ris" ? "un número de 0 a 100, no" : "sí, no", Say(d.Name, s), s.On ? null : now with { Driver = d.With(s with { On = true }).Or(now.Driver) });
         if (Own(now).Any()) all.Add("Al cerrar el juego:");
         foreach (var (option, map) in Own(now))
-            Add(Name(option), Names[option], Admits(map), now.Settings[option],
-                now.Settings[option] == map.Off && map.Values?.FirstOrDefault(v => v != map.Off) is { } on ? now with { Settings = now.Settings.With(new Dictionary<Option, string> { [option] = on }) } : null);
+        {
+            var (current, values, holder) = (now.Settings[option], Values(option, map), Holder(option, now));
+            if (holder is not null) Add(Name(option), Names[option], $"{holder.Needs![option]}, y con {holder.Name} ningún otro", current, null);
+            else if (values is [var only] && only == current) all.Add($"{Name(option)}: {Names[option]}. Ahora {current}. Se cambia en el menú del juego, no desde aquí.");
+            else Add(Name(option), Names[option], Admits(map, values), current,
+                current == map.Off && values?.FirstOrDefault(v => v != map.Off) is { } on ? now with { Settings = now.Settings.With(new Dictionary<Option, string> { [option] = on }) } : null);
+        }
         return all;
 
         void Add(string name, string what, string admits, string current, Situation? on) =>
             all.Add($"{name}: {what}. " + (on is not null && Advisor.Against(now, on) is { } why ? $"Ahora {current}, y no se puede activar. {why}" : $"Vale {admits}. Ahora {current}."));
     }
+
+    // A switch is turned on in the way that the folder recommends: the others may be for another graphics card. Without one, nobody knows how.
+    private static IReadOnlyList<string>? Values(Option option, OptionMap map) =>
+        map.Off is { } off && (map.On is not null || option == Option.FrameGeneration) ? [.. new[] { off, map.On }.OfType<string>()] : map.Values;
+
+    private static ModInfo? Holder(Option option, Situation now) => now.Game.Mods.FirstOrDefault(m => now.Mods.Contains(m.Id) && m.Needs?.ContainsKey(option) == true);
 
     /// <summary>The limit that the player asks for. It is theirs to choose, so nobody argues with it.</summary>
     /// <param name="fps">Null for none.</param>
@@ -94,12 +109,13 @@ public static class Proposals
             else if (name == "limite" && (no || number is >= GamePlan.LowestTarget and <= GamePlan.HighestTarget)) after = after with { Target = no ? null : number };
             else if (Driver.FirstOrDefault(d => d.Name == name) is { Of: { } of, With: { } with } && of(now.Driver) is { } is_ && (no || (name == "ris" ? number is >= 0 and <= 100 : yes)))
                 driver = with(new(!no, name == "ris" && !no ? number!.Value : is_.Value)).Or(driver);
-            else if (Own(now).FirstOrDefault(o => Name(o.Option) == name) is { Map: { } map } own && map.Allows(value)) set[own.Option] = value;
-            else throw new ProposalException($"«{name}: {value}» no es algo que yo pueda poner aquí.");
+            else if (Own(now).FirstOrDefault(o => Name(o.Option) == name) is { Map: { } map } own && map.Allows(value)
+                     && (Values(own.Option, map)?.Contains(value) != false || Holder(own.Option, now) is not null)) set[own.Option] = Plain(map, value); // whoever holds it has a better reason
+            else throw new ProposalException($"«{(name.Length + value.Length > 60 ? $"{name}: {value}"[..60] + "…" : $"{name}: {value}")}» no es algo que yo pueda poner aquí. Pídelo de otra forma.");
         }
 
         driver = driver.Where(of => of(driver) is { } to && of(now.Driver) is { } from && !to.SameEffect(from));
-        set = set.Where(o => now.Settings[o.Key] != o.Value).ToDictionary();
+        set = set.Where(o => Plain(now.Game.Settings!.Options[o.Key], now.Settings[o.Key]) != o.Value).ToDictionary();
         if (driver == new DriverState() && set.Count == 0 && after.Target == plan.Target) return null;
         if (driver != new DriverState()) after = after with { Driver = driver.Or(plan.Driver ?? new()) };
 
@@ -107,7 +123,8 @@ public static class Proposals
         if (Advisor.Against(now, proposal.On(now)) is { } why) throw new ProposalException(why);
         // A new limit may need the one of the game itself out of the way.
         if (after.Target != plan.Target) foreach (var (option, value) in Advisor.ForLimit(proposal.On(now))) set[option] = value;
-        return proposal;
+        var (atOnce, later) = Changes(proposal, now);
+        return atOnce.Count + later.Count <= AtMost ? proposal : throw new ProposalException("Son demasiados cambios de una vez. Pide menos.");
     }
 
     /// <summary>What would change, for the player: at once, and when the game is closed. In our words, whoever has proposed it.</summary>
@@ -130,6 +147,9 @@ public static class Proposals
         List<string> all = [];
         if (proposal.Set.ContainsKey(Option.DynamicFps)) all.Add("El juego no trae ese límite y necesita un ajuste suyo: hasta que lo cierres puede ir a cámara lenta.");
         else if (proposal.Set.ContainsKey(Option.FrameCap)) all.Add("El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.");
+        // The driver changes at once, and the game not yet.
+        var (then, meanwhile) = (proposal.On(now), now with { Settings = now.Meanwhile ?? now.Settings });
+        if (Advisor.Against(now, then) is null && Advisor.Against(meanwhile, then with { Settings = meanwhile.Settings }) is { } clash) all.Add($"Hasta que cierres el juego puede ir peor. {clash}");
         if (now.Driver.Rsr is { On: false } && proposal.Plan.Driver?.Rsr is { On: true }) all.Add("RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p en pantalla completa.");
         return string.Join(' ', all);
     }
@@ -139,8 +159,12 @@ public static class Proposals
 
     private static string Name(Option option) => char.ToLowerInvariant($"{option}"[0]) + $"{option}"[1..]; // as in the game folders
     private static string Say(string name, Setting s, string unit = "") => !s.On ? "no" : name == "ris" ? $"{s.Value}{unit}" : "sí";
-    private static string Admits(OptionMap map) => map.Values is { } values ? string.Join(", ", values) + (int.TryParse(map.Off, out _) ? $", y {map.Off} es que no" : "")
+    private static string Admits(OptionMap map, IReadOnlyList<string>? values) => values is not null ? string.Join(", ", values) + (int.TryParse(map.Off, out _) ? $", y {map.Off} es que no" : "")
         : string.Create(CultureInfo.InvariantCulture, $"de {map.Min} a {map.Max}{(map.Step is { } step ? $" de {step} en {step}" : "")}");
+
+    // "50.0" and "5e1" are 50.
+    private static string Plain(OptionMap map, string value) =>
+        map.Values is null && double.TryParse(value, CultureInfo.InvariantCulture, out var n) ? n.ToString("0.######", CultureInfo.InvariantCulture) : value;
 
     // --- the values of a game, as somebody would say them ---
 

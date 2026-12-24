@@ -119,7 +119,7 @@ public class TuningTests
         File.WriteAllText(s.SettingsPath, config);
         Say(s, "Ponlo a cuarenta");
         Assert.Contains("cámara lenta", It(s).Text);
-        Assert.Equal(("Al momento: Límite de FPS: 60 → 40 / Al cerrar el juego: Velocidad correcta a cualquier FPS: no → sí", "Aplicar · No"), (Listed(s), Buttons(s)));
+        Assert.Equal(("Al momento: Límite de FPS: 60 → 40 / Al cerrar el juego, en config.ini: Velocidad correcta a cualquier FPS: no → sí", "Aplicar · No"), (Listed(s), Buttons(s)));
         Assert.Equal(new Setting(true, 60), s.Handheld.Amd.State.Cap); // not without knowing that
         Say(s, "Ponlo a treinta");
         Assert.Equal("El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.", It(s).Text);
@@ -136,7 +136,7 @@ public class TuningTests
         using var s = Playing();
         Say(s, "Se ve borroso");
         Assert.Equal("Sube la resolución mínima. Baja demasiado. Está por probar en esta consola.", It(s).Text);
-        Assert.Equal(("Al cerrar el juego: Resolución mínima: 25 % → 67 %", "Aplicar · Otra idea · No"), (Listed(s), Buttons(s)));
+        Assert.Equal(("Al cerrar el juego, en config.ini: Resolución mínima: 25 % → 67 %", "Aplicar · Otra idea · No"), (Listed(s), Buttons(s)));
         s.Shot("tuning-idea");
         Press(s, "Otra idea");
         Assert.Equal("Al momento: RIS: no → 50 %", Listed(s)); // the mod is not something to do from here
@@ -208,7 +208,7 @@ public class TuningTests
         s.Handheld.Voice.Says = "Quiero que se vea mejor aunque pierda FPS";
         s.Press(Pad.A);
         s.Until(() => It(s).Talking);
-        Assert.Equal(("Al momento: RIS: no → 50 % / Al cerrar el juego: Desenfoque de movimiento: sí → no", "Callar"), (Listed(s), It(s).Main.Text));
+        Assert.Equal(("Al momento: RIS: no → 50 % / Al cerrar el juego, en config.ini: Desenfoque de movimiento: sí → no", "Callar"), (Listed(s), It(s).Main.Text));
         s.Until(() => Quiet(s));
         Assert.Equal((Sharper, "Aplicar · Hablar · No"), (It(s).Text, Buttons(s)));
         Assert.Equal(["Te subo la nitidez y quito el desenfoque.", "No te cuesta FPS."], s.Handheld.Mouth.Said);
@@ -447,15 +447,26 @@ public class TuningTests
     [AvaloniaFact]
     public void Everything_that_would_change_is_seen_without_moving_anything()
     {
-        using var s = Playing(claude: true);
-        Proposes(s, """{"para":"fluidez","limite":"40","ris":"50","rsr":"sí","motionBlur":"0","renderScaleMin":"50"}""",
-            "Con el límite a cuarenta irá estable, y con menos resolución la gráfica respira. A cambio se verá algo menos fino, aunque la nitidez del driver lo disimula bastante.");
-        Say(s, "Quiero que vaya fluido aunque se vea un poco peor");
+        // As many as there can be, with the longest names.
+        using var s = Playing(claude: true, game: new("own", file => file != "game.json" ? null : """
+            {"id":"own","name":"Own","steamAppId":1,"exe":"Full.exe","antiCheat":"none","settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{
+              "frameCap":{"key":"Video/Limit","values":["30","60","120"]},"dynamicFps":{"key":"Video/Dynamic","values":["0","1"],"on":"1","off":"0"},
+              "frameGeneration":{"key":"Video/Frames","values":["0","1"],"on":"1","off":"0"},"motionBlur":{"key":"Video/Blur","values":["0","1"],"on":"1","off":"0"},
+              "drawDistance":{"key":"Video/Far","values":["LOWEST","VERY_HIGH"]}}}}
+            """));
+        File.WriteAllText(s.SettingsPath, "[Video]\nLimit=60\nDynamic=0\nFrames=1\nBlur=1\nFar=VERY_HIGH\n");
+        const string all = """ "para":"fluidez","limite":"40","rsr":"sí","frameGeneration":"0","motionBlur":"0","drawDistance":"LOWEST" """;
+        Proposes(s, "{" + all + "}", "Con el límite a cuarenta irá estable, y con menos distancia la gráfica respira. A cambio se verá algo menos fino, aunque casi no lo notarás.");
+        Say(s, "Quiero que vaya fluido aunque se vea un poco peor, que en este sitio no hay quien juegue y ya estoy cansado");
         s.Shot("tuning-long");
-        Assert.Equal(5, It(s).Changes.Sum(c => c.What.Split('\n').Length));
+        Assert.Equal(Proposals.AtMost, It(s).Changes.Sum(c => c.What.Split('\n').Length));
         var card = s.Window!.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("card") && b.IsEffectivelyVisible);
         double Y(Visual v, double at) => v.TranslatePoint(new(0, at), s.Window!)!.Value.Y;
         Assert.True(Y(card, card.Bounds.Height) < Y(s.Focused!, 0));
         Assert.Contains("RSR solo hace algo si", It(s).Text); // which Claude may have forgotten
+
+        Proposes(s, """{"ris":"50",""" + all + "}");
+        Say(s, "Haz todo lo que puedas");
+        Assert.Contains("demasiados cambios", It(s).Text);
     }
 }

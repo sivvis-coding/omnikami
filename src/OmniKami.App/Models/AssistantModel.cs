@@ -242,7 +242,7 @@ public sealed partial class AssistantModel : ObservableObject
         {
             Check(answer); // not a word of it is told before knowing that it can be done
             foreach (var sentence in sentences.Next(answer.Text, whole: false)) ready.Writer.TryWrite(sentence);
-            var changes = proposal is null ? [] : Tuning.ChangesOf(proposal, now!);
+            var changes = proposal is null ? [] : _tuning.ChangesOf(game!, proposal, now!);
             _onScreen(() =>
             {
                 if (!Thinking || stop.IsCancellationRequested) return;

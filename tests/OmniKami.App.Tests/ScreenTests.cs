@@ -150,6 +150,25 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public void What_the_game_is_going_to_do_by_itself_the_driver_stops_doing_with_the_same_button()
+    {
+        using var s = new Stage([new("full", file => file != "game.json" ? null : """
+            {"id":"full","name":"Full","steamAppId":1,"exe":"Full.exe","antiCheat":"none",
+             "settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{"upscaler":{"key":"Video/Scaler","values":["OFF","FSR"],"off":"OFF"}}},
+             "recipes":{"blurry":[{"title":"Pon FSR","why":"Escala mejor.","set":{"upscaler":"FSR"},"source":"https://example.com"}]}}
+            """)]);
+        File.WriteAllText(s.SettingsPath, "[Video]\nScaler=OFF\n");
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60, Driver: new(Rsr: new(true, 80))));
+        s.Show().Press(Pad.A);
+        s.Game.Performance.FeelCommand.Execute("Blurry");
+        var card = s.Game.Performance.Advice.First(a => a.Title == "Pon FSR");
+        Assert.Equal((false, true), (card.InGame, card.NeedsClosedGame));
+        card.ActCommand.Execute(null);
+        Assert.Contains("Scaler=FSR", File.ReadAllText(s.SettingsPath));
+        Assert.False(s.Hub.Saved("full").Plan.Driver!.Rsr!.Value.On);
+    }
+
+    [AvaloniaFact]
     public async Task A_downloaded_mod_is_found_installed_and_removed()
     {
         using var s = new Stage().Show();

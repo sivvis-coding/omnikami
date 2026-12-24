@@ -33,12 +33,14 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
 
     /// <summary>What would change, for the player to say yes or no.</summary>
     public Page Agree(KnownGame game, string title, string text, Proposal proposal, Situation now, Choice? left = null) =>
-        new(title, text, To(game, "Aplicar", () => Carry(game, title, proposal, now)), left, No, ChangesOf(proposal, now), Stands(game));
+        new(title, text, To(game, "Aplicar", () => Carry(game, title, proposal, now)), left, No, ChangesOf(game, proposal, now), Stands(game));
 
-    public static IReadOnlyList<Changes> ChangesOf(Proposal proposal, Situation now)
+    public IReadOnlyList<Changes> ChangesOf(KnownGame game, Proposal proposal, Situation now)
     {
         var (atOnce, later) = Proposals.Changes(proposal, now);
-        return [.. new Changes[] { new("Al momento", string.Join('\n', atOnce)), new("Al cerrar el juego", string.Join('\n', later)) }.Where(c => c.What.Length > 0)];
+        // Game folders are written by anybody, so the player gets to see which file it is.
+        var file = later.Count > 0 ? Path.GetFileName(hub.SettingsOf(game)?.Where) : null;
+        return [.. new Changes[] { new("Al momento", string.Join('\n', atOnce)), new($"Al cerrar el juego, en {file}", string.Join('\n', later)) }.Where(c => c.What.Length > 0)];
     }
 
     /// <summary>Whether the last change has helped. Null while it cannot be told.</summary>
