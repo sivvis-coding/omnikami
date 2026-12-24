@@ -204,6 +204,18 @@ public class GameSessionTests : InFolder
         Assert.Equal((new(true, 90), sameAsOurs ? new(true, 30) : theirs), (_amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public void What_somebody_else_has_changed_is_no_longer_ours_to_put_back(bool nothingNew)
+    {
+        var guard = Guard();
+        guard.Write(new(Ris: new(false, 30))); // it was on
+        _amd.Now = _amd.Now with { Ris = new(true, 30) }; // and they want it,
+        guard.Write(new(Rsr: nothingNew ? _amd.Now.Rsr : new(true, 80)));
+        _amd.Now = _amd.Now with { Ris = new(false, 30) }; // or not
+        Assert.True(guard.Restore());
+        Assert.Equal(new(new(false, 60), new(false, 80), new(false, 30), new(false, 0)), _amd.Now);
+    }
+
     [Fact]
     public void What_could_not_go_back_does_as_soon_as_the_driver_obeys()
     {
@@ -250,6 +262,7 @@ public class GameSessionTests : InFolder
         var before = _amd.Now;
         var s = Session(new(30));
         _amd.HideCap = true;
+        s.SetPlan(new(30, Driver: new(Ris: new(true, 50)))); // whatever is done meanwhile
         s.End();
         Assert.True(Guard().Changed);
         _amd.HideCap = false;
@@ -307,7 +320,7 @@ public class GameSessionTests : InFolder
         var s = Session(new(60));
         _amd.Now = _amd.Now with { Cap = new(true, 50) };
         Play(s, 35, 40);
-        Assert.Equal((50, 60), (_amd.Now.Cap!.Value.Value, s.State.Cap));
+        Assert.Equal((new Setting(true, 50), 50), (_amd.Now.Cap!.Value, s.State.Cap));
         Play(s, 35, 1);
         s.End();
         Assert.Equal(new Setting(true, 50), _amd.Now.Cap); // it was not ours any more
@@ -322,6 +335,7 @@ public class GameSessionTests : InFolder
         {
             Play(s, 60, 6);
             Assert.StartsWith("Otro programa", s.State.Message); // for as long as it is so
+            Assert.Null(s.State.Cap);
         }
         s.SetPlan(Sharp, limit: false);
         Assert.StartsWith("Otro programa", s.State.Message);
@@ -335,7 +349,7 @@ public class GameSessionTests : InFolder
     {
         _amd.Refuse = true;
         var s = Session(new(60));
-        Assert.Equal(("no", "no"), (s.State.Message, s.Failed));
+        Assert.Equal(("no", "no", null), (s.State.Message, s.Failed, s.State.Cap)); // nobody limits it
         Play(s, 50, 6);
         Assert.Equal((50, null, "no"), (Math.Round(s.State.Stats.AvgFps), s.Lately(), s.State.Message));
         _amd.Refuse = false;

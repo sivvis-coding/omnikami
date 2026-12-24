@@ -138,13 +138,13 @@ public sealed unsafe class Adlx : IAmdDriver
 
     private static void Check(int r, string what)
     {
-        if (!Ok(r)) throw new DriverException($"El driver de AMD no deja {what} (código {r}).");
+        if (!Ok(r)) throw new DriverException($"El driver de AMD no me deja {what}. Prueba otra vez y, si sigue igual, reinicia la consola. Detalle técnico: ADLX {r}.");
     }
 
     private nint Own(nint o) { if (o != 0) _owned.Add(o); return o; }
 
     private static nint Get(nint o, int slot) =>
-        TryGet(o, slot) is var p and not 0 ? p : throw new DriverException($"El driver de AMD no responde (función {slot}).");
+        TryGet(o, slot) is var p and not 0 ? p : throw new DriverException($"El driver de AMD no responde. Reinicia la consola y, si sigue igual, actualízalo desde Armoury Crate. Detalle técnico: función {slot}.");
 
     private static nint TryGet(nint o, int slot)
     {

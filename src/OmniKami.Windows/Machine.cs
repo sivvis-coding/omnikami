@@ -58,12 +58,16 @@ public static partial class Machine
 
     private static string? DriverVersion(string gpuName)
     {
-        using var cards = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
-        foreach (var name in cards?.GetSubKeyNames().Where(n => n.All(char.IsDigit)) ?? [])
+        try
         {
-            using var card = cards!.OpenSubKey(name);
-            if (card?.GetValue("DriverDesc") as string == gpuName) return card.GetValue("DriverVersion") as string;
+            using var cards = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+            foreach (var name in cards?.GetSubKeyNames().Where(n => n.All(char.IsDigit)) ?? [])
+            {
+                using var card = cards!.OpenSubKey(name);
+                if (card?.GetValue("DriverDesc") as string == gpuName) return card.GetValue("DriverVersion") as string;
+            }
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { } // no reason to stop measuring
         return null;
     }
 

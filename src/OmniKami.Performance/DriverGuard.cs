@@ -26,19 +26,19 @@ public sealed class DriverGuard(IAmdDriver driver, string undoFile)
         {
             var now = driver.Read();
             var change = wanted.Where(of => of(wanted) is { } w && of(now) is { } n && !w.SameEffect(n));
+            var undo = SafeFile.Read<Undo>(undoFile) ?? new(new(), new());
+            // What is not as we left it somebody else has chosen since. That is what they will want back, even if they end up with ours.
+            var ours = undo.After.Where(of => of(now) is not { } its || of(undo.After) is { } left && its.SameEffect(left));
+            var next = new Undo(undo.Before.Only(ours).Or(now.Only(change)), change.Or(ours));
+            if (next != undo) SafeFile.Write(undoFile, next);
             if (change != new DriverState())
             {
-                var undo = SafeFile.Read<Undo>(undoFile) ?? new(new(), new());
-                // If it is not what we left, somebody else chose it, and that is what they will want back.
-                var theirs = now.Where(of => of(change) is not null && !(of(undo.After) is { } ours && of(now) is { } its && its.SameEffect(ours)));
-                var before = theirs.Or(undo.Before);
-                SafeFile.Write(undoFile, new Undo(before, change.Or(undo.After)));
                 try { driver.Write(change); }
                 catch (DriverException)
                 {
                     // Part of it, or nothing, was done. What the driver has now is what we left there.
                     var left = driver.Read().Only(change);
-                    SafeFile.Write(undoFile, new Undo(before, left.Or(change).Or(undo.After)));
+                    SafeFile.Write(undoFile, next with { After = left.Or(next.After) });
                     _left = left.Or(_left);
                     throw;
                 }

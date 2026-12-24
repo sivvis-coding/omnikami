@@ -15,7 +15,7 @@ public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState?
     public GamePlan And(DriverState driver) => this with { Driver = driver.Or(Driver ?? new()) };
 }
 
-/// <param name="Cap">Limit in force right now. Lower than the target if the game could not hold it.</param>
+/// <param name="Cap">Limit in force right now, whoever has put it. Lower than the target if the game could not hold it.</param>
 /// <param name="Message">Last thing worth telling the player, or empty.</param>
 public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message);
 
@@ -225,7 +225,13 @@ public sealed class GameSession
             Limiter.Nobody => _failed!,
             _ => "",
         };
-        State = new(stats, _plan, _keeper.Cap, _message.Length > 0 ? _message : why);
+        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why);
         Changed?.Invoke(State);
+
+        int? Theirs()
+        {
+            try { return _driver?.ReadCap() is { On: true } cap ? cap.Value : null; }
+            catch (DriverException) { return null; }
+        }
     }
 }
