@@ -8,10 +8,10 @@ public class GameSessionTests
         public List<DriverState> Writes = [];
         public bool Refuse;
         public int? RefuseCap;
-        public bool HideCap;
+        public bool HideCap, HideRis, Deaf;
         public string GpuName => "Fake";
         public IReadOnlyList<string> Problems => [];
-        public DriverState Read() => HideCap ? Now with { Cap = null } : Now;
+        public DriverState Read() => Deaf ? throw new DriverException("deaf") : Now with { Cap = HideCap ? null : Now.Cap, Ris = HideRis ? null : Now.Ris };
         public (int, int) CapRange() => (15, 1000);
         public void Write(DriverState w) { if (Refuse || w.Cap is { } c && c.Value == RefuseCap) throw new DriverException("no"); Writes.Add(w); Now = w.Or(Now); }
         public void Dispose() { }
@@ -19,12 +19,13 @@ public class GameSessionTests
 
     private readonly string _dir = Directory.CreateTempSubdirectory("ok").FullName;
     private readonly FakeDriver _amd = new();
+    private bool _onBattery;
     private DriverGuard Guard() => new(_amd, Path.Combine(_dir, "undo.json"));
     private SessionLog Log => new(Path.Combine(_dir, "log.jsonl"));
 
     private GameSession Session(GamePlan plan, DriverGuard? guard = null)
     {
-        var s = new GameSession("G", plan, guard ?? Guard(), Log, () => new(false, "", "", 0, false, 0, _amd.Now, [], [], null));
+        var s = new GameSession("G", plan, guard ?? Guard(), Log, () => new(_onBattery, "", "", 0, false, 0, _amd.Read(), [], [], null));
         s.Start();
         return s;
     }
@@ -46,17 +47,32 @@ public class GameSessionTests
         Assert.False(Guard().Changed);
     }
 
+    private static readonly GamePlan Sharp = new(60, Driver: new(Ris: new(true, 50)));
+
     [Fact]
-    public void Turning_on_an_option_keeps_the_limit_that_was_found_and_a_new_target_starts_again()
+    public void Changing_something_else_leaves_the_limit_where_it_was()
     {
         var s = Session(new(60));
         Play(s, 47, 21);
-        s.SetPlan(new(60, Driver: new(Ris: new(true, 50))));
-        Assert.Equal(40, s.State.Cap);
-        Assert.Equal(new Setting(true, 40), _amd.Now.Cap);
-        Assert.Equal(new Setting(true, 50), _amd.Now.Ris);
-        s.SetPlan(new(45));
+        s.SetPlan(Sharp, limit: false);
+        Assert.Equal((40, new Setting(true, 40), new Setting(true, 50)), (s.State.Cap, _amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
+        s.SetPlan(new(60), limit: false, back: true);
+        Assert.Equal((40, new Setting(true, 40), new Setting(true, 30)), (s.State.Cap, _amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
+        s.SetPlan(new(45), limit: false); // unless it is the limit
         Assert.Equal((45, 0), (s.State.Cap, s.State.Stats.Frames));
+    }
+
+    [Fact]
+    public void The_limit_of_another_program_is_only_taken_back_when_the_player_asks_for_one()
+    {
+        var s = Session(new(60));
+        _amd.Now = _amd.Now with { Cap = new(true, 90) };
+        Play(s, 80, 6);
+        s.SetPlan(Sharp, limit: false);
+        s.SetPlan(new(60), limit: false, back: true);
+        Assert.Equal((new Setting(true, 90), false), (_amd.Now.Cap!.Value, s.Settled));
+        s.SetPlan(new(60));
+        Assert.Equal((new Setting(true, 60), true), (_amd.Now.Cap!.Value, s.Settled));
     }
 
     [Fact]
@@ -65,12 +81,91 @@ public class GameSessionTests
         var s = Session(new(60, Auto: false));
         Play(s, 47, 21);
         s.SetPlan(new(60, Auto: false)); // nothing changes
-        Assert.Equal(47, s.WithThisPlan.AvgFps, 0);
+        Assert.Equal(47, s.WithThis.AvgFps, 0);
         s.SetPlan(new(40, Auto: false));
-        Assert.Equal(0, s.WithThisPlan.Frames);
+        Assert.Equal(0, s.WithThis.Frames);
         Play(s, 40, 11);
-        Assert.Equal(40, s.WithThisPlan.AvgFps, 0);
+        Assert.Equal(40, s.WithThis.AvgFps, 0);
         Assert.InRange(s.Overall.AvgFps, 41, 46);
+        s.SetPlan(new(60, Auto: false), limit: false, back: true);
+        Assert.Equal(47, s.WithThis.AvgFps, 0); // taken back, what was measured before is about how it is now
+        s.SetPlan(new(60, Auto: false), limit: false); // it was not as the plan says, or nobody would be asking for the same
+        Assert.Equal(0, s.WithThis.Frames);
+    }
+
+    [Fact]
+    public void Each_limit_is_measured_by_itself()
+    {
+        var s = Session(new(60));
+        Play(s, 47, 16); // three windows, and it comes down
+        Play(s, 40, 136);
+        var lately = s.Lately()!;
+        Assert.Equal((60, 40, 2), (lately.Wanted, lately.Cap, lately.Minutes.Count)); // whole ones
+        Assert.All(lately.Minutes, m => Assert.Equal((40, 60), (Math.Round(m.AvgFps), Math.Round(m.Seconds))));
+    }
+
+    [Fact]
+    public void It_is_too_soon_to_tell_while_the_limit_is_about_to_go_up()
+    {
+        var s = Session(new(60));
+        Play(s, 47, 16);
+        Assert.True(s.Settled);
+        for (int i = 0; i < 40 * 20; i++) s.Add(new("g", 1, 25, 5, 8, false)); // it could do 125
+        Assert.Equal((40, false), (s.State.Cap, s.Settled));
+        for (int i = 0; i < 40 * 50; i++) s.Add(new("g", 1, 25, 5, 8, false));
+        Assert.Equal((60, true), (s.State.Cap, s.Settled));
+    }
+
+    [Fact]
+    public void Without_the_charger_it_starts_again_from_nothing()
+    {
+        var s = Session(new(60, Auto: false));
+        Play(s, 55, 200);
+        Assert.Equal((3, false), (s.Lately()!.Minutes.Count, s.Lately()!.Conditions.OnBattery));
+        _onBattery = true;
+        Play(s, 40, 130); // it takes a minute at most to notice
+        Assert.All(s.Lately()!.Minutes, m => Assert.Equal(40, m.AvgFps, 0));
+        Assert.Equal((1, true), (s.Lately()!.Minutes.Count, s.Lately()!.Conditions.OnBattery));
+        _onBattery = false;
+        Assert.Empty(s.Lately()!.Minutes);
+    }
+
+    [Fact]
+    public void A_driver_that_does_not_answer_is_no_reason_to_stop_measuring()
+    {
+        _amd.Deaf = true;
+        var s = Session(new(null));
+        Play(s, 50, 70);
+        Assert.Equal((50, null), (Math.Round(s.State.Stats.AvgFps), s.Lately()));
+        _amd.Deaf = false;
+        Assert.Single(s.Lately()!.Minutes);
+        _amd.Deaf = true;
+        Assert.Single(s.Lately()!.Minutes); // as far as anybody knows, nothing has changed
+    }
+
+    [Fact]
+    public void An_option_that_cannot_be_read_does_not_stop_the_rest()
+    {
+        var s = Session(Sharp);
+        _amd.HideRis = true;
+        s.SetPlan(new(60), limit: false, back: true);
+        Assert.Contains("El driver no me deja leer", s.Failed);
+        Play(s, 47, 21);
+        Assert.Equal(new Setting(true, 40), _amd.Now.Cap);
+        _amd.HideRis = false;
+        s.SetPlan(new(60), limit: false, back: true);
+        Assert.Equal((null, new Setting(true, 30)), (s.Failed, _amd.Now.Ris!.Value));
+    }
+
+    [Theory]
+    [InlineData(true)] [InlineData(false)]
+    public void Of_a_plan_only_what_is_still_so_is_left(bool all)
+    {
+        var plan = new GamePlan(60, true, new(Ris: new(true, 50), Afmf: new(true, 0)));
+        Assert.Equal(plan, plan.Still(new(Ris: new(true, 50), Afmf: new(true, 0))));
+        Assert.Equal(plan, plan.Still(new())); // nobody knows
+        Assert.Equal(all ? plan with { Driver = null } : plan with { Driver = new(Afmf: new(true, 0)) }, plan.Still(new(Ris: new(true, 40), Afmf: new(!all, 0))));
+        Assert.Equal(new(60), new GamePlan(60).Still(new(Ris: new(true, 50))));
     }
 
     [Fact]
@@ -172,9 +267,13 @@ public class GameSessionTests
     {
         _amd.Refuse = true;
         var s = Session(new(60));
-        Assert.Equal("no", s.State.Message);
+        Assert.Equal(("no", "no"), (s.State.Message, s.Failed));
         Play(s, 50, 6);
-        Assert.Equal(50, s.State.Stats.AvgFps, 0);
+        Assert.Equal((50, false), (Math.Round(s.State.Stats.AvgFps), s.Settled));
+        Assert.DoesNotContain("Otro programa", s.State.Message);
+        _amd.Refuse = false;
+        s.SetPlan(new(60), limit: false);
+        Assert.Equal((null, new Setting(true, 60)), (s.Failed, _amd.Now.Cap!.Value));
     }
 
     [Fact]

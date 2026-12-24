@@ -12,13 +12,20 @@ public sealed record Advice(
     string? ModId = null, bool Tested = false);
 
 /// <param name="Settings">The game's options, counting as done what waits for it to be closed. Empty if unknown.</param>
-/// <param name="Target">FPS the player wants; null means as many as possible.</param>
+/// <param name="Plan">What the player wants, as far as it is still so.</param>
 /// <param name="Helpers">Other scaling programs that are open.</param>
 /// <param name="Mods">Ids of the installed mods.</param>
 /// <param name="Meanwhile">The game's options until it is closed, when something waits for that.</param>
 public sealed record Situation(
-    GameProfile Game, FrameStats Stats, DriverState Driver, IReadOnlyDictionary<Option, string> Settings, int? Target,
-    IReadOnlyList<string> Helpers, IReadOnlyList<string> Mods, IReadOnlyDictionary<Option, string>? Meanwhile = null);
+    GameProfile Game, FrameStats Stats, DriverState Driver, IReadOnlyDictionary<Option, string> Settings, GamePlan Plan,
+    IReadOnlyList<string> Helpers, IReadOnlyList<string> Mods, IReadOnlyDictionary<Option, string>? Meanwhile = null)
+{
+    /// <summary>FPS the player wants; null means as many as possible.</summary>
+    public int? Target => Plan.Target;
+
+    /// <summary>The same with another limit.</summary>
+    public Situation At(int? fps) => this with { Plan = Plan with { Target = fps } };
+}
 
 /// <summary>
 /// Decides what to recommend and in which order. The general rules live here and work for any game;

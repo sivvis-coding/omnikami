@@ -16,11 +16,11 @@ public class TuningTests
     private const string Sharper = "Te subo la nitidez y quito el desenfoque. No te cuesta FPS.";
 
     /// <summary>On its tab, beside a game that has been going for a while.</summary>
-    private static Stage Playing(bool claude = false, double seconds = 70, GameFolder? game = null, bool driver = true)
+    private static Stage Playing(bool claude = false, double seconds = 210, GameFolder? game = null, bool driver = true, bool auto = false)
     {
         var s = new Stage(game is null ? null : [game]);
         if (!driver) s.Handheld.Driver = null;
-        s.Hub.SetPlan(s.Hub.Games.First(g => g.Folder?.EndsWith("Full") == true), new(60, Auto: false));
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Folder?.EndsWith("Full") == true), new(60, Auto: auto)); // the pretend game cannot hold them, so it would be lowered to 40
         s.StartGame("Full");
         Play(s, seconds);
         SafeFile.Write(Path.Combine(s.Handheld.DataFolder, "assistant.json"), new AssistantChoice(Agreed: claude));
@@ -56,6 +56,7 @@ public class TuningTests
 
     private static string Buttons(Stage s) => string.Join(" · ", new[] { It(s).Main, It(s).Left, It(s).Right }.OfType<Choice>().Select(c => c.Text));
     private static string Listed(Stage s) => string.Join(" / ", It(s).Changes.Select(c => $"{c.When}: {c.What.Replace("\n", ", ")}"));
+    private static (int Cap, int? Ris) Driver(Stage s) => (s.Handheld.Amd.State.Cap!.Value.Value, s.Handheld.Amd.State.Ris is { On: true } ris ? ris.Value : null);
     private static void Proposes(Stage s, string what, string text = Sharper) => s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering($"<propuesta>{what}</propuesta>{text}");
 
     [AvaloniaFact]
@@ -240,7 +241,7 @@ public class TuningTests
         using var s = Playing(claude: true);
         s.Handheld.Capable = 30;
         s.Hub.SetPlan(s.Widget.Game!.Game, new(null, Auto: false));
-        foreach (var f in s.Handheld.Play(300)) s.Hub.Session!.Add(f);
+        Play(s, 70);
         var (driver, saved) = (s.Handheld.Amd.State, s.Hub.Saved("full"));
         Proposes(s, what);
         Say(s, "Haz algo con esto");
@@ -343,14 +344,19 @@ public class TuningTests
         Assert.Equal(1, s.Handheld.Voice.TimesOpened);
     }
 
-    [AvaloniaTheory, InlineData(true), InlineData(false)]
-    public void Tells_whether_it_has_helped_when_the_panel_comes_out(bool helps)
+    [AvaloniaTheory]
+    [InlineData(false, 60, "Va más fluido", "Antes: 48 FPS")]
+    [InlineData(false, 40, "No ha mejorado", "Antes: 48 FPS")]
+    [InlineData(true, 75, "Va más fluido", "He podido subir el límite de 40 a 60.\nAntes: 40 FPS")]
+    [InlineData(true, 35, "Ya no aguanta 40", "He bajado el límite a 30 para que vaya estable. Puede ser por el cambio o por la zona del juego.\nAntes: 40 FPS")]
+    public void Tells_whether_it_has_helped_when_the_panel_comes_out(bool auto, double fps, string title, string text)
     {
-        using var s = Playing();
+        bool helps = fps > 48;
+        using var s = Playing(auto: auto);
         Say(s, "Va a tirones");
         Assert.Equal("Al momento: RSR: no → sí", Listed(s));
         Press(s, "Aplicar");
-        Assert.Equal("Hecho. RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p en pantalla completa. Juega un par de minutos, vuelve a abrirme y te digo si ha mejorado.", It(s).Text);
+        Assert.Equal("Hecho. RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p en pantalla completa. Juega unos minutos, vuelve a abrirme y te digo si ha mejorado.", It(s).Text);
         s.Handheld.Mouth.Said.Clear();
         s.Press(Pad.RB); // the FPS
         s.Toggle();
@@ -358,14 +364,14 @@ public class TuningTests
         s.Toggle();
         Assert.True(s.Widget.OnPerformance); // too soon
         s.Toggle();
-        s.Handheld.Capable = helps ? 60 : 40;
+        s.Handheld.Capable = fps;
         s.Hub.Session!.Away();
-        Play(s, 200);
+        Play(s, 300);
         s.Toggle();
         Assert.Equal((true, "Lo que cambiaste: RSR: no → sí"), (s.Widget.OnAssistant, Listed(s)));
-        Assert.Equal(helps ? ("Va más fluido", "Me lo quedo · Deshacer") : ("No ha mejorado", "Deshacer · Me lo quedo"), (It(s).Title, Buttons(s)));
-        Assert.StartsWith("Antes: 48 FPS", It(s).Text);
-        s.Shot(helps ? "tuning-better" : "tuning-worse");
+        Assert.Equal((title, helps ? "Me lo quedo · Deshacer" : "Deshacer · Me lo quedo"), (It(s).Title, Buttons(s)));
+        Assert.StartsWith(text, It(s).Text);
+        s.Shot($"tuning-verdict-{fps}");
         Assert.Empty(s.Handheld.Mouth.Said); // nobody has asked for it to be read
 
         // Whoever came for something else is not taken there again.
@@ -383,15 +389,165 @@ public class TuningTests
     [AvaloniaFact]
     public void Does_not_promise_to_tell_what_it_cannot_measure()
     {
-        using var s = Playing(seconds: 0);
+        using var s = Playing(seconds: 170); // almost
         Say(s, "Se ve borroso");
         Press(s, "Otra idea");
         Press(s, "Aplicar");
-        Assert.Equal("Hecho.", It(s).Text);
+        Assert.Equal("Hecho. No podré decirte si mejora, porque aún no sé bien cómo iba.", It(s).Text);
         s.Handheld.Allowed = Permission.Missing;
         Say(s, "Se ve borroso");
         Press(s, "Aplicar");
         Assert.EndsWith("falta el permiso para medir, que está en la pestaña FPS.", It(s).Text);
+    }
+
+    [AvaloniaFact]
+    public void The_verdict_goes_with_what_has_been_measured_until_now()
+    {
+        using var s = Playing();
+        Say(s, "Va a tirones");
+        Press(s, "Aplicar");
+        s.Toggle();
+        Play(s, 200);
+        s.Toggle();
+        Assert.Equal("No noto diferencia", It(s).Title);
+        s.Toggle();
+        s.Handheld.Capable = 60;
+        Play(s, 600);
+        s.Toggle();
+        Assert.Equal("Va más fluido", It(s).Title);
+        s.Handheld.OnBattery = true;
+        s.Toggle();
+        Play(s, 250);
+        s.Toggle();
+        Assert.Equal(("No puedo compararlo", "Me lo quedo · Deshacer"), (It(s).Title, Buttons(s)));
+        Assert.StartsWith("Ahora juegas con batería y antes con el cargador.", It(s).Text);
+        s.Shot("tuning-verdict-battery");
+    }
+
+    // --- what others do meanwhile, or the driver does not do ---
+
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public void What_somebody_else_has_turned_off_is_turned_on_again_and_the_limit_stays(bool auto)
+    {
+        using var s = Playing(claude: true, auto: auto);
+        int cap = auto ? 40 : 60;
+        Proposes(s, """{"para":"imagen","ris":"50"}""");
+        for (int i = 0; i < 2; i++)
+        {
+            Say(s, "Haz algo con esto");
+            Assert.Equal("Al momento: RIS: no → 50 %", Listed(s));
+            Press(s, "Aplicar");
+            Assert.StartsWith("Hecho.", It(s).Text);
+            Assert.Equal((cap, 50), Driver(s));
+            if (i == 0) s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) }; // in the panel of AMD
+        }
+        Press(s, "Deshacer");
+        Assert.Equal((cap, null), Driver(s));
+    }
+
+    [AvaloniaFact]
+    public void What_somebody_else_has_turned_off_is_not_turned_on_because_of_something_else()
+    {
+        using var s = Playing(claude: true);
+        Proposes(s, """{"para":"imagen","ris":"50"}""");
+        Say(s, "Haz algo con esto");
+        Press(s, "Aplicar");
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
+        Proposes(s, """{"para":"imagen","motionBlur":"0"}""");
+        Say(s, "Haz algo con esto");
+        Assert.Equal("Al cerrar el juego, en config.ini: Desenfoque de movimiento: sí → no", Listed(s));
+        Press(s, "No");
+        foreach (var (words, cap) in new[] { ("Ponlo a sesenta", 60), ("Ponlo a cuarenta", 40), ("Ponlo a sesenta", 60) }) // the one there is, and others
+        {
+            Say(s, words);
+            Assert.Equal((cap, null), Driver(s));
+            s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
+        }
+        s.Press(Pad.RB);
+        s.Widget.Game!.Performance.Advice.First(a => a.Advice.Driver?.Rsr is not null).ActCommand.Execute(null);
+        Assert.Equal((60, null, true), (Driver(s).Cap, Driver(s).Ris, s.Handheld.Amd.State.Rsr!.Value.On));
+        s.Widget.Game.Performance.PickCommand.Execute("30");
+        Assert.Equal((30, null, true), (Driver(s).Cap, Driver(s).Ris, s.Handheld.Amd.State.Rsr!.Value.On));
+    }
+
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public void Nothing_but_the_limit_moves_the_limit(bool theirs)
+    {
+        using var s = Playing(claude: true, auto: true);
+        if (theirs)
+        {
+            s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) };
+            Play(s, 6);
+            Assert.False(s.Hub.Session!.Settled); // it has noticed
+        }
+        int cap = theirs ? 90 : 40;
+        foreach (var what in new[] { """{"para":"imagen","ris":"50"}""", """{"para":"imagen","motionBlur":"0"}""" })
+        {
+            Proposes(s, what);
+            Say(s, "Haz algo con esto");
+            Press(s, "Aplicar");
+            Assert.Equal(cap, Driver(s).Cap);
+            Press(s, "Deshacer");
+            Assert.Equal(("Como estaba.", cap), (It(s).Text, Driver(s).Cap));
+        }
+        s.Press(Pad.RB);
+        s.Widget.Game!.Performance.Advice.First(a => a.Advice.Driver?.Rsr is not null).ActCommand.Execute(null);
+        Assert.Equal(cap, Driver(s).Cap);
+        s.Press(Pad.LB);
+        Say(s, "Déjalo como estaba");
+        Press(s, "Deshacer todo");
+        Assert.Equal((cap, false), (Driver(s).Cap, s.Handheld.Amd.State.Rsr!.Value.On));
+        Say(s, "Ponlo a sesenta");
+        Assert.Equal(60, Driver(s).Cap);
+    }
+
+    [AvaloniaFact]
+    public void What_the_driver_did_not_do_is_not_judged_and_can_be_tried_again()
+    {
+        using var s = Playing();
+        Say(s, "Va a tirones");
+        s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
+        Press(s, "Aplicar");
+        Assert.Equal(("El driver de AMD no contesta.", false), (It(s).Text, s.Handheld.Amd.State.Rsr!.Value.On));
+        s.Handheld.Amd.Changing = () => { }; // it is well again
+        s.Toggle();
+        Play(s, 200);
+        s.Toggle();
+        Assert.DoesNotContain("Lo que cambiaste", Listed(s));
+        Say(s, "Va a tirones");
+        Assert.Equal("Al momento: RSR: no → sí", Listed(s));
+        Press(s, "Aplicar");
+        Assert.Equal((true, true), (It(s).Text.StartsWith("Hecho."), s.Handheld.Amd.State.Rsr!.Value.On));
+    }
+
+    [AvaloniaTheory, InlineData(0), InlineData(1)] // nothing of it, or only a part
+    public void Going_back_is_not_said_to_be_done_until_the_driver_obeys(int obeys)
+    {
+        using var s = Playing();
+        Say(s, "Ponlo a cuarenta");
+        for (int i = 0; i < 2; i++)
+        {
+            int left = obeys;
+            s.Handheld.Amd.Changing = () => { if (left-- == 0) throw new DriverException("El driver de AMD no contesta."); };
+            Press(s, "Deshacer");
+            Assert.Equal(("El driver de AMD no contesta.", "Hablar · Deshacer"), (It(s).Text, Buttons(s)));
+        }
+        s.Handheld.Amd.Changing = () => { };
+        Press(s, "Deshacer");
+        Assert.Equal(("Como estaba.", new Setting(true, 60)), (It(s).Text, s.Handheld.Amd.State.Cap!.Value));
+    }
+
+    [AvaloniaFact]
+    public void What_could_not_be_written_down_is_offered_again()
+    {
+        using var s = Playing();
+        Say(s, "Ponlo a cuarenta");
+        var full = Directory.CreateDirectory(Path.Combine(s.Handheld.DataFolder, "games.json.omnikami")); // as if the disk were
+        Press(s, "Deshacer");
+        Assert.Equal(("No ha podido ser", "Hablar · Deshacer", new Setting(true, 40)), (It(s).Title, Buttons(s), s.Handheld.Amd.State.Cap!.Value));
+        full.Delete();
+        Press(s, "Deshacer");
+        Assert.Equal(("Como estaba.", new Setting(true, 60)), (It(s).Text, s.Handheld.Amd.State.Cap!.Value));
     }
 
     [AvaloniaFact]

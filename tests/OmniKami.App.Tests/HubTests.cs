@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using OmniKami.App.Models;
 using OmniKami.Games;
 using OmniKami.Performance;
 using OmniKami.Windows;
@@ -24,7 +25,7 @@ public class HubTests
     private static SavedGame Agree(Stage s, params (string Name, string Value)[] asked)
     {
         var now = s.Hub.SituationOf(Full(s.Hub), Assert.Fail);
-        return s.Hub.Carry(Full(s.Hub), Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now, s.Hub.Saved("full").Plan)!, now);
+        return s.Hub.Carry(Full(s.Hub), Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now)!, now);
     }
 
     private static void Play(Stage s, double seconds) { foreach (var f in s.Handheld.Play(seconds)) s.Hub.Session!.Add(f); }
@@ -153,17 +154,17 @@ public class HubTests
         using var s = Playing();
         var game = Full(s.Hub);
         s.Handheld.Capable = 45;
-        Play(s, 70);
+        Play(s, 190);
         Agree(s, ("para", "fluidez"), ("ris", "50"), ("renderScaleMin", "50"));
         Close(s);
         s.StartGame("Full");
-        Play(s, 70);
+        Play(s, 190);
         s.Hub.Keep(game);
         Agree(s, ("para", "fluidez"), ("limite", "30"), ("ris", "80"), ("motionBlur", "0"), ("renderScaleMin", "25"));
         Close(s);
         s.StartGame("Full");
         s.Handheld.Capable = 20;
-        Play(s, 70);
+        Play(s, 190);
         Assert.False(s.Hub.Judge(game)!.Good);
         Assert.Equal(4, s.Hub.Saved("full").Trial!.What.Count);
 
@@ -252,13 +253,13 @@ public class HubTests
         using var s = Playing();
         var game = Full(s.Hub);
         s.Handheld.Capable = 45;
-        Play(s, 70);
+        Play(s, 190);
         Agree(s, ("para", "fluidez"), ("limite", "30"));
-        Play(s, 50);
+        Play(s, 170);
         Assert.Null(s.Hub.Judge(game));
         Agree(s, ("para", "fluidez"), ("limite", "no"));
         s.Handheld.Capable = 70;
-        Play(s, 70);
+        Play(s, 190);
         Assert.Equal("Antes: 45 FPS, 45 en los peores momentos y 0 tirones por minuto.\nAhora: 70 FPS, 70 en los peores momentos y 0 tirones por minuto.", s.Hub.Judge(game)!.Text);
         s.Hub.Keep(game);
         Assert.Null(s.Hub.Judge(game));
@@ -270,18 +271,54 @@ public class HubTests
         using var s = Playing();
         var game = Full(s.Hub);
         s.Handheld.Capable = 40;
-        Play(s, 70);
+        Play(s, 190);
         Agree(s, ("para", "fluidez"), ("motionBlur", "0"));
-        Play(s, 70);
+        Play(s, 190);
         Assert.Null(s.Hub.Judge(game));
         Close(s);
         Assert.Null(s.Hub.Judge(game));
         s.StartGame("Full");
         s.Handheld.Capable = 50;
-        Play(s, 70);
+        Play(s, 190);
         Assert.Equal("Va más fluido", s.Hub.Judge(game)?.Title);
         s.Hub.SetPlan(game, new(30)); // now it runs in another way, because the player wants to
-        Play(s, 70);
+        Play(s, 190);
+        Assert.Null(s.Hub.Judge(game));
+    }
+
+    [AvaloniaFact]
+    public void Starting_the_app_again_is_no_reason_to_forget_what_it_was_to_tell()
+    {
+        using var s = Playing();
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("ris", "50"), ("motionBlur", "0"));
+        Close(s);
+        s.Hub.Dispose();
+        using var again = new GameHub(s.Handheld, [Stage.Full]);
+        s.Handheld.Running.Add(new(9, Path.Combine(s.GameFolder, "bin", "Full.exe"), 1, true, true));
+        again.Tick();
+        s.Handheld.Capable = 38;
+        foreach (var f in s.Handheld.Play(190)) again.Session!.Add(f);
+        Assert.Equal((false, "No ha mejorado"), again.Judge(Full(again)) is { } o ? (o.Good, o.Title) : default);
+        again.TakeBack(Full(again));
+        Assert.Equal((new GamePlan(60, Auto: false), "1"), (again.Saved("full").Plan, again.Saved("full").Later![Option.MotionBlur]));
+    }
+
+    [AvaloniaFact]
+    public void What_the_player_changes_by_hand_is_not_blamed_on_the_last_change()
+    {
+        using var s = Playing();
+        var game = Full(s.Hub);
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("motionBlur", "0"));
+        Close(s);
+        var window = new GameModel(s.Hub, game, _ => { });
+        window.Performance.FeelCommand.Execute("Blurry");
+        window.Performance.Advice.First(a => a.Title == "Sube la resolución mínima").ActCommand.Execute(null);
+        Assert.Contains("Scale=67", Read(s));
+        s.StartGame("Full");
+        s.Handheld.Capable = 30; // because of the resolution
+        Play(s, 190);
         Assert.Null(s.Hub.Judge(game));
     }
 }

@@ -7,6 +7,15 @@ namespace OmniKami.Performance;
 public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState? Driver = null)
 {
     public const int LowestTarget = 20, HighestTarget = 120;
+
+    /// <summary>What is left of it: without the driver options that are no longer as it says, because somebody else has changed them or the driver did not obey.</summary>
+    public GamePlan Still(DriverState now)
+    {
+        var left = Driver?.Where(of => of(Driver) is not { } ours || of(now) is not { } its || its.SameEffect(ours));
+        return this with { Driver = left == new DriverState() ? null : left };
+    }
+
+    public GamePlan And(DriverState driver) => this with { Driver = driver.Or(Driver ?? new()) };
 }
 
 /// <param name="Cap">Limit in force right now. Lower than the target if the game could not hold it.</param>
@@ -27,13 +36,19 @@ public sealed class GameSession
     private readonly DateTimeOffset _start;
     private readonly Lock _lock = new();
     private readonly FrameWindows _windows = new();
-    private readonly List<FrameStats> _history = [];
-    private int _before; // how many of them are from another plan
+    private readonly List<((GamePlan, int?, Limiter, int) With, FrameStats Stats)> _history = [];
 
     private GamePlan _plan;
     private TargetKeeper _keeper;
+    private Limiter _limiter;
+    private Conditions? _machine; // the last time that anybody looked
+    private int _again; // times that what had been measured has stopped counting
     private string _message = "";
-    private bool _handsOff, _ended;
+    private string? _failed;
+    private bool _ended;
+
+    /// <summary>Who puts the limit. Nobody, when the driver does not obey.</summary>
+    private enum Limiter { Us, Another, Nobody }
 
     /// <summary>Raised after every window and every change, from whatever thread caused it.</summary>
     public event Action<LiveState>? Changed;
@@ -50,21 +65,21 @@ public sealed class GameSession
     /// <summary>Applies the plan. Call it once the game is open.</summary>
     public void Start() => SetPlan(_plan);
 
-    public void SetPlan(GamePlan plan)
+    /// <param name="limit">The player has asked for this limit. If not, the one there is stays, although it has been lowered or is of another program.</param>
+    /// <param name="back">What the plan says nothing about goes back to how the player had it.</param>
+    public void SetPlan(GamePlan plan, bool limit = true, bool back = false)
     {
         lock (_lock)
         {
             if (_ended) return;
-            // Turning on a driver option is no reason to forget what the game can hold.
-            bool sameLimit = plan.Driver != _plan.Driver && plan.Target == _plan.Target && plan.Auto == _plan.Auto && !_handsOff;
-            if (plan != _plan) _before = _history.Count;
-            _plan = plan;
-            if (!sameLimit) _keeper = new(plan.Target, _refreshHz);
-            _handsOff = false;
-            _message = "";
+            bool same = !limit && plan.Target == _plan.Target && plan.Auto == _plan.Auto;
+            if (!limit && plan == _plan) _again++; // it was not as the plan says, so neither is what was measured
+            if (!same) _keeper = new(plan.Target, _refreshHz);
+            if (!same || _limiter == Limiter.Nobody) _limiter = Limiter.Us;
+            (_plan, _message, _failed) = (plan, "", null);
             _windows.Clear();
-            Apply((plan.Driver ?? new()) with { Cap = CapFor(_keeper.Cap) });
-            Tell(sameLimit ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
+            Apply(plan.Driver ?? new(), back);
+            Tell(same ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
         }
     }
 
@@ -75,13 +90,14 @@ public sealed class GameSession
         {
             if (_ended || _windows.Add(frame) is not { } window) return;
             var stats = FrameStats.From(window, _keeper.Cap);
-            _history.Add(stats);
             _message = "";
             NoticeOthers();
-            if (_plan.Auto && !_handsOff && _driver is not null && _keeper.Observe(stats) is { Action: not KeeperAction.None } move)
+            if (_history.Count % PerMinute == 0) Look();
+            _history.Add((AsNow, stats));
+            if (_plan.Auto && _limiter == Limiter.Us && _driver is not null && _keeper.Observe(stats) is { Action: not KeeperAction.None } move)
             {
                 _message = move.Reason;
-                Apply(new(Cap: CapFor(move.Cap)));
+                Apply(new());
             }
             Tell(stats);
         }
@@ -91,19 +107,53 @@ public sealed class GameSession
     public void Away() { lock (_lock) _windows.Clear(); }
 
     /// <summary>Everything measured so far, as one.</summary>
-    public FrameStats Overall { get { lock (_lock) return FrameStats.Combine(_history); } }
+    public FrameStats Overall { get { lock (_lock) return FrameStats.Combine([.. _history.Select(w => w.Stats)]); } }
 
-    /// <summary>What has been measured since the plan last changed, as one.</summary>
-    public FrameStats WithThisPlan { get { lock (_lock) return FrameStats.Combine([.. _history.Skip(_before)]); } }
+    /// <summary>What has been measured with the plan and the limit that there are now, as one.</summary>
+    public FrameStats WithThis { get { lock (_lock) return FrameStats.Combine([.. Alike]); } }
+
+    /// <summary>The same, minute by minute. Null if there is no knowing how the machine is.</summary>
+    public Stretch? Lately()
+    {
+        lock (_lock)
+        {
+            Look();
+            return _machine is not { } now ? null
+                : new([.. Alike.Chunk(PerMinute).Where(m => m.Length == PerMinute).Select(FrameStats.Combine)], _plan.Target, _keeper.Cap, now);
+        }
+    }
+    private const int PerMinute = 60 / FrameWindows.Seconds;
+
+    // The limit may go down and up again, and a change be taken back: what was measured before that counts again.
+    private (GamePlan, int?, Limiter, int) AsNow => (_plan, _keeper.Cap, _limiter, _again);
+    private IEnumerable<FrameStats> Alike => _history.Where(w => w.With == AsNow).Select(w => w.Stats);
+
+    // Without the charger it is another machine, so what was measured with it stops counting. Once a minute, because it takes a while.
+    private void Look()
+    {
+        try
+        {
+            var now = _conditions();
+            if (_machine is { } then && Diagnosis.Apart(now, then) is not null) _again++;
+            _machine = now;
+        }
+        catch (DriverException) { } // as far as we know, it is as it was
+    }
+
+    /// <summary>The limit is ours, and it is not about to go up.</summary>
+    public bool Settled { get { lock (_lock) return _limiter == Limiter.Us && !(_plan.Auto && _keeper.Rising); } }
+
+    /// <summary>Why the driver is not as the plan says, or null.</summary>
+    public string? Failed { get { lock (_lock) return _failed; } }
 
     /// <summary>Average FPS of the last windows, oldest first.</summary>
-    public IReadOnlyList<double> Recent(int count) { lock (_lock) return [.. _history.TakeLast(count).Select(s => s.AvgFps)]; }
+    public IReadOnlyList<double> Recent(int count) { lock (_lock) return [.. _history.TakeLast(count).Select(w => w.Stats.AvgFps)]; }
 
     public Session Snapshot()
     {
         lock (_lock)
         {
-            var all = FrameStats.Combine(_history);
+            var all = FrameStats.Combine([.. _history.Select(w => w.Stats)]);
             return new(_game, _start, all.Seconds / 60, _plan.Target, _keeper.Cap, all, _conditions());
         }
     }
@@ -134,27 +184,31 @@ public sealed class GameSession
     // Two programs setting the same limit would fight for ever. The other one wins, and the player is told.
     private void NoticeOthers()
     {
-        if (_driver is null || _handsOff) return;
+        if (_driver is null || _limiter != Limiter.Us) return;
         try
         {
             if (_driver.ReadCap() is not { } now) return;
             var ours = _keeper.Cap is { } fps ? new Setting(true, fps) : now with { On = false };
             if (now.SameEffect(ours)) return;
-            _handsOff = true;
+            _limiter = Limiter.Another;
             _message = "Otro programa ha cambiado el límite de FPS, quizá Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.";
         }
         catch (DriverException) { }
     }
 
-    private void Apply(DriverState wanted)
+    /// <summary>These options, and the limit while it is ours.</summary>
+    private void Apply(DriverState options, bool back = false)
     {
-        try { _driver?.Write(wanted); }
-        catch (DriverException e) { (_message, _handsOff) = (e.Message, true); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        try
         {
-            // The way back could not be written down, so nothing was changed.
-            (_message, _handsOff) = ("No puedo guardar cómo estaba el driver, así que no lo toco. Mira si el disco está lleno.", true);
+            if (back && _driver?.Restore() == false) _message = _failed = "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el juego.";
+            _driver?.Write(_limiter == Limiter.Us ? options with { Cap = CapFor(_keeper.Cap) } : options);
         }
+        catch (DriverException e) { GiveUp(e.Message); }
+        // The way back could not be written down, so nothing was changed.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GiveUp("No puedo guardar cómo estaba el driver, así que no lo toco. Mira si el disco está lleno."); }
+
+        void GiveUp(string why) => (_message, _failed, _limiter) = (why, why, Limiter.Nobody);
     }
 
     private void Tell(FrameStats stats)

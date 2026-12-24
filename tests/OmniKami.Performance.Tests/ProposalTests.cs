@@ -17,15 +17,14 @@ public class ProposalTests
         }),
         Mods = [new("smooth", "Smooth", "x", "https://example.com", ["a.dll"], Needs: new Dictionary<Option, string> { [Option.FrameGeneration] = "OFF", [Option.MotionBlur] = "0" })],
     };
-    private static readonly GamePlan Plan = new(60);
     private static readonly Situation Now = new(Game, FrameStats.Empty with { Frames = 500, AvgFps = 48, Limit = Limit.Gpu }, Off, new Dictionary<Option, string>
     {
         [Option.Preset] = "CUSTOM", [Option.FrameCap] = "60", [Option.DynamicFps] = "OFF", [Option.Shadows] = "Q_VERY_HIGH", [Option.RenderScale] = "80",
         [Option.Upscaler] = "OFF", [Option.Sharpness] = "0.5", [Option.FrameGeneration] = "OFF", [Option.MotionBlur] = "17", // it has no reflections, whatever its folder says
-    }, 60, [], []);
+    }, new(60), [], []);
 
     private static Proposal? Read(Situation? now, params (string Name, string Value)[] asked) =>
-        Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now ?? Now, Plan with { Target = (now ?? Now).Target });
+        Proposals.Read(asked.ToDictionary(a => a.Name, a => a.Value), now ?? Now);
     private static string Refused(Situation? now, params (string Name, string Value)[] asked) => Assert.Throws<ProposalException>(() => Read(now, asked)).Message;
 
     [Fact]
@@ -56,7 +55,7 @@ public class ProposalTests
         Assert.EndsWith("Vale un número de 20 a 120, no. Ahora 60.", Of("limite", Now));
         var generating = Now with { Helpers = [Helper.LosslessScaling] };
         Assert.EndsWith("Vale un número de 40 a 120, no. Ahora 60. De 20 a 39, solo si a la vez se quita lo que genera fotogramas.", Of("limite", generating));
-        Assert.EndsWith("Vale un número de 20 a 120, no. Ahora 30.", Of("limite", generating with { Target = 30 })); // the player wanted it so
+        Assert.EndsWith("Vale un número de 20 a 120, no. Ahora 30.", Of("limite", generating.At(30))); // the player wanted it so
     }
 
     [Fact]
@@ -78,19 +77,19 @@ public class ProposalTests
     [Fact]
     public void Our_own_advice_is_proposed_in_the_same_way()
     {
-        var plan = Plan with { Driver = new(Ris: new(true, 30)) };
-        var driver = Proposal.Of(new("Prueba AFMF", "", Driver: new(Afmf: new(true, 0))), Symptom.Stutter, plan)!;
+        var now = Now with { Plan = new(60, Driver: new(Ris: new(true, 30))) };
+        var driver = Proposal.Of(new("Prueba AFMF", "", Driver: new(Afmf: new(true, 0))), Symptom.Stutter, now)!;
         Assert.Equal((Goal.Smoothness, new DriverState(Ris: new(true, 30), Afmf: new(true, 0)), 0), (driver.Goal, driver.Plan.Driver, driver.Set.Count));
         var set = new Dictionary<Option, string> { [Option.Shadows] = "Q_LOW" };
-        Assert.Equal(new(Goal.Image, plan, set), Proposal.Of(new("Baja las sombras", "", Set: set), Symptom.Blurry, plan));
-        Assert.Null(Proposal.Of(new("Cierra Lossless Scaling", ""), Symptom.Stutter, plan)); // that is for the player to do
+        Assert.Equal(new(Goal.Image, now.Plan, set), Proposal.Of(new("Baja las sombras", "", Set: set), Symptom.Blurry, now));
+        Assert.Null(Proposal.Of(new("Cierra Lossless Scaling", ""), Symptom.Stutter, now)); // that is for the player to do
     }
 
     [Fact]
     public void Keeps_what_the_player_already_had()
     {
-        var plan = Plan with { Auto = false, Driver = new(Ris: new(true, 30)) };
-        var p = Proposals.Read(new Dictionary<string, string> { ["afmf"] = "sí" }, Now, plan)!;
+        var plan = new GamePlan(60, Auto: false, new(Ris: new(true, 30)));
+        var p = Read(Now with { Plan = plan }, ("afmf", "sí"))!;
         Assert.Equal(plan with { Driver = new(Ris: new(true, 30), Afmf: new(true, 0)) }, p.Plan);
     }
 
@@ -133,25 +132,25 @@ public class ProposalTests
     {
         Assert.Contains("con un límite de 30 no llega", Refused(null, ("limite", "30"), ("afmf", "sí")));
         Assert.Contains("con un límite de 39 no llega", Refused(null, ("frameGeneration", "FSR"), ("limite", "39")));
-        Assert.Contains("con un límite de 30 no llega", Refused(Now with { Target = 30 }, ("afmf", "sí"))); // it has just been put, and 48 was before
-        Assert.Contains("con un límite de 30 no llega", Proposals.Choices(Now with { Target = 30 }).Single(l => l.StartsWith("afmf:")));
+        Assert.Contains("con un límite de 30 no llega", Refused(Now.At(30), ("afmf", "sí"))); // it has just been put, and 48 was before
+        Assert.Contains("con un límite de 30 no llega", Proposals.Choices(Now.At(30)).Single(l => l.StartsWith("afmf:")));
         var generating = Now with { Driver = Off with { Afmf = new(true, 0) } };
         Assert.Contains("con un límite de 30 no llega", Refused(generating, ("limite", "30")));
 
         Assert.NotNull(Read(null, ("limite", "40"), ("afmf", "sí")));
-        Assert.NotNull(Read(Now with { Target = 40, Stats = Now.Stats with { AvgFps = 39.6 } }, ("afmf", "sí")));
+        Assert.NotNull(Read(Now.At(40) with { Stats = Now.Stats with { AvgFps = 39.6 } }, ("afmf", "sí")));
         Assert.NotNull(Read(generating, ("limite", "no")));
-        Assert.NotNull(Read(generating with { Target = 30 }, ("shadows", "Q_LOW"))); // it was so already
+        Assert.NotNull(Read(generating.At(30), ("shadows", "Q_LOW"))); // it was so already
     }
 
     [Fact]
     public void Nobody_argues_with_the_limit_that_the_player_asks_for()
     {
         var generating = Now with { Driver = Off with { Afmf = new(true, 0) } };
-        Assert.Equal((30, "30"), (Proposals.Limit(30, generating, Plan)!.Plan.Target, Proposals.Limit(30, generating, Plan)!.Set[Option.FrameCap]));
-        Assert.Equal([Option.DynamicFps], Proposals.Limit(40, Now, Plan)!.Set.Keys);
-        Assert.Equal((null, "120"), (Proposals.Limit(null, Now, Plan)!.Plan.Target, Proposals.Limit(null, Now, Plan)!.Set[Option.FrameCap]));
-        Assert.Null(Proposals.Limit(60, Now, Plan));
+        Assert.Equal((30, "30"), (Proposals.Limit(30, generating)!.Plan.Target, Proposals.Limit(30, generating)!.Set[Option.FrameCap]));
+        Assert.Equal([Option.DynamicFps], Proposals.Limit(40, Now)!.Set.Keys);
+        Assert.Equal((null, "120"), (Proposals.Limit(null, Now)!.Plan.Target, Proposals.Limit(null, Now)!.Set[Option.FrameCap]));
+        Assert.Null(Proposals.Limit(60, Now));
     }
 
     [Fact]

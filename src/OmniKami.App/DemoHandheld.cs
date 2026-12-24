@@ -37,6 +37,7 @@ public sealed class DemoHandheld : IHandheld
     public Permission Allowed { get; set; } = Windows.Permission.Granted;
     /// <summary>FPS that the pretend game can reach.</summary>
     public double Capable { get; set; } = 48;
+    public bool OnBattery { get; set; }
 
     private readonly bool _ownFolder;
 
@@ -74,7 +75,7 @@ public sealed class DemoHandheld : IHandheld
     public Func<int, Task<byte[]?>> Pictures { get; set; } = _ => Task.FromResult<byte[]?>(null);
     public Task<byte[]?> Picture(int appId) => Pictures(appId);
     public (bool Open, Program? Front) Look(int process) => (Running.Any(p => p.Id == process), Running.LastOrDefault(p => p.InFront));
-    public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => new(false, "Mejor rendimiento", "demo", 1, false, 8000, Amd.State, [], mods, gameBuild);
+    public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => new(OnBattery, "Mejor rendimiento", "demo", 1, false, 8000, Amd.State, [], mods, gameBuild);
     public IReadOnlyList<string> Helpers() => [];
     public int RefreshHz() => 120;
     public Permission Permission() => Allowed;

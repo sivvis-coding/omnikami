@@ -69,7 +69,7 @@ public sealed partial class PerformanceModel : ObservableObject
     }
 
     private GamePlan Plan => _hub.Saved(_game.Profile.Id).Plan;
-    private GameSession? Session => _hub.Active?.Profile.Id == _game.Profile.Id ? _hub.Session : null;
+    private GameSession? Session => _hub.SessionOf(_game);
 
     public bool Is30 => Plan.Target == 30;
     public bool Is40 => Plan.Target == 40;
@@ -85,17 +85,17 @@ public sealed partial class PerformanceModel : ObservableObject
     private void Pick(string fps)
     {
         int? target = fps switch { "free" => null, "custom" => Custom, _ => int.Parse(fps) };
-        Change(Plan with { Target = target });
+        Change(plan => plan with { Target = target });
     }
 
     [RelayCommand]
     private void Step(string by)
     {
         Custom = Math.Clamp(Custom + int.Parse(by), GamePlan.LowestTarget, GamePlan.HighestTarget);
-        Change(Plan with { Target = Custom });
+        Change(plan => plan with { Target = Custom });
     }
 
-    [RelayCommand] private void ToggleAuto() => Change(Plan with { Auto = !Plan.Auto });
+    [RelayCommand] private void ToggleAuto() => Change(plan => plan with { Auto = !plan.Auto });
 
     [RelayCommand]
     private void Feel(string symptom)
@@ -122,9 +122,9 @@ public sealed partial class PerformanceModel : ObservableObject
         Refresh();
     }
 
-    private void Change(GamePlan plan)
+    private void Change(Func<GamePlan, GamePlan> to)
     {
-        try { _hub.SetPlan(_game, plan); }
+        try { _hub.SetPlan(_game, to(_hub.PlanOf(_game))); }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }
@@ -137,8 +137,9 @@ public sealed partial class PerformanceModel : ObservableObject
             {
                 if (_hub.SettingsOf(_game) is not { } settings) { _say("Abre el juego una vez para que sepa dónde está."); return; }
                 if (settings.Apply(set).Count == set.Count) { _say("Esta versión del juego no tiene ese ajuste."); return; }
+                _hub.Keep(_game); // from here on nobody could tell what has helped
             }
-            if (card.Advice.Driver is { } driver) _hub.SetPlan(_game, Plan with { Driver = driver.Or(Plan.Driver ?? new()) });
+            if (card.Advice.Driver is { } driver) _hub.SetPlan(_game, _hub.PlanOf(_game).And(driver), limit: false);
             if (card.Advice.ModId is not null) _showMods();
             else _say(card.Advice.Set is not null ? "Hecho. Lo verás la próxima vez que abras el juego."
                 : Session is null ? "Guardado. Se activará al abrir el juego y se quitará al cerrarlo." : "Hecho. Se quitará al cerrar el juego.");

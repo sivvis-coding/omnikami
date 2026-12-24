@@ -39,7 +39,7 @@ public sealed partial class AssistantModel : ObservableObject
     private AssistantChoice _choice;
     private Access? _missing; // what has to be solved before asking
     private Page? _last; // what there was to read
-    private Trial? _told; // the change that the player already knows about
+    private (Trial Trial, Page Page)? _verdict; // what the player already knows of the last change
     private bool _deciding; // about Claude, with something to go back to
     private CancellationTokenSource _all = new();
     private string _offered = "";
@@ -256,7 +256,7 @@ public sealed partial class AssistantModel : ObservableObject
         {
             if (answer.Proposed is { } it ? asked is not null && it.SequenceEqual(asked) : asked is null) return;
             asked = answer.Proposed;
-            try { proposal = asked is null || now is null ? null : Proposals.Read(asked, now, saved!.Plan); }
+            try { proposal = asked is null || now is null ? null : Proposals.Read(asked, now); }
             catch (ProposalException e) { throw new AssistantException($"Claude quería un cambio que no puede ser, así que no he tocado nada. {e.Message}"); }
         }
     }
@@ -321,13 +321,15 @@ public sealed partial class AssistantModel : ObservableObject
     }
 
     /// <summary>Looks whether the last change has helped.</summary>
-    /// <returns>True if there is something to tell. Only once: after that it is here for when the player comes.</returns>
+    /// <returns>True if there is something to tell. Only once: after that it is here for when the player comes, with what has been measured since.</returns>
     public bool Judge()
     {
-        if (_missing is not null || _game()?.Game is not { } game || _hub.Saved(game.Profile.Id).Trial is not { } trial || trial == _told || _tuning.Verdict(game) is not { } page) return false;
-        (_told, _last) = (trial, page);
+        if (_missing is not null || _game()?.Game is not { } game || _hub.Saved(game.Profile.Id).Trial is not { } trial) return false;
+        bool known = trial == _verdict?.Trial;
+        if (known && _last != _verdict?.Page || _tuning.Verdict(game) is not { } page) return false;
+        (_verdict, _last) = ((trial, page), page);
         Rest();
-        return true;
+        return !known;
     }
 
     private void Forget()

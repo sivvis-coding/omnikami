@@ -12,14 +12,14 @@ public enum Goal { Smoothness, Image, Other }
 public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Option, string> Set)
 {
     /// <summary>To follow our own advice, when it is something that can be done from here.</summary>
-    public static Proposal? Of(Advice advice, Symptom symptom, GamePlan plan) => advice is { Set: null, Driver: null } ? null : new(
+    public static Proposal? Of(Advice advice, Symptom symptom, Situation now) => advice is { Set: null, Driver: null } ? null : new(
         symptom == Symptom.Blurry ? Goal.Image : Goal.Smoothness,
-        advice.Driver is { } driver ? plan with { Driver = driver.Or(plan.Driver ?? new()) } : plan, advice.Set ?? new Dictionary<Option, string>());
+        advice.Driver is { } driver ? now.Plan.And(driver) : now.Plan, advice.Set ?? new Dictionary<Option, string>());
 
     /// <summary>How things would be with it.</summary>
     internal Situation On(Situation now) => now with
     {
-        Target = Plan.Target, Driver = Plan.Driver?.Or(now.Driver) ?? now.Driver,
+        Plan = Plan, Driver = Plan.Driver?.Or(now.Driver) ?? now.Driver,
         Settings = now.Settings.With(Set),
     };
 }
@@ -62,7 +62,7 @@ public static class Proposals
     /// <summary>What can be chosen, a line each: its name, what it is, what it admits and how it is now. Also what cannot be turned on, and why.</summary>
     public static IReadOnlyList<string> Choices(Situation now)
     {
-        bool generating = Advisor.Against(now, now with { Target = GamePlan.LowestTarget }) is not null;
+        bool generating = Advisor.Against(now, now.At(GamePlan.LowestTarget)) is not null;
         List<string> all = ["para: lo que mejora. Vale fluidez, imagen, otra.", "Al momento:",
             $"limite: límite de FPS. Vale un número de {(generating ? Advisor.RealFpsForGeneration : GamePlan.LowestTarget)} a {GamePlan.HighestTarget}, no. Ahora {(now.Target is { } t ? $"{t}" : "no")}."
                 + (generating ? $" De {GamePlan.LowestTarget} a {Advisor.RealFpsForGeneration - 1}, solo si a la vez se quita lo que genera fotogramas." : "")];
@@ -93,14 +93,13 @@ public static class Proposals
     /// <summary>The limit that the player asks for. It is theirs to choose, so nobody argues with it.</summary>
     /// <param name="fps">Null for none.</param>
     /// <returns>Null if it is the one there is.</returns>
-    public static Proposal? Limit(int? fps, Situation now, GamePlan plan) =>
-        fps == plan.Target ? null : new(Goal.Other, plan with { Target = fps }, Advisor.ForLimit(now with { Target = fps }));
+    public static Proposal? Limit(int? fps, Situation now) => fps == now.Target ? null : new(Goal.Other, now.At(fps).Plan, Advisor.ForLimit(now.At(fps)));
 
     /// <returns>Null if it changes nothing.</returns>
     /// <exception cref="ProposalException">Something in it cannot be, and why.</exception>
-    public static Proposal? Read(IReadOnlyDictionary<string, string> asked, Situation now, GamePlan plan)
+    public static Proposal? Read(IReadOnlyDictionary<string, string> asked, Situation now)
     {
-        var (goal, after, driver, set) = (Goal.Other, plan, new DriverState(), new Dictionary<Option, string>());
+        var (goal, after, driver, set) = (Goal.Other, now.Plan, new DriverState(), new Dictionary<Option, string>());
         foreach (var (name, value) in asked)
         {
             bool no = value is "no" or "false", yes = value is "sí" or "si" or "true";
@@ -116,13 +115,13 @@ public static class Proposals
 
         driver = driver.Where(of => of(driver) is { } to && of(now.Driver) is { } from && !to.SameEffect(from));
         set = set.Where(o => Plain(now.Game.Settings!.Options[o.Key], now.Settings[o.Key]) != o.Value).ToDictionary();
-        if (driver == new DriverState() && set.Count == 0 && after.Target == plan.Target) return null;
-        if (driver != new DriverState()) after = after with { Driver = driver.Or(plan.Driver ?? new()) };
+        if (driver == new DriverState() && set.Count == 0 && after.Target == now.Target) return null;
+        if (driver != new DriverState()) after = after.And(driver);
 
         var proposal = new Proposal(goal, after, set);
         if (Advisor.Against(now, proposal.On(now)) is { } why) throw new ProposalException(why);
         // A new limit may need the one of the game itself out of the way.
-        if (after.Target != plan.Target) foreach (var (option, value) in Advisor.ForLimit(proposal.On(now))) set[option] = value;
+        if (after.Target != now.Target) foreach (var (option, value) in Advisor.ForLimit(proposal.On(now))) set[option] = value;
         var (atOnce, later) = Changes(proposal, now);
         return atOnce.Count + later.Count <= AtMost ? proposal : throw new ProposalException("Son demasiados cambios de una vez. Pide menos.");
     }

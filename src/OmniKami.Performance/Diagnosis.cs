@@ -41,6 +41,19 @@ public static class Diagnosis
         _ => "No hay un único culpable claro.",
     };
 
+    /// <summary>What makes such a difference that nothing else can be told by comparing both, or null.</summary>
+    internal static string? Apart(Conditions now, Conditions then)
+    {
+        return now.OnBattery != then.OnBattery ? now.OnBattery ? "Ahora juegas con batería y antes con el cargador." : "Ahora juegas con el cargador y antes con batería."
+            : now.PowerMode != then.PowerMode ? $"El modo de energía es «{now.PowerMode}» y era «{then.PowerMode}»."
+            : !SameFrameGeneration(now, then) ? "Ha cambiado la generación de fotogramas."
+            : !same(now.GameMods, then.GameMods) || !same(now.ModsByHand, then.ModsByHand) ? "Han cambiado los mods del juego."
+            : now.GpuDriver != then.GpuDriver ? "Ha cambiado el driver de la gráfica."
+            : now.GameBuild != then.GameBuild ? "El juego se ha actualizado." : null;
+
+        static bool same(IReadOnlyList<string>? a, IReadOnlyList<string>? b) => (a ?? []).Order().SequenceEqual((b ?? []).Order());
+    }
+
     private static bool SameFrameGeneration(Conditions a, Conditions b) =>
         (a.Driver.Afmf?.On ?? false) == (b.Driver.Afmf?.On ?? false)
         && a.Helpers.Contains(Helper.LosslessScaling) == b.Helpers.Contains(Helper.LosslessScaling);

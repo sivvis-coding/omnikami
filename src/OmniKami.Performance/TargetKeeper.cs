@@ -20,6 +20,8 @@ public sealed class TargetKeeper
 
     public int? Chosen { get; }
     public int? Cap => Chosen is null ? null : _steps[_step];
+    /// <summary>There has been room for a while, so it may be about to go up.</summary>
+    public bool Rising => _good >= 3;
 
     /// <param name="chosen">FPS wanted, or null for no limit.</param>
     public TargetKeeper(int? chosen, int refreshHz = 120)

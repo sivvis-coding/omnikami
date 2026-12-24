@@ -31,7 +31,7 @@ public class AdvisorTests
 
     private static FrameStats Stats(double fps, Limit limit) => FrameStats.Empty with { Frames = 500, AvgFps = fps, CapableFps = fps, Limit = limit };
     private static Situation At(double fps, Limit limit, GameProfile? game = null, DriverState? driver = null, Dictionary<Option, string>? settings = null, int? target = 60, string[]? helpers = null, string[]? mods = null) =>
-        new(game ?? Rich, Stats(fps, limit), driver ?? Off, settings ?? (game == Plain ? [] : Usual), target, helpers ?? [], mods ?? []);
+        new(game ?? Rich, Stats(fps, limit), driver ?? Off, settings ?? (game == Plain ? [] : Usual), new(target), helpers ?? [], mods ?? []);
     [Fact]
     public void The_driver_does_not_repeat_what_the_game_always_does()
     {
@@ -164,12 +164,12 @@ public class AdvisorTests
         var held = At(39.7, Limit.Cap) with { Stats = Stats(39.7, Limit.Cap) with { GpuShare = gpu, CpuShare = cpu } };
         Assert.Contains(its, Titles(held, Symptom.Stutter));
         Assert.DoesNotContain(other, Titles(held, Symptom.Stutter));
-        Assert.DoesNotContain(Titles(held with { Target = 40 }, Symptom.Stutter), t => t.StartsWith("Solo")); // it has what was asked for
+        Assert.DoesNotContain(Titles(held.At(40), Symptom.Stutter), t => t.StartsWith("Solo")); // it has what was asked for
     }
 
     [Fact]
     public void Nothing_measured_yet_means_no_guesses_about_speed() =>
-        Assert.Empty(Advisor.Advise(new(Plain, FrameStats.Empty, Off, new Dictionary<Option, string>(), 60, [], []), null));
+        Assert.Empty(Advisor.Advise(new(Plain, FrameStats.Empty, Off, new Dictionary<Option, string>(), new(60), [], []), null));
 
     /// <summary>Whatever game folders say, these must hold in every situation.</summary>
     [Fact]
@@ -187,7 +187,7 @@ public class AdvisorTests
         foreach (var afmf in new[] { false, true })
         foreach (var mods in game.Mods.Select(m => new[] { m.Id }).Append([]))
         {
-            var advice = Advisor.Advise(new(game, Stats(fps, limit), Off with { Afmf = new(afmf, 0) }, new Dictionary<Option, string>(), target, [], mods), symptom);
+            var advice = Advisor.Advise(new(game, Stats(fps, limit), Off with { Afmf = new(afmf, 0) }, new Dictionary<Option, string>(), new(target), [], mods), symptom);
             var generators = advice.Where(a => a.Driver?.Afmf is { On: true } || a.Set?.TryGetValue(Option.FrameGeneration, out var v) == true && v != game.Settings!.Options[Option.FrameGeneration].Off).ToArray();
             Assert.True(generators.Length <= (fps < 38 || afmf ? 0 : 1), $"{game.Name}: frame generation at {fps}");
             Assert.True(limit != Limit.Cpu || advice.All(a => a.Driver?.Rsr is not { On: true }), $"{game.Name}: scaling when the CPU is the limit");

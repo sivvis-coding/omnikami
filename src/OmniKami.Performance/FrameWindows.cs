@@ -7,7 +7,8 @@ namespace OmniKami.Performance;
 /// </summary>
 public sealed class FrameWindows
 {
-    private const double WindowMs = 5000, GapMs = 700;
+    public const int Seconds = 5;
+    private const double GapMs = 700;
     private List<Frame> _frames = [];
     private double _ms;
 
@@ -17,7 +18,7 @@ public sealed class FrameWindows
         if (frame.FrameMs >= GapMs) { Clear(); return null; }
         _frames.Add(frame);
         if (!frame.Generated) _ms += frame.FrameMs;
-        if (_ms < WindowMs) return null;
+        if (_ms < 1000 * Seconds) return null;
         var done = _frames;
         Clear();
         return done;

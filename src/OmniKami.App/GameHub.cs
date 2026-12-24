@@ -125,18 +125,28 @@ public sealed class GameHub : IDisposable
         }
     }
 
-    private GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
+    /// <summary>Null while that game is closed.</summary>
+    public GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
     private static bool SameLimit(GamePlan a, GamePlan b) => a.Target == b.Target && a.Auto == b.Auto;
 
+    /// <summary>What has been agreed on for a game and is still so: while it is open, somebody else may have changed the driver.</summary>
+    public GamePlan PlanOf(KnownGame game)
+    {
+        var plan = Saved(game.Profile.Id).Plan;
+        try { return SessionOf(game) is not null && plan.Driver is not null && Handheld.Driver?.Read() is { } now ? plan.Still(now) : plan; }
+        catch (DriverException) { return plan; }
+    }
+
     /// <summary>Remembers what the player has picked by hand, and applies it at once if the game is open.</summary>
-    public void SetPlan(KnownGame game, GamePlan plan)
+    /// <param name="limit">They have picked the limit, and not something else.</param>
+    public void SetPlan(KnownGame game, GamePlan plan, bool limit = true)
     {
         lock (_lock)
         {
             var saved = Saved(game.Profile.Id);
             // From here on nobody could tell what has helped.
             Save(game.Profile.Id, saved with { Plan = plan, Before = SameLimit(plan, saved.Plan) ? saved.Before : null, Trial = null });
-            SessionOf(game)?.SetPlan(plan);
+            SessionOf(game)?.SetPlan(plan, limit);
         }
     }
 
@@ -148,13 +158,14 @@ public sealed class GameHub : IDisposable
     {
         var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
         var driver = Try(() => Handheld.Driver?.Read()) ?? new();
-        if (session is null && saved.Plan.Driver is { } planned) driver = planned.Or(driver); // how it will be once the game opens
+        var plan = session is null ? saved.Plan : saved.Plan.Still(driver);
+        if (session is null && plan.Driver is { } planned) driver = planned.Or(driver); // how it will be once the game opens
         var own = Try(() => SettingsOf(game)?.Read()) ?? new Dictionary<Option, string>();
         var agreed = (saved.Restore ? Try(() => SettingsOf(game)?.Read(restored: true)) ?? own : own).With(saved.Later);
-        // What was measured with another plan says less about this one, but more than nothing.
+        // What was measured with another plan or another limit says less about this one, but more than a few seconds.
         var stats = session is null ? Log.Read(game.Profile.Id) is [.., var last] ? last.Stats : FrameStats.Empty
-            : session.WithThisPlan is { Seconds: >= Trial.Enough } enough ? enough : session.Overall;
-        return new(game.Profile, stats, driver, agreed, saved.Plan.Target, Handheld.Helpers(), Try(() => ModIds(game)) ?? [], own);
+            : session.WithThis is { Seconds: >= 60 } enough ? enough : session.Overall;
+        return new(game.Profile, stats, driver, agreed, plan, Handheld.Helpers(), Try(() => ModIds(game)) ?? [], own);
 
         T? Try<T>(Func<T?> read) where T : class
         {
@@ -174,15 +185,16 @@ public sealed class GameHub : IDisposable
         lock (_lock)
         {
             var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
+            saved = saved with { Plan = now.Plan };
             var before = saved.Before ?? saved.Plan;
             Save(game.Profile.Id, saved with
             {
                 Plan = proposal.Plan,
                 Before = SameLimit(before, proposal.Plan) ? null : before,
                 Later = proposal.Set.Count == 0 ? saved.Later : (saved.Later ?? new Dictionary<Option, string>()).With(proposal.Set),
-                Trial = Trial.Of(proposal, now, saved.Plan, session?.WithThisPlan ?? FrameStats.Empty, saved.Trial),
+                Trial = Trial.Of(proposal, now, session?.Lately(), saved.Trial),
             });
-            if (proposal.Plan != saved.Plan) session?.SetPlan(proposal.Plan);
+            if (proposal.Plan != saved.Plan) session?.SetPlan(proposal.Plan, limit: false);
             _waiting = true;
             return saved;
         }
@@ -194,9 +206,9 @@ public sealed class GameHub : IDisposable
         lock (_lock)
         {
             if (SessionOf(game) is not { } session) return;
-            Handheld.Driver?.Restore(); // the plan of before says nothing about what it did not touch
+            bool driver = Saved(game.Profile.Id).Plan != before.Plan || session.Failed is not null; // or it did not obey the last time
             Save(game.Profile.Id, before);
-            session.SetPlan(before.Plan);
+            if (driver) session.SetPlan(before.Plan, limit: false, back: true);
             _waiting = true;
         }
     }
@@ -218,10 +230,13 @@ public sealed class GameHub : IDisposable
 
     /// <summary>Whether the last change has helped. Null while there is not enough play to tell.</summary>
     public Outcome? Judge(KnownGame game) =>
-        Saved(game.Profile.Id) is { Trial: { } trial, Later: null } && SessionOf(game) is { } session ? trial.Judge(session.WithThisPlan) : null;
+        Saved(game.Profile.Id) is { Trial: { } trial, Later: null } && SessionOf(game) is { Settled: true } session && session.Lately() is { } lately ? trial.Judge(lately) : null;
 
     /// <summary>The player is happy with the last change.</summary>
-    public void Keep(KnownGame game) { lock (_lock) Save(game.Profile.Id, Saved(game.Profile.Id) with { Trial = null }); }
+    public void Keep(KnownGame game)
+    {
+        lock (_lock) if (Saved(game.Profile.Id) is { Trial: not null } saved) Save(game.Profile.Id, saved with { Trial = null });
+    }
 
     public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null }
         || !Saved(game.Profile.Id).Restore && SettingsOf(game)?.CanRestore == true || Active is null && Handheld.Driver?.Changed == true;
@@ -235,14 +250,18 @@ public sealed class GameHub : IDisposable
             var (saved, settings) = (Saved(game.Profile.Id), SettingsOf(game));
             bool later = settings?.CanRestore == true && IsOpen(game);
             if (!later) settings?.Restore();
-            // While another game is open, what the driver has is for that one.
-            bool all = Active is not null && SessionOf(game) is null || Handheld.Driver?.Restore() != false;
             var plan = (saved.Before ?? saved.Plan) with { Driver = null };
             Save(game.Profile.Id, saved with { Plan = plan, Before = null, Restore = later, Later = null, Trial = null });
-            SessionOf(game)?.SetPlan(plan);
             _waiting = true;
-            return !all ? "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego."
-                : later ? "Hecho. Los gráficos del propio juego vuelven a estar como antes en cuanto lo cierres." : "Todo vuelve a estar como antes.";
+            string? failed = null;
+            if (SessionOf(game) is { } session)
+            {
+                session.SetPlan(plan, limit: false, back: true);
+                failed = session.Failed;
+            }
+            // While another game is open, what the driver has is for that one.
+            else if (Active is null && Handheld.Driver?.Restore() == false) failed = "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego.";
+            return failed ?? (later ? "Hecho. Los gráficos del propio juego vuelven a estar como antes en cuanto lo cierres." : "Todo vuelve a estar como antes.");
         }
     }
 
