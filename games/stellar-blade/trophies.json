@@ -1,0 +1,299 @@
+{
+  "$schema": "../../schemas/trophies.schema.json",
+  "trophies": {
+    "01_Platinum": {
+      "name": "EVE Protocol",
+      "how": "Consigue los demás logros del juego principal. Necesitas al menos dos partidas, porque dos de los tres finales no caben en la misma. Lo más corto: la primera al completo y la segunda, en Partida nueva +, solo con la historia.",
+      "when": "Al final, con dos partidas",
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "02_Activate_FirstCamp": {
+      "name": "Camp Preparation",
+      "how": "Activa el campamento que encuentras al poco de llegar a Eidos 7, después del prólogo. Es parte de la historia: sale solo.",
+      "when": "Historia, Eidos 7",
+      "missable": false,
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "03_KillCharacter_Opener": {
+      "name": "Abaddon",
+      "how": "Es el jefe de lo alto del aparcamiento de Eidos 7. Es parte de la historia: sale solo.",
+      "when": "Historia, Eidos 7",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "04_KillCharacter_GrubShooter": {
+      "name": "Corrupter",
+      "how": "Aparece en Eidos 7, justo después de recoger la hipercélula. Es parte de la historia: sale solo.",
+      "when": "Historia, Eidos 7",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "05_KillCharacter_Gigas_Kill": {
+      "name": "Gigas",
+      "how": "Es el jefe del cráter, al final de Eidos 7. Es parte de la historia: sale solo.",
+      "when": "Historia, final de Eidos 7",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "06_KillCharacter_Brute": {
+      "name": "Brute",
+      "how": "La del prólogo no cuenta. Al volver de Altess Levoire, habla con Cyrus junto al bar de Xion y acepta la misión secundaria «La vida de los Carroñeros»: la Bestia está al fondo del cráter que hay al este del Páramo. Si te vas al ascensor orbital sin hacerla, tendrás que esperar a otra partida.",
+      "when": "Antes de dejar Xion para ir al ascensor orbital",
+      "missable": true,
+      "source": "https://www.powerpyx.com/stellar-blade-life-of-the-scavengers-walkthrough/"
+    },
+    "07_CompleteLevel_AltesLabor": {
+      "name": "Altess Levoire",
+      "how": "Llega al fondo de las instalaciones y vence al jefe que guarda la hipercélula. Aquí no puedes usar la espada, así que lleva munición. Es parte de la historia: sale solo.",
+      "when": "Historia, Altess Levoire",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "08_KillCharacter_Stalker_Kill": {
+      "name": "Stalker",
+      "how": "Te espera al entrar en la estación de trenes de Matriz 11. Al vencerlo se abren las habilidades de estallido. Es parte de la historia: sale solo.",
+      "when": "Historia, Matriz 11",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "09_KillCharacter_Juggernaut_Kill": {
+      "name": "Juggernaut",
+      "how": "Está al bajar en el gran montacargas de Matriz 11. Es parte de la historia: sale solo.",
+      "when": "Historia, Matriz 11",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "10_KillCharacter_Tachy_Kill": {
+      "name": "Tachy",
+      "how": "Es el combate del final de Matriz 11. Al ganar desbloqueas el modo Tachy. Es parte de la historia: sale solo.",
+      "when": "Historia, final de Matriz 11",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "11_KillCharacter_Behemoth": {
+      "name": "Behemoth",
+      "how": "Es un jefe opcional del noroeste del Gran Desierto. Aparece en «Encuentro», la segunda misión de Kaya, así que sale de camino al logro «Amor de hermana». Si te vas al ascensor orbital sin hacerla, tendrás que esperar a otra partida.",
+      "when": "Antes de dejar Xion para ir al ascensor orbital",
+      "missable": true,
+      "source": "https://www.powerpyx.com/stellar-blade-encounter-walkthrough/"
+    },
+    "12_CompleteLevel_AbyssLabor": {
+      "name": "Abyss Levoire",
+      "how": "Llega al fondo y vence al jefe que guarda la hipercélula. Tampoco aquí puedes usar la espada. Ojo: al volver a Xion llega el primer punto sin retorno, así que termina antes lo pendiente.",
+      "when": "Historia, Abismo de Levoire",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "13_KillCharacter_Belial_A_Kill": {
+      "name": "Belial",
+      "how": "Es el primer gran jefe de Chapitel 4, al final del centro espacial. Es parte de la historia: sale solo.",
+      "when": "Historia, Chapitel 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "14_KillCharacter_Marionette_Kill": {
+      "name": "Karakuri",
+      "how": "Está en Chapitel 4, después de Belial. Es parte de la historia: sale solo.",
+      "when": "Historia, Chapitel 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "15_KillCharacter_Gorgon_Kill": {
+      "name": "Demogorgon",
+      "how": "Es el jefe del final de Chapitel 4. Es parte de la historia: sale solo.",
+      "when": "Historia, final de Chapitel 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "16_KillCharacter_Raven_Kill": {
+      "name": "Raven",
+      "how": "Te cierra el paso justo antes de la zona final. Es parte de la historia: sale solo.",
+      "when": "Historia, cerca del final",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "17_Ending_Colony": {
+      "name": "Return to the Colony",
+      "how": "En la última decisión del juego, rechaza la mano que te tienden. Está disponible en cualquier partida. En el último campamento, cierra el juego y copia la carpeta %LOCALAPPDATA%\\SB\\Saved\\SaveGames: si la recuperas después, verás el otro final sin empezar de cero.",
+      "when": "Decisión final, en cualquier partida",
+      "source": "https://www.gamepressure.com/stellar-blade/endings/zf113fd"
+    },
+    "18_Ending_LostMemory": {
+      "name": "Cost of Lost Memories",
+      "how": "No llenes la barra de Lily: sigue solo la historia, sin misiones secundarias y sin recoger documentos, tarjetas de memoria ni latas. Vas bien si después del Abismo de Levoire el viaje va directo a Chapitel 4, sin pasar por Eidos 9. En la última decisión, acepta la mano.",
+      "when": "Segunda partida, en Partida nueva +",
+      "missable": true,
+      "source": "https://www.rpgsite.net/guide/15786-stellar-blade-endings-new-game-plus-guide-how-to-get-every-ending-efficiently"
+    },
+    "19_Ending_NewMemory": {
+      "name": "Making New Memories",
+      "how": "Llena la barra de Lily al 100 % con misiones secundarias, documentos y tarjetas de memoria antes de ir al ascensor orbital. No se puede consultar, pero lo sabrás porque Lily pide pasar antes por Eidos 9. En la última decisión, acepta la mano. En Partida nueva + la barra vuelve a cero.",
+      "when": "Primera partida",
+      "missable": true,
+      "source": "https://www.powerpyx.com/stellar-blade-all-endings-guide/"
+    },
+    "20_Acquire_AllCan": {
+      "name": "Can Collector",
+      "how": "Son 49, y el escáner muestra cuántas llevas. Mira en las máquinas expendedoras y coge las 8 de Xion antes de ir al ascensor orbital. Si se te pasa la última de Chapitel 4, al acabarlo también se pesca en el oasis del Gran Desierto. Las que falten se pueden recoger en Partida nueva +.",
+      "when": "Primera partida; las de Xion, antes del ascensor orbital",
+      "source": "https://www.powerpyx.com/stellar-blade-all-can-locations/"
+    },
+    "21_Acquire_AllNanoSuit": {
+      "name": "Nano Suit Collector",
+      "how": "Hay unos 40 en la primera partida, así que puedes dejarte algunos. Salen de cajas, de las tiendas de Roxanne y Lyle en Xion y de misiones secundarias. Los patrones hay que fabricarlos en la consola de reparación de un campamento grande.",
+      "when": "Primera partida; las tiendas, antes de dejar Xion",
+      "source": "https://www.powerpyx.com/stellar-blade-all-nano-suits-outfits-costumes/"
+    },
+    "22_Acquire_AllRecords": {
+      "name": "Records Collector",
+      "how": "Hay más de 300, así que sobran bastantes. Usa el escáner en cada zona y registra los cadáveres. Además llenan la barra de Lily. Lo recogido se conserva en Partida nueva +, pero lo repetido no suma.",
+      "when": "Primera partida; Xion, antes del ascensor orbital",
+      "source": "https://www.powerpyx.com/stellar-blade-all-collectible-locations-guide/"
+    },
+    "23_Album_AllFish": {
+      "name": "Lonely Fisherman",
+      "how": "Empieza con la misión «Espejo», de Clyde, en el oasis del Gran Desierto. Hay 25 peces: cambia de sitio y de cebo, y cómprale a Clyde los datos de pesca si solo salen repetidos. En accesibilidad puedes simplificar los controles.",
+      "when": "Desde el Gran Desierto",
+      "source": "https://www.powerpyx.com/stellar-blade-all-fish-locations/"
+    },
+    "24_Open_AllBox": {
+      "name": "Box Hunter",
+      "how": "En la primera partida hay bastantes más de 200, así que no hacen falta todas. Usa el escáner a menudo. Algunas piden una contraseña que se encuentra cerca, y otras, mejorar el dron para abrirlas.",
+      "when": "Primera partida, mientras exploras",
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "25_KillCharacter_AllNative": {
+      "name": "Naytiba Researcher",
+      "how": "Derrota al menos una vez a cada tipo. A los opcionales, como la Bestia y el Mastodonte, mejor en la primera partida: algunos jugadores cuentan que en Partida nueva + no suman. Uno solo está en Eidos 9, que exige llenar la barra de Lily. Los últimos solo salen en el final «Vuelta a la Colonia»: es normal que falten hasta entonces.",
+      "when": "Termina con el final «Vuelta a la Colonia»",
+      "missable": true,
+      "source": "https://www.powerpyx.com/stellar-blade-spire-4-collectible-locations/"
+    },
+    "26_Activate_AllCamp": {
+      "name": "Meticulous Explorer",
+      "how": "Son 89 contando los grandes. Varios están en Eidos 9, que solo se visita con la barra de Lily llena: actívalos todos antes de irte. Al acabar Chapitel 4 deberías llevar 87; los dos últimos están en la recta final.",
+      "when": "Primera partida, pasando por Eidos 9",
+      "missable": true,
+      "source": "https://www.pushsquare.com/guides/stellar-blade-all-camp-locations"
+    },
+    "27_LevelUpMax_AllExoSpine": {
+      "name": "Perfect Exospine",
+      "how": "Hay 12, y basta con subir 10 al nivel 3 en la consola de reparación. Gastan oro y nanoelementos, que salen de cajas y enemigos o se compran. No las dejes para el final: la última está en Chapitel 4.",
+      "when": "Hacia el final de la historia",
+      "source": "https://www.powerpyx.com/stellar-blade-all-exospine-locations/"
+    },
+    "28_WeaponMaxUpgrade": {
+      "name": "Perfect Blood Edge",
+      "how": "Cada jefe de la historia suelta un núcleo de arma: gástalo en la consola de reparación. Llegas al máximo cerca del final. Si te falta alguno, D1G-g2r cambia dos núcleos dañados, que sueltan los jefes opcionales, por uno bueno.",
+      "when": "Hacia el final de la historia",
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "29_TumblerMaxUpgrade": {
+      "name": "Perfect Rechargeable Tumbler",
+      "how": "Reúne los 15 módulos de extensión del tambor. Los sueltan unos robots pequeños que se iluminan en azul con el escáner. El último está en Chapitel 4. También valen los que recojas en Partida nueva +.",
+      "when": "Hacia el final de la historia",
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "30_BodyMaxUpgrade": {
+      "name": "Perfect Physical Enhancement",
+      "how": "Cada tres núcleos corporales alargan la barra de vida. Están en cajas y cadáveres por todas las zonas. Si no llegas al máximo, los de Partida nueva + también cuentan.",
+      "when": "Hacia el final de la historia",
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "31_BetaMaxUpgrade": {
+      "name": "Perfect Beta Energy Enhancement",
+      "how": "Cada tres núcleos beta alargan la barra. Están repartidos por las mismas zonas que los corporales. Si no llegas al máximo, los de Partida nueva + también cuentan.",
+      "when": "Hacia el final de la historia",
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "32_Acquire_AllSkill": {
+      "name": "Thorough Technician",
+      "how": "Son 96, sin contar las de Partida nueva +. Haz las misiones secundarias y lleva equipo que dé más puntos de habilidad. Si te faltan puntos, repite los enemigos de la sala junto al campamento del centro espacial, en Chapitel 4: vuelven cada vez que descansas.",
+      "when": "Antes de la zona final",
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "33_CompleteQuest_Enya": {
+      "name": "Beyond Fate",
+      "how": "Son tres misiones que empiezan en el bar de Xion: «Por ti», «Secretos Ocultos» y «Máquina Madama». La última no aparece hasta que completas las dos de D1G-g2r, así que haz antes el logro «¡Bip!». Si te vas al ascensor orbital sin terminarlas, hay que repetirlas todas en otra partida.",
+      "when": "Antes de dejar Xion para ir al ascensor orbital",
+      "missable": true,
+      "source": "https://www.powerpyx.com/stellar-blade-madame-machine-walkthrough/"
+    },
+    "34_CompleteQuest_Kaya": {
+      "name": "Sisterly Love",
+      "how": "Son dos misiones de Kaya: «La Historia de la Carroñera», que te da al conocerla, y «Encuentro». Para que salga la segunda, vence a Tachy y cómprale cosas hasta el nivel 2 de afinidad. Tras el combate, registra el lado este de la zona y vuelve a hablar con ella.",
+      "when": "Antes de dejar Xion para ir al ascensor orbital",
+      "missable": true,
+      "source": "https://www.powerpyx.com/stellar-blade-encounter-walkthrough/"
+    },
+    "35_CompleteQuest_Digger": {
+      "name": "Beep!",
+      "how": "Son dos misiones de D1G-g2r, en el Páramo: «Plan para limpiar la Tierra» y «Comunicación y Conexión». Para la segunda, sube su afinidad al nivel 2; lo que más suma es cambiarle núcleos de arma dañados. Los tres códigos que pide están junto a la tienda de Kaya, en la torre solar y en el oasis del Gran Desierto.",
+      "when": "Antes de dejar Xion para ir al ascensor orbital",
+      "missable": true,
+      "source": "https://www.powerpyx.com/stellar-blade-cnl-communicate-and-link-walkthrough/"
+    },
+    "36_JustEvade": {
+      "name": "Battlefield Martial Artist",
+      "how": "Esquiva justo antes del golpe: si se ralentiza la imagen, ha contado. Las respuestas especiales a los ataques azules y morados no suman. Ayudan la exoespina de reflejos, de Matriz 11, y «Reflex Boost», una habilidad de supervivencia que te da más margen.",
+      "when": "Durante toda la partida",
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "37_JustParry": {
+      "name": "Agile Gladiator",
+      "how": "Bloquea justo antes del golpe: si desvías el golpe sin recibir daño, ha contado. Ayudan la exoespina de reflejos, «Focus Boost», una habilidad de supervivencia que te da más margen, y la dificultad más baja, que a veces te avisa del momento.",
+      "when": "Durante toda la partida",
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "38_CharKill_AssassinationSkills": {
+      "name": "Silent Executioner",
+      "how": "Compra por 1 punto la habilidad «Agresión», en el árbol de ataque, y acércate por la espalda sin que te vean. También vale dejarse caer sobre ellos desde arriba.",
+      "when": "Desde Eidos 7",
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "39_CharKill_BetaSkill": {
+      "name": "Naytiba Hunter",
+      "how": "Tiene que ser el golpe que los remata. Sale casi solo si usas estas habilidades siempre que tengas energía.",
+      "when": "Durante toda la partida",
+      "source": "https://thenerdstash.com/stellar-blade-trophy-guide-how-to-get-all-trophies/"
+    },
+    "40_CharKill_BurstSkill": {
+      "name": "Relentless Destroyer",
+      "how": "Se desbloquean al vencer al Acosador, pero tienes que comprar cada una en su árbol. Guárdalas para rematar grupos de enemigos.",
+      "when": "Desde Matriz 11",
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "41_CharKill_TachySkill": {
+      "name": "Revenging Agent",
+      "how": "El modo se desbloquea al vencer a Tachy. Llena su barra derrotando enemigos y actívalo ante grupos de enemigos débiles, que caen enseguida.",
+      "when": "Después de Matriz 11",
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "42_CharKill_RangeSkill": {
+      "name": "Cold-blooded Sniper",
+      "how": "Puedes disparar desde la primera visita a Xion. En Altess Levoire y en el Abismo de Levoire no hay espada: acaba allí con todo lo que veas y saldrá casi solo.",
+      "when": "Altess Levoire y Abismo de Levoire",
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "43_KillCharacter": {
+      "name": "Cruel Liberator",
+      "how": "No esquives los combates. Si te faltan, descansa en un campamento para que vuelvan los enemigos y repite una zona fácil. Los de Partida nueva + también cuentan.",
+      "when": "Durante las dos partidas",
+      "source": "https://www.gamepressure.com/stellar-blade/trophies-achievements/z3113f8"
+    },
+    "44_Complete_NewGamePlus": {
+      "name": "Repeating Protocols",
+      "how": "Al acabar el juego, empieza otra vez desde el menú principal y termina la historia. Vale cualquier dificultad y puedes saltar las escenas. Aprovecha para sacar «Coste de los recuerdos perdidos».",
+      "when": "Segunda partida",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    },
+    "45_Acquire_AllSkill_NewGamePlus": {
+      "name": "Infinite Blade",
+      "how": "Son 12 habilidades nuevas, en los árboles beta y de estallido, a 6 puntos cada una: 72 en total. Para reunirlos antes, reinicia los otros tres árboles y recupera sus puntos.",
+      "when": "Partida nueva +",
+      "missable": false,
+      "source": "https://www.powerpyx.com/stellar-blade-trophy-guide-roadmap/"
+    }
+  }
+}

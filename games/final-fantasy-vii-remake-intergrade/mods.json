@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/mods.schema.json",
+  "mods": [
+    {
+      "id": "luma",
+      "name": "Luma",
+      "what": "Añade FSR al juego, controla la resolución dinámica y reduce los tirones al cambiar de zona.",
+      "url": "https://www.nexusmods.com/finalfantasy7remake/mods/1974",
+      "files": [
+        "dxgi.dll",
+        "Luma/Shaders/Luma_FF7R_PostProcess.hlsl"
+      ],
+      "risk": "Si tienes una versión anterior, quítala antes de instalar esta. La versión 3 es de diciembre de 2026 y cambió casi todo el mod. Sin probar en esta consola. Puede chocar con otros mods de rendimiento.",
+      "afterInstall": "En el juego, pulsa la tecla Insert para abrir su menú y elige FSR."
+    }
+  ]
+}

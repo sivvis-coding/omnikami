@@ -5,7 +5,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Keeps the builder's own folders out of the published files. -->
-    <PathMap>$(MSBuildThisFileDirectory)=/omnikami/</PathMap>
+    <PathMap>$(MSBuildThisFileDirectory)=/sorakami/</PathMap>
     <Version>0.1.0</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Libraries of Windows come from Windows, not from whatever is next to the program. -->
+    <AssemblyAttribute Include="System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute">
+      <_Parameter1>System.Runtime.InteropServices.DllImportSearchPath.System32</_Parameter1>
+      <_Parameter1_IsLiteral>true</_Parameter1_IsLiteral>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

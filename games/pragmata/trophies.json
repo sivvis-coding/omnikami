@@ -1,0 +1,248 @@
+{
+  "$schema": "../../schemas/trophies.schema.json",
+  "trophies": {
+    "1": {
+      "name": "Rendezvous",
+      "how": "Lo recibes al acabar el prólogo. Es parte de la historia: sale solo.",
+      "when": "Historia, prólogo",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "2": {
+      "name": "Power Trip",
+      "how": "Lo recibes al completar El vestíbulo, en la Planta de energía solar. Es parte de la historia: sale solo.",
+      "when": "Historia, Planta de energía solar",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "3": {
+      "name": "The Purr-fect Guide",
+      "how": "Llega a la torre, al final de la Matriz de producción en serie. Es parte de la historia: sale solo.",
+      "when": "Historia, Matriz de producción en serie",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "4": {
+      "name": "Another Pragmata",
+      "how": "Lo recibes al final del piso superior del Salón central, en el Domo terrestre. Es parte de la historia: sale solo.",
+      "when": "Historia, Domo terrestre",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "5": {
+      "name": "Entrusted Memory",
+      "how": "Lo recibes al completar el Terrario, la última zona del Domo terrestre. Es parte de la historia: sale solo.",
+      "when": "Historia, final del Domo terrestre",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "6": {
+      "name": "Mission Unveiled",
+      "how": "Lo recibes al completar la Torre Nexus, la última zona de las Minas de lúnum. Es parte de la historia: sale solo.",
+      "when": "Historia, final de las Minas de lúnum",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "7": {
+      "name": "Awakening",
+      "how": "Lo recibes al completar el Centro de Pragmática Experimental. Es parte de la historia: sale solo.",
+      "when": "Historia, Centro de Pragmática Experimental",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "8": {
+      "name": "Sentinel Breach",
+      "how": "Es el jefe del Laboratorio de fibraluna, en el Puerto central. Es parte de la historia: sale solo.",
+      "when": "Historia, Puerto central",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "9": {
+      "name": "Our Promise",
+      "how": "Termina la historia. Vale cualquier dificultad, también la más fácil.",
+      "when": "Al terminar la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "10": {
+      "name": "The Right Man for the Job",
+      "how": "Termina el juego y entra en Señal Desconocida. Consigue el 100 % de los sectores y vence a los jefes mejorados para abrir sus 10 misiones. Al acabarlas te dan el módulo Caja negra: equípalo antes de volver a vencer al jefe final, porque sin él no sale.",
+      "when": "Después de terminar el juego",
+      "missable": false,
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "11": {
+      "name": "Lunar Supremacy",
+      "how": "La dificultad Lunática se abre al terminar el juego una vez. No se puede jugar en Nueva partida +, así que empiezas de cero. Mejora antes la salud y el daño de hackeo de Diana que el arma principal, y guarda partida antes del jefe final.",
+      "when": "Segunda partida, desde cero",
+      "missable": false,
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "12": {
+      "name": "Small Talk",
+      "how": "Acércate a Diana en el Refugio y habla con ella. Puedes hacerlo en cuanto llegas por primera vez.",
+      "when": "Primera visita al Refugio",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "13": {
+      "name": "Thanks for Everything!",
+      "how": "Habla con Diana cada vez que vuelvas al Refugio y regálale los LMT que encuentres. Acabará dándote un dibujo, y con el primero basta.",
+      "when": "Primeras visitas al Refugio",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "14": {
+      "name": "Peekaboo",
+      "how": "Habla con Diana en cada visita al Refugio hasta que te proponga jugar. Tienes un minuto para encontrarla: suele esconderse detrás de los LMT. Pulsa el botón al llegar a su lado. Si fallas, puedes repetir.",
+      "when": "Hacia la mitad de la historia",
+      "missable": false,
+      "source": "https://selphie1999gaming.com/game-guides/pragmata/pragmata-hide-seek-how-to-get-the-peekaboo-trophy-achievement/"
+    },
+    "15": {
+      "name": "For Me?",
+      "how": "El primer LMT, un globo terráqueo, lo recoges sin querer con la historia. Regálaselo a Diana cuando hables con ella en el Refugio.",
+      "when": "Planta de energía solar",
+      "missable": false,
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "16": {
+      "name": "Replicating Extraordinaire!",
+      "how": "Regala a Diana todos los LMT de una misma serie. Hay 16 en total y no está claro cuáles forman cada serie, así que ve a por todos. Los que te dejes puedes recogerlos después de la historia.",
+      "when": "Durante la historia o en Señal Desconocida",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/lmt"
+    },
+    "17": {
+      "name": "Blackout!",
+      "how": "Rellena entero el primer panel, el de Aprendiz, que solo tiene 9 casillas. Las Monedas Cabin salen de cajas fuertes, de regalar LMT y del simulador. Para abrir su última columna tienes que superar antes la primera Zona Roja.",
+      "when": "Desde que Cabin aparece en el Refugio",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/paneles-de-sellos"
+    },
+    "18": {
+      "name": "Mister Simulator",
+      "how": "El simulador se abre en el Refugio después de la Matriz de producción en serie. Cumple el objetivo principal de cualquier prueba; los otros dos objetivos no cuentan.",
+      "when": "Después de la Matriz de producción en serie",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/simulador-de-entrenamiento"
+    },
+    "19": {
+      "name": "Master of the Simulator",
+      "how": "Son 30 pruebas y solo cuenta el objetivo principal de cada una. Unas se abren al subir de nivel el Refugio y otras con los 6 datos de entrenamiento repartidos por los sectores.",
+      "when": "Al final de la historia o en Señal Desconocida",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/simulador-de-entrenamiento"
+    },
+    "20": {
+      "name": "Red-Zoned and Loving It",
+      "how": "Entra en una sala de puerta roja y vence a todos los enemigos. Hace falta una llave roja: la primera está en la Matriz de producción en serie, sobre el mostrador del restaurante del Distrito comercial.",
+      "when": "Matriz de producción en serie",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/zonas-rojas-y-llaves"
+    },
+    "21": {
+      "name": "You're Not Getting Away That Easy",
+      "how": "Es un robot volador pequeño que huye al verte: apunta y termina el hackeo antes de que escape. La Sobrecarga, que deja quietos a los enemigos, te lo pone más fácil. El primero está en el Callejón de la Matriz de producción en serie; si se va, vuelve al Refugio y regresa a ver si sale otra vez.",
+      "when": "En cuanto veas el primero: sus apariciones son limitadas",
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "22": {
+      "name": "Wall? What Wall?",
+      "how": "Son paredes falsas que Diana puede quitar. Hay una en El vestíbulo de la Planta de energía solar: sube por la tirolina hasta el hueco del ventilador. Detrás está el LMT de los lápices de cera.",
+      "when": "Planta de energía solar",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/lmt"
+    },
+    "23": {
+      "name": "Well Spotted!",
+      "how": "Son robots pequeños que hablan cuando estás cerca. Hay uno en El vestíbulo, en la misma sala que el LMT del globo terráqueo: dispárale.",
+      "when": "Planta de energía solar",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/mini-cabin"
+    },
+    "24": {
+      "name": "Mini-Hunter Supreme",
+      "how": "Hay 15, tres en cada sector menos en el Centro de Pragmática Experimental, que no tiene. No cuentan para el 100 % del sector, así que lleva la cuenta aparte. Puedes volver a por ellos después de la historia.",
+      "when": "Durante la historia o en Señal Desconocida",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/mini-cabin"
+    },
+    "25": {
+      "name": "Top-Shelf Item",
+      "how": "Las primeras mejoras de un arma no piden lúnum puro. Sigue subiendo la misma hasta que pida lúnum puro y gasta uno.",
+      "when": "Durante la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "26": {
+      "name": "Can't Stop, Won't Stop",
+      "how": "Imprime una vez cada arma, nodo de hackeo y habilidad; no hace falta mejorarlos. Algunos solo salen de los paneles de sellos. Repasa la impresora antes del jefe final y no te dejes el Autohackeo, aunque no lo uses.",
+      "when": "Antes del jefe final, por si acaso",
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "27": {
+      "name": "Cradle Surveyor",
+      "how": "Recoge todo lo que cuenta en un sector. La Planta de energía solar es la que menos cajas fuertes y LMT tiene. Si algo está bloqueado, vuelve cuando la historia te dé más habilidades. Compra la habilidad Rastreador en el Refugio: al escanear te enseña los objetos cercanos.",
+      "when": "Durante la historia o en Señal Desconocida",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/coleccionables"
+    },
+    "28": {
+      "name": "Escape Artist",
+      "how": "Son 27 escotillas y casi todas están en el camino. La que más se escapa es la de la sala del jefe Guardasector, en la Planta de energía solar: tienes que volver después de vencerlo.",
+      "when": "Durante la historia o en Señal Desconocida",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/escotillas-de-escape"
+    },
+    "29": {
+      "name": "A Lunar Challenge",
+      "how": "En Señal Desconocida, coge el tranvía a la Cámara secreta. Completa la primera misión, Rompearmaduras, que está abierta desde el principio.",
+      "when": "Después de terminar el juego",
+      "missable": false,
+      "source": "https://vandal.elespanol.com/guias/guia-pragmata-trucos-consejos-y-secretos/senal-desconocida"
+    },
+    "30": {
+      "name": "Round 'Em Up",
+      "how": "En la Planta de reciclaje de lun, deja un señuelo sobre las placas del suelo. Cuando haya tres enemigos encima, hackea el panel para encender los láseres. Si se te pasa, en la prueba 10 del simulador, Trampa para ratones, puedes quemar a 12 de golpe.",
+      "when": "Matriz de producción en serie",
+      "missable": false,
+      "source": "https://www.powerpyx.com/pragmata-trophy-guide-roadmap/"
+    },
+    "31": {
+      "name": "Courage in Desperation",
+      "how": "Baja al suelo para que salga y hazlo huir, mejor en el primer encuentro, donde hay menos enemigos. Hackéalo y dispárale dentro de la boca. Aguanta mucho y no se ve su salud: sigue hasta que Hugh diga que se ha ido.",
+      "when": "Minas de lúnum",
+      "missable": false,
+      "source": "https://www.gamerguides.com/pragmata/guide/trophies-and-achievements/guides/courage-in-desperation-trophy-achievement-guide"
+    },
+    "32": {
+      "name": "Can I Borrow That?",
+      "how": "El enemigo es el Defensor, un robot grande con varios escudos que aparece en el Almacén de las Minas de lúnum. Equipa el nodo de hackeo que confunde a los enemigos y pasa por él al hackearlo.",
+      "when": "Minas de lúnum",
+      "missable": false,
+      "source": "https://selphie1999gaming.com/game-guides/pragmata/pragmata-can-i-borrow-that-how-to-borrow-a-shield-from-an-enemy/"
+    },
+    "33": {
+      "name": "Clean Up on Aisle Three",
+      "how": "Solo cuentan los enemigos corrompidos. Carga el Purificador de Diana, espera a que haya tres juntos y suéltalo. La entrada del Puerto central es un buen sitio.",
+      "when": "Puerto central",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "34": {
+      "name": "IT'S OVER 6000!",
+      "how": "Entra en la prueba 07 del simulador, Perpetrador. Coge el Perforacargas del suelo, cárgalo al máximo y atraviesa a tres enemigos en fila de un solo disparo.",
+      "when": "Domo terrestre, con sus primeros datos de entrenamiento",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    },
+    "35": {
+      "name": "Who Needs Guns!?",
+      "how": "Pasa por todos los nodos de ataque que puedas en un mismo hackeo. Si no te sale, no te preocupes: el último hackeo del jefe final supera esa cifra y te lo da seguro.",
+      "when": "Como tarde, en el jefe final",
+      "missable": false,
+      "source": "https://www.eliteguias.com/trucos/p/pragmata.php"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "../../schemas/mods.schema.json",
+  "mods": [
+    {
+      "id": "reframework",
+      "name": "REFramework",
+      "what": "No mejora la imagen por sí solo: hace falta para que OptiScaler funcione en este juego.",
+      "url": "https://github.com/praydog/REFramework-nightly/releases",
+      "files": [
+        "dinput8.dll",
+        "reframework_revision.txt"
+      ],
+      "risk": "El juego lleva una protección contra los cambios. Después de cada actualización del juego puede cerrarse hasta que salga otra versión de REFramework: si pasa, quita los dos mods.",
+      "afterInstall": "Baja REFramework.zip, no csharp-api.zip ni VR.zip. Su menú se abre con la tecla Insert, la misma que usa OptiScaler: cámbiala en Configuration › Menu key.",
+      "source": "https://github.com/optiscaler/OptiScaler/wiki/PRAGMATA"
+    },
+    {
+      "id": "optiscaler",
+      "name": "OptiScaler",
+      "what": "Cambia el escalador del juego por versiones más nuevas de FSR, para una imagen más nítida.",
+      "url": "https://github.com/optiscaler/OptiScaler/releases",
+      "files": [
+        "dxgi.dll",
+        "OptiScaler.ini"
+      ],
+      "rename": {
+        "OptiScaler.dll": "dxgi.dll"
+      },
+      "risk": "Necesita REFramework: sin él, el juego se cierra. Puede fallar tras cada actualización del juego. Probado con gráficas de sobremesa, no con la de esta consola.",
+      "afterInstall": "Instala también REFramework. En el juego, elige FSR 3 como escalador. El menú de OptiScaler se abre con la tecla Insert. Si el juego se cierra y tienes RTSS abierto, ciérralo.",
+      "source": "https://github.com/optiscaler/OptiScaler/wiki/PRAGMATA"
+    }
+  ]
+}

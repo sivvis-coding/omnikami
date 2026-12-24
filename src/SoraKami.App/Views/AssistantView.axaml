@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.AssistantView" x:DataType="m:AssistantModel">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Spacing="4" Margin="22,2,22,12">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <v:Listening Width="84" Height="84" Margin="-12,0,0,0" Level="{Binding Level}" Awake="{Binding Talking}" />
+          <TextBlock Grid.Column="1" Classes="title" Text="{Binding Title}" VerticalAlignment="Center" MaxLines="3" TextTrimming="CharacterEllipsis" />
+        </Grid>
+        <Border Classes="card" Padding="16,12" Margin="0,2,0,12" IsVisible="{Binding !!Changes.Count}">
+          <ItemsControl ItemsSource="{Binding Changes}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="m:Changes"><StackPanel><TextBlock Classes="note" Text="{Binding When}" /><TextBlock Classes="strong" LineHeight="25" Text="{Binding What}" /></StackPanel></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <TextBlock FontSize="19" LineHeight="28" Text="{Binding Text}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Spacing="12" Margin="22,14,22,16">
+      <Button Name="MainButton" Classes="main fill" Content="{Binding Main.Text}" Command="{Binding PressCommand}" />
+      <UniformGrid Rows="1" ColumnSpacing="14">
+        <Button Classes="fill" Content="{Binding Left.Text}" Command="{Binding Left.Press}" IsVisible="{Binding Left, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="fill" Content="{Binding Right.Text}" Command="{Binding Right.Press}" IsVisible="{Binding Right, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </UniformGrid>
+    </StackPanel>
+  </Grid>
+</UserControl>

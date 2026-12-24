@@ -1,0 +1,20 @@
+<v:PadWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.MainWindow" x:DataType="m:MainModel"
+        Title="SoraKami" Width="1080" Height="620" MinWidth="860" MinHeight="430" WindowStartupLocation="CenterScreen"
+        XYFocus.NavigationModes="Enabled">
+  <Grid RowDefinitions="*,Auto">
+    <ContentControl Content="{Binding Screen}" />
+    <Border Grid.Row="1" Classes="footer" Padding="30,8">
+      <StackPanel Spacing="8">
+        <TextBlock Name="Toast" Classes="strong" Text="{Binding Toast}" IsVisible="{Binding Toast, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Border Classes="pad"><TextBlock Text="A" Foreground="{StaticResource PadA}" /></Border><TextBlock Classes="hint" Text="elegir" />
+          <Border Classes="pad" IsVisible="{Binding CanGoBack}"><TextBlock Text="B" Foreground="{StaticResource PadB}" /></Border><TextBlock Classes="hint" Text="volver" IsVisible="{Binding CanGoBack}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding InGame}">
+            <Border Classes="pad wide"><TextBlock Text="LB" /></Border><Border Classes="pad wide"><TextBlock Text="RB" /></Border><TextBlock Classes="hint" Text="pestañas" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</v:PadWindow>

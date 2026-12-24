@@ -1,0 +1,221 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "stellar-blade",
+  "name": "Stellar Blade™",
+  "exe": "SB-Win64-Shipping.exe",
+  "steamAppId": 3489700,
+  "nexusDomain": "stellarblade",
+  "antiCheat": "unknown",
+  "settings": {
+    "path": "%LOCALAPPDATA%/SB/Saved/Config/WindowsNoEditor/GameUserSettings.ini",
+    "format": "ini",
+    "options": {
+      "frameCap": {
+        "key": "/Script/SB.SBGameUserSettings/FrameLimit",
+        "values": [
+          "FrameLimit_30",
+          "FrameLimit_45",
+          "FrameLimit_60",
+          "FrameLimit_120",
+          "FrameLimit_144",
+          "FrameLimit_240",
+          "FrameLimit_Unlimited"
+        ]
+      },
+      "frameGeneration": {
+        "key": "/Script/SB.SBGameUserSettings/AmdFrameInterpolation",
+        "values": [
+          "SB_GAMEUSERSETTINGS_OFF",
+          "SB_GAMEUSERSETTINGS_LOW"
+        ],
+        "off": "SB_GAMEUSERSETTINGS_OFF",
+        "on": "SB_GAMEUSERSETTINGS_LOW"
+      },
+      "upscaler": {
+        "key": "/Script/SB.SBGameUserSettings/AmdFSR3",
+        "values": [
+          "SB_GAMEUSERSETTINGS_OFF",
+          "SB_GAMEUSERSETTINGS_LOW",
+          "SB_GAMEUSERSETTINGS_MEDIUM",
+          "SB_GAMEUSERSETTINGS_HIGH",
+          "SB_GAMEUSERSETTINGS_VERYHIGH"
+        ],
+        "off": "SB_GAMEUSERSETTINGS_OFF"
+      },
+      "sharpness": {
+        "key": "/Script/SB.SBGameUserSettings/SharpenFSR3",
+        "min": 0,
+        "max": 1,
+        "step": 0.1
+      },
+      "ambientOcclusion": {
+        "key": "/Script/SB.SBGameUserSettings/AmbientOcclusion",
+        "values": [
+          "SB_GAMEUSERSETTINGS_LOW",
+          "SB_GAMEUSERSETTINGS_MEDIUM",
+          "SB_GAMEUSERSETTINGS_HIGH"
+        ]
+      },
+      "shadows": {
+        "key": "/Script/SB.SBGameUserSettings/ShadowQuality",
+        "values": [
+          "SB_GAMEUSERSETTINGS_LOW",
+          "SB_GAMEUSERSETTINGS_MEDIUM",
+          "SB_GAMEUSERSETTINGS_HIGH",
+          "SB_GAMEUSERSETTINGS_VERYHIGH",
+          "SB_GAMEUSERSETTINGS_EXTENSION1"
+        ]
+      },
+      "reflections": {
+        "key": "/Script/SB.SBGameUserSettings/ScreenSpaceReflection",
+        "values": [
+          "SB_GAMEUSERSETTINGS_OFF",
+          "SB_GAMEUSERSETTINGS_LOW",
+          "SB_GAMEUSERSETTINGS_MEDIUM",
+          "SB_GAMEUSERSETTINGS_HIGH"
+        ],
+        "off": "SB_GAMEUSERSETTINGS_OFF"
+      },
+      "volumetrics": {
+        "key": "/Script/SB.SBGameUserSettings/VolumetricFog",
+        "values": [
+          "SB_GAMEUSERSETTINGS_LOW",
+          "SB_GAMEUSERSETTINGS_MEDIUM",
+          "SB_GAMEUSERSETTINGS_HIGH"
+        ]
+      },
+      "effects": {
+        "key": "/Script/SB.SBGameUserSettings/EffectQuality",
+        "values": [
+          "SB_GAMEUSERSETTINGS_LOW",
+          "SB_GAMEUSERSETTINGS_MEDIUM",
+          "SB_GAMEUSERSETTINGS_HIGH"
+        ]
+      },
+      "drawDistance": {
+        "key": "/Script/SB.SBGameUserSettings/EnviromentObjectViewDistance",
+        "min": 0,
+        "max": 1,
+        "step": 0.1
+      },
+      "depthOfField": {
+        "key": "/Script/SB.SBGameUserSettings/DepthOfField",
+        "values": [
+          "SB_GAMEUSERSETTINGS_OFF",
+          "SB_GAMEUSERSETTINGS_LOW",
+          "SB_GAMEUSERSETTINGS_MEDIUM",
+          "SB_GAMEUSERSETTINGS_HIGH",
+          "SB_GAMEUSERSETTINGS_VERYHIGH"
+        ],
+        "off": "SB_GAMEUSERSETTINGS_OFF"
+      },
+      "chromaticAberration": {
+        "key": "/Script/SB.SBGameUserSettings/SceneColorFringeQuality",
+        "values": [
+          "SB_GAMEUSERSETTINGS_OFF",
+          "SB_GAMEUSERSETTINGS_LOW"
+        ],
+        "off": "SB_GAMEUSERSETTINGS_OFF",
+        "on": "SB_GAMEUSERSETTINGS_LOW"
+      },
+      "filmGrain": {
+        "key": "/Script/SB.SBGameUserSettings/GrainQuality",
+        "values": [
+          "SB_GAMEUSERSETTINGS_OFF"
+        ],
+        "off": "SB_GAMEUSERSETTINGS_OFF"
+      }
+    }
+  },
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Sube la calidad de FSR",
+        "why": "En el modo Rendimiento, el pelo de Eve y los detalles finos se ven mal hasta en una pantalla pequeña. Elige Calidad o Equilibrado en los gráficos del juego.",
+        "source": "https://www.rpgsite.net/feature/17699-stellar-blade-steam-deck-impressions-recommended-settings-pc-port-features-rog-ally-performance"
+      },
+      {
+        "title": "Comprueba que juegas a 1080p",
+        "why": "A 720p se ve borroso en una consola portátil. La ROG Ally X anterior mantuvo unos 45 FPS a 1080p con gráficos bajos.",
+        "source": "https://www.shacknews.com/article/144687/stellar-blade-pc-impressions"
+      },
+      {
+        "title": "Activa FSR 4.1 en la consola",
+        "why": "Cambia el FSR del juego por uno más nuevo y nítido. Está en pruebas: instala el driver en Armoury Crate (Update Center › Preview Updates), enciende FSR Upscaling y deja FSR puesto en el juego. En este juego está sin confirmar.",
+        "source": "https://rog.asus.com/articles/rog-ally/amd-fsr-upscaling-41-is-coming-to-the-rog-xbox-ally-x-and-x20-in-preview/"
+      },
+      {
+        "title": "Quita los desenfoques",
+        "why": "El desenfoque de fondo, los bordes de color y el grano ablandan la imagen. El desenfoque de movimiento se apaga aparte, en el menú del juego.",
+        "set": {
+          "depthOfField": "SB_GAMEUSERSETTINGS_OFF",
+          "chromaticAberration": "SB_GAMEUSERSETTINGS_OFF",
+          "filmGrain": "SB_GAMEUSERSETTINGS_OFF"
+        },
+        "source": "https://www.dtgre.com/2025/06/stellar-blade-pc-performance-guide-max-fps-best-settings.html?m=1"
+      },
+      {
+        "title": "Ajusta la nitidez de FSR",
+        "why": "El valor medio recupera algo de detalle casi gratis. Solo se nota con FSR encendido. Si ves bordes blancos, bájala en el menú del juego.",
+        "set": {
+          "sharpness": "0.500000"
+        },
+        "source": "https://www.shacknews.com/article/144687/stellar-blade-pc-impressions"
+      },
+      {
+        "title": "Prueba sin FSR",
+        "why": "FSR 3 deforma la imagen alrededor de los personajes al moverse. En Steam Deck, sin él se veía mucho más limpio, pero costaba bastantes FPS. Apágalo en el menú y deja el suavizado TAA.",
+        "when": {
+          "realFpsAtLeast": 60
+        },
+        "source": "https://www.gamingonlinux.com/2025/06/stellar-blade-works-well-on-linux-steamos-steam-deck/"
+      },
+      {
+        "title": "Prueba OptiScaler",
+        "why": "Es otra forma de cambiar el FSR 3 del juego por FSR 4, que en Steam Deck se vio mucho más nítido. Déjalo para el final, si no usas el FSR 4.1 de la consola.",
+        "mod": "optiscaler",
+        "source": "https://steamdeckhq.com/game-reviews/steam-deck/stellar-blade/"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Dale unos minutos al empezar",
+        "why": "El juego prepara los efectos la primera vez que lo abres. En una prueba en PC los tirones duraron unos 10 minutos y luego desaparecieron.",
+        "source": "https://www.digit.in/features/gaming/stellar-blade-pc-performance-review-rtx-5070-ti-5060-ti-rx-9060-xt-tested.html"
+      },
+      {
+        "title": "Prueba con 45 FPS",
+        "why": "La ROG Ally X anterior se mantuvo casi siempre en 45 a 1080p. Un límite que se cumple se nota más suave que uno que sube y baja.",
+        "when": {
+          "realFpsBelow": 60
+        },
+        "source": "https://www.shacknews.com/article/144687/stellar-blade-pc-impressions"
+      },
+      {
+        "title": "Descarga a la gráfica",
+        "why": "Pone al mínimo sombras, niebla, oclusión y reflejos, como la guía que consigue entre 40 y 45 FPS en Steam Deck.",
+        "set": {
+          "shadows": "SB_GAMEUSERSETTINGS_LOW",
+          "volumetrics": "SB_GAMEUSERSETTINGS_LOW",
+          "ambientOcclusion": "SB_GAMEUSERSETTINGS_LOW",
+          "reflections": "SB_GAMEUSERSETTINGS_OFF"
+        },
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://twistedvoxel.com/stellar-blade-best-settings-guide-pc-steam-deck/"
+      },
+      {
+        "title": "Dibuja menos a lo lejos",
+        "why": "Menos objetos lejanos es menos trabajo para el procesador. Es el valor que esa misma guía usa en Steam Deck.",
+        "set": {
+          "drawDistance": "0.300000"
+        },
+        "when": {
+          "limitedBy": "cpu"
+        },
+        "source": "https://twistedvoxel.com/stellar-blade-best-settings-guide-pc-steam-deck/"
+      }
+    ]
+  }
+}

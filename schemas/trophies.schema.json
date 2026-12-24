@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OmniKami trophies",
-  "description": "games/<id>/trophies.json. 'omnikami new-game' writes the list. Names, descriptions and percentages come from Steam: here goes only what Steam does not say.",
+  "title": "SoraKami trophies",
+  "description": "games/<id>/trophies.json. 'sorakami new-game' writes the list. Names, descriptions and percentages come from Steam: here goes only what Steam does not say.",
   "type": "object",
   "additionalProperties": false,
   "required": [

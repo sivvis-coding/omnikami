@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/SoraKami.Updates/SoraKami.Updates.csproj" />
+  </ItemGroup>
+</Project>

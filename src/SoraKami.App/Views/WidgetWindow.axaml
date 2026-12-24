@@ -1,0 +1,87 @@
+<v:PadWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.WidgetWindow" x:DataType="m:WidgetModel"
+        Title="SoraKami widget" Width="470" Height="720" WindowDecorations="None" Topmost="True" ShowInTaskbar="False" CanResize="False"
+        WindowStartupLocation="Manual" XYFocus.NavigationModes="Enabled">
+  <Border BorderBrush="{DynamicResource Edge}" BorderThickness="1,0,0,0">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+      <TextBlock Classes="big" FontSize="22" Text="{Binding Name}" Margin="22,18,22,0" MaxLines="2" TextTrimming="CharacterEllipsis" />
+      <Border Grid.Row="1" Classes="group tabs" Margin="22,14,22,4" IsVisible="{Binding !Hearing}">
+        <Grid ColumnDefinitions="*,1.3*,*" ColumnSpacing="4">
+          <Button Classes="fill" Classes.chosen="{Binding OnPerformance}" Command="{Binding PickCommand}" CommandParameter="0" AutomationProperties.Name="Rendimiento"><v:Named Icon="&#xEC4A;" Text="FPS" /></Button>
+          <Button Grid.Column="1" Classes="fill" Classes.chosen="{Binding OnTrophies}" Command="{Binding PickCommand}" CommandParameter="1" AutomationProperties.Name="Trofeos"><v:Named Icon="&#xE734;" Text="Trofeos" /></Button>
+          <Button Grid.Column="2" Classes="fill" Classes.chosen="{Binding OnAssistant}" Command="{Binding PickCommand}" CommandParameter="2" AutomationProperties.Name="Voz"><v:Named Icon="&#xE720;" Text="Voz" /></Button>
+        </Grid>
+      </Border>
+
+      <v:ListenView Grid.Row="1" Grid.RowSpan="3" DataContext="{Binding Voice}" IsVisible="{Binding $parent[Window].((m:WidgetModel)DataContext).Hearing}" />
+      <Panel Grid.Row="2" IsVisible="{Binding !Hearing}">
+        <v:AssistantView DataContext="{Binding Assistant}" IsVisible="{Binding $parent[Window].((m:WidgetModel)DataContext).OnAssistant}" />
+        <ScrollViewer IsVisible="{Binding !OnAssistant}">
+          <Panel Margin="22,12,22,16">
+            <TextBlock Text="Abre un juego y vuelve a llamarme: mantén Vista y Menú a la vez." IsVisible="{Binding !HasGame}" />
+
+            <Panel IsVisible="{Binding OnPerformance}"><StackPanel Spacing="14" DataContext="{Binding Game.Performance}" x:DataType="m:PerformanceModel">
+              <v:FpsPanel />
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                <Button Content="Se ve borroso" Classes="fill" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
+                <Button Content="Va a tirones" Classes="fill" Grid.Column="1" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding AdviceInGame}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="m:AdviceCard">
+                    <Border Classes="card" Margin="0,2,0,12" Padding="16,12">
+                      <StackPanel Spacing="5">
+                        <TextBlock Classes="title" Text="{Binding Title}" /><TextBlock Text="{Binding Why}" /><TextBlock Classes="note" Text="{Binding Trust}" />
+                        <TextBlock Classes="strong" Text="Para cuando cierres el juego: hazlo desde la ventana entera." IsVisible="{Binding NeedsClosedGame}" />
+                        <Button Classes="main" Content="{Binding Action}" IsVisible="{Binding InGame}" Command="{Binding ActCommand}" Margin="0,4,0,6" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel></Panel>
+
+            <Panel IsVisible="{Binding OnTrophies}"><StackPanel Spacing="12" DataContext="{Binding Game.Trophies}" x:DataType="m:TrophiesModel">
+              <Grid ColumnDefinitions="Auto,*,Auto"><TextBlock Classes="title" Text="{Binding Score}" /><ProgressBar Grid.Column="1" Value="{Binding Percent}" Margin="16,0,0,0" MinWidth="60" VerticalAlignment="Center" /></Grid>
+              <TextBlock Text="{Binding Nothing}" IsVisible="{Binding Nothing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <StackPanel Spacing="12" IsVisible="{Binding HasSelected}">
+                <Border Classes="card" Padding="16,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="title" Text="{Binding Title}" />
+                    <TextBlock Text="{Binding Description}" />
+                    <StackPanel Spacing="6" IsVisible="{Binding Uncovered}">
+                      <TextBlock Classes="title" Text="Cómo conseguirlo" Margin="0,2" />
+                      <TextBlock Text="{Binding How}" LineHeight="27" />
+                      <TextBlock Text="{Binding When}" IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Classes="strong" Text="{Binding Missable}" IsVisible="{Binding Missable, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Button Classes="main fill" Content="Enseñármelo" Command="{Binding RevealCommand}" IsVisible="{Binding Covered}" />
+                <Button Classes="main fill" Content="{Binding DoneText}" Command="{Binding ToggleDoneCommand}" IsVisible="{Binding Uncovered}" />
+                <Grid ColumnDefinitions="*,*,*" IsVisible="{Binding HasCounter}">
+                  <Button Classes="fill" Content="−1" Command="{Binding CountCommand}" CommandParameter="-1" />
+                  <TextBlock Grid.Column="1" Classes="strong" Text="{Binding Counter}" VerticalAlignment="Center" TextAlignment="Center" />
+                  <Button Grid.Column="2" Classes="fill" Content="+1" Command="{Binding CountCommand}" CommandParameter="1" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="14" DataContext="{Binding $parent[Window].DataContext}" x:DataType="m:WidgetModel">
+                  <Button Classes="fill" Content="Anterior" Command="{Binding PreviousCommand}" /><Button Grid.Column="1" Classes="fill" Content="Siguiente" Command="{Binding NextCommand}" />
+                </Grid>
+              </StackPanel>
+            </StackPanel></Panel>
+          </Panel>
+        </ScrollViewer>
+      </Panel>
+
+      <Border Grid.Row="3" Classes="footer" Padding="22,14,22,16" IsVisible="{Binding !Hearing}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="strong" Text="{Binding Toast}" IsVisible="{Binding Toast, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="10">
+            <Button Classes="y" Padding="12,4" Content="Apuntar fallo" Command="{Binding NoteCommand}" AutomationProperties.Name="Apuntar un fallo hablando" />
+            <Button Grid.Column="1" Classes="fill" Content="{Binding BackText}" Command="{Binding HideCommand}" /><Button Grid.Column="2" Classes="fill" Content="Abrir entero" Command="{Binding OpenAppCommand}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+</v:PadWindow>

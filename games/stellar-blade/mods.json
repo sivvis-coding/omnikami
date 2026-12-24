@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schemas/mods.schema.json",
+  "mods": [
+    {
+      "id": "optiscaler",
+      "name": "OptiScaler",
+      "what": "Cambia el FSR 3 del juego por FSR 4, para una imagen más nítida.",
+      "url": "https://github.com/optiscaler/OptiScaler/releases",
+      "files": [
+        "dxgi.dll",
+        "OptiScaler.ini"
+      ],
+      "rename": {
+        "OptiScaler.dll": "dxgi.dll"
+      },
+      "risk": "Probado en este juego con gráficas de sobremesa, no con la de esta consola. Puede cerrarse la primera vez que lo abres; después va bien.",
+      "afterInstall": "Deja FSR como escalador en el juego. El menú de OptiScaler se abre con la tecla Insert.",
+      "source": "https://github.com/optiscaler/OptiScaler/wiki/Stellar-Blade"
+    }
+  ]
+}

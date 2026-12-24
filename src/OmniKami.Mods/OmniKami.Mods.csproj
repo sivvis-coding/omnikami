@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <!-- Not 1.0.0: it unpacks a .7z from the start again for every file, minutes instead of seconds. -->
-    <PackageReference Include="SharpCompress" Version="0.50.12" />
-    <ProjectReference Include="../OmniKami.Games/OmniKami.Games.csproj" />
-  </ItemGroup>
-</Project>

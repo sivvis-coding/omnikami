@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OmniKami game",
+  "title": "SoraKami game",
   "description": "games/<id>/game.json. If you do not know something, leave the field out. Never guess.",
   "type": "object",
   "additionalProperties": false,
@@ -31,6 +31,11 @@
       "type": "integer",
       "minimum": 1,
       "description": "Number in the Steam store address. Leave out if the game is not on Steam."
+    },
+    "nexusDomain": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{1,99}$",
+      "description": "Name of the game in the address of its mods: nexusmods.com/<this>/mods. Leave out if it has none there."
     },
     "antiCheat": {
       "enum": [
@@ -87,7 +92,7 @@
             },
             "frameCap": {
               "$ref": "#/$defs/option",
-              "description": "The game's own frame rate limit. List the values as the game writes them."
+              "description": "The game's own frame rate limit. List the values as the game writes them: SoraKami reads the number in each one, so 'FrameLimit_60' is 60. Without a number, or with 0, it means no limit."
             },
             "dynamicFps": {
               "$ref": "#/$defs/option",
@@ -95,7 +100,7 @@
             },
             "frameGeneration": {
               "$ref": "#/$defs/option",
-              "description": "Generated frames (FSR, DLSS, XeSS). 'off' is required."
+              "description": "Generated frames (FSR, DLSS, XeSS). 'off' is required. 'on' is the one to recommend, which must work on AMD; without it, it can only be turned off, and the driver's own is recommended."
             },
             "upscaler": {
               "$ref": "#/$defs/option",
@@ -189,43 +194,13 @@
         },
         "withEveryChange": {
           "type": "object",
-          "additionalProperties": {
-            "type": "string"
+          "additionalProperties": false,
+          "properties": {
+            "preset": {
+              "type": "string"
+            }
           },
-          "propertyNames": {
-            "enum": [
-              "preset",
-              "displayMode",
-              "vsync",
-              "hdr",
-              "frameCap",
-              "dynamicFps",
-              "frameGeneration",
-              "upscaler",
-              "upscalerQuality",
-              "sharpness",
-              "renderScale",
-              "dynamicResolution",
-              "renderScaleMin",
-              "renderScaleMax",
-              "globalIllumination",
-              "ambientOcclusion",
-              "shadows",
-              "reflections",
-              "volumetrics",
-              "effects",
-              "textures",
-              "drawDistance",
-              "animationDistance",
-              "vegetation",
-              "terrain",
-              "motionBlur",
-              "depthOfField",
-              "chromaticAberration",
-              "filmGrain"
-            ]
-          },
-          "description": "Options to set whenever any other changes. Typically the preset, to 'custom'."
+          "description": "The value of the preset that means 'custom', if the game needs it whenever any other option changes."
         }
       }
     },
@@ -287,7 +262,7 @@
           "filmGrain"
         ]
       },
-      "description": "What the game always does by itself, with no way to turn it off or no known 'off' value. Typically 'upscaler' or 'sharpness'. OmniKami then stops recommending RSR or RIS on top."
+      "description": "What the game always does by itself, with no way to turn it off or no known 'off' value. Typically 'upscaler' or 'sharpness'. SoraKami then stops recommending RSR or RIS on top."
     },
     "recipes": {
       "type": "object",
@@ -344,7 +319,7 @@
         },
         "on": {
           "type": "string",
-          "description": "The value that means 'on', for switches."
+          "description": "The value that turns it on. With several, the one to recommend: if there is an 'off' too, no other is proposed."
         },
         "off": {
           "type": "string",

@@ -4,6 +4,7 @@
   "name": "Nioh 3",
   "exe": "Nioh3.exe",
   "steamAppId": 3681010,
+  "nexusDomain": "nioh3",
   "antiCheat": "unknown",
   "settings": {
     "path": "%LOCALAPPDATA%/KoeiTecmo/NIOH3/config.xml",
@@ -73,6 +74,7 @@
           "FSR",
           "XeSS"
         ],
+        "on": "FSR",
         "off": "OFF"
       },
       "upscaler": {
