@@ -29,6 +29,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
 {
     private readonly string _game = Path.GetFullPath(gameDir);
 
+    /// <summary>To a folder of the game from the top one, or null if that is not known.</summary>
+    private string? Way(string folder) => root is not null && Path.GetRelativePath(root, folder) is var way && !Path.IsPathRooted(way) && way.Split('/', '\\')[0] != ".." ? way : null;
+
     public IReadOnlyList<InstalledMod> Installed() => [.. Records("mod.json").OfType<InstalledMod>().OrderBy(m => m.Installed)];
 
     /// <summary>How many records cannot be read. Their mods are still in the game, but only the player can take them out.</summary>
@@ -197,10 +200,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
 
         var id = $"{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}";
         var dir = Path.Combine(store, id);
-        var way = root is null ? ".." : Path.GetRelativePath(root, _game);
         var mod = new InstalledMod(id, name, DateTimeOffset.Now,
             [.. files.Select(f => new InstalledFile(f.Target, Hash(Path.Combine(unpacked, f.Name)), File.Exists(Inside(f.Target))))],
-            modId, skipped, Complete: false, _game, Path.IsPathRooted(way) || way.Split('/', '\\')[0] == ".." ? null : way);
+            modId, skipped, Complete: false, _game, Way(_game));
 
         foreach (var f in mod.Files.Where(f => f.ReplacedOriginal)) Copy(Inside(f.Path), Path.Combine(dir, "original", f.Path));
         Write(mod);
@@ -225,8 +227,8 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         var mod = Installed().FirstOrDefault(m => m.Id == id) ?? throw new ModException("Ese mod ya no está.");
         // One that was never finished has files cut in half, which look as if somebody had changed them.
         var at = Recorded(mod) ?? (IsIn(_game, mod, asItWent: true) ? _game : mod is { Folder: null, Complete: false } ? null : WhereIs(mod) ?? mod.Folder);
-        // What v0.1.4 put does not say where. The game open last is only a guess, and it is not that one if it has nothing of what was replaced.
-        if (at is null && mod.Files.Any(f => f.ReplacedOriginal) && !IsIn(_game, mod))
+        // What v0.1.4 put does not say where. The program open last is only a guess, and it is of another game if there is nothing of what was replaced.
+        if (at is null && Way(_game) is null && mod.Files.Any(f => f.ReplacedOriginal) && !IsIn(_game, mod))
             throw new ModException("No encuentro ese mod, así que no he tocado nada. Si su juego está en otro disco, conéctalo, abre el juego un momento y vuelve a probar.");
         at ??= _game;
         if (Directory.Exists(at)) return Undo(mod, at, force: !mod.Complete);

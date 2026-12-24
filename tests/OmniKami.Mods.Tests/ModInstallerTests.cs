@@ -140,11 +140,13 @@ public class ModInstallerTests : InFolder
     {
         var (before, demo) = (Snapshot(), Write("demo/Game.exe", "demo")); // called the same, and the last one open
         Write("m/data/a.bin", "modded");
+        Write("m/b.bin", "new");
         var mod = _mods.Install("X", Unpacked("m"));
         var record = Path.Combine(_root, "store", mod.Id, "mod.json");
         var last = new ModInstaller(Path.Combine(_root, "demo"), Path.Combine(_root, "store"));
         SafeFile.Write(record, mod with { Folder = "B:\\Games\\Game" }); // the card is out
         Assert.Contains("disco", Assert.Throws<ModException>(() => last.Uninstall(mod.Id)).Message);
+        Assert.Empty(last.Uninstall(last.Install("X", Unpacked("m")).Id)); // which can have it too
         Assert.Equal(demo, Assert.Single(Directory.GetFileSystemEntries(Path.Combine(_root, "demo"))));
         SafeFile.Write(record, mod); // it is back in
         Assert.Empty(last.Uninstall(mod.Id));
@@ -194,6 +196,33 @@ public class ModInstallerTests : InFolder
         var put = mod.Install("X", Unpacked("m"));
         SafeFile.Write(Path.Combine(_root, "store", put.Id, "mod.json"), put with { Folder = null }); // as it was written before v0.1.5
         Assert.Empty(new ModInstaller(Path.Combine(Game, "data"), Path.Combine(_root, "store"), root: Game).Uninstall(put.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void One_from_before_v0_1_5_that_was_left_half_way_is_taken_out_of_the_game_and_of_nowhere_else()
+    {
+        Write("game/of the player/new.bin", "new"); // a copy that has nothing to do with it
+        var before = Snapshot();
+        Write("m/data/a.bin", "modded");
+        Write("m/new.bin", "new");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null, Way = null, Complete = false });
+        Write("game/data/a.bin", "mod"); // cut in half,
+        File.Delete(Path.Combine(Game, "new.bin")); // and this one not even that
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void But_when_the_game_is_known_to_be_that_one_the_original_goes_back()
+    {
+        var before = Snapshot();
+        Write("m/data/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null, Way = null });
+        File.Delete(Path.Combine(Game, "data", "a.bin")); // the player has tried to take it out by hand
+        Assert.Empty(new ModInstaller(Game, Path.Combine(_root, "store"), root: Game).Uninstall(mod.Id));
         Assert.Equal(before, Snapshot());
     }
 
