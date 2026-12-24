@@ -24,7 +24,9 @@ jobs:
       - run: |
           $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
           & $msbuild widget\SoraKami.Widget.csproj -restore -p:Configuration=Release -p:Platform=x64 -p:PublishAot=${{ matrix.aot }} "-p:AppxPackageDir=$pwd\out\" -v:minimal
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $code = $LASTEXITCODE
+          Get-ChildItem widget\obj, widget\bin -Recurse -Filter AppxManifest.xml | Select-Object -First 1 | Get-Content | Where-Object { $_ -notmatch "<Interface " } | ForEach-Object { "manifest: $_" }
+          if ($code) { exit $code }
           Get-ChildItem out -Recurse -File | ForEach-Object { "$($_.Length) $($_.FullName)" }
       - run: tools/try-widget.ps1 out
         shell: powershell
