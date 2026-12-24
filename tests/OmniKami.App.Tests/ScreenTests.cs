@@ -125,7 +125,7 @@ public class ScreenTests
     }
 
     [AvaloniaTheory]
-    [InlineData(38.6, "Va estable", Limit.Cap)] [InlineData(37.8, "No llega a 40", Limit.Gpu)]
+    [InlineData(38.6, "Va fino", Limit.Cap)] [InlineData(37.8, "No llega a 40", Limit.Gpu)]
     public void What_it_says_of_the_FPS_does_not_contradict_itself(double fps, string headline, Limit stops)
     {
         using var s = new Stage().Show();

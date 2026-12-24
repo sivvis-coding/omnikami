@@ -45,6 +45,9 @@ public sealed partial class PerformanceModel : ObservableObject
     [ObservableProperty] public partial string Detail { get; private set; } = "";
     /// <summary>The number on the display, and whether there is one to show.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FpsText))] public partial string Fps { get; private set; } = "";
+    /// <summary>Null while there is nothing measured.</summary>
+    [ObservableProperty] public partial double? Average { get; private set; }
+    [ObservableProperty] public partial Mood Mood { get; private set; }
     [ObservableProperty] public partial bool HasNumbers { get; private set; }
     [ObservableProperty] public partial string CapText { get; private set; } = "";
     [ObservableProperty] public partial IReadOnlyList<double> Recent { get; private set; } = [];
@@ -168,13 +171,14 @@ public sealed partial class PerformanceModel : ObservableObject
         {
             _stats = history[^1].Stats;
             var verdict = Diagnosis.Explain(history[^1], history);
+            Mood = Mood.Calm;
             Headline = "Última partida";
             Display(_stats, history[^1].FinalCap, history[^1].ChosenFps, []);
             Detail = verdict.Summary;
         }
         else
         {
-            HasNumbers = false;
+            (HasNumbers, Average, Mood) = (false, null, Mood.Asleep);
             Headline = "Aún no lo he visto en marcha";
             Detail = "Elige los FPS, abre el juego y juega unos minutos. Yo mido mientras tanto.";
         }
@@ -208,25 +212,26 @@ public sealed partial class PerformanceModel : ObservableObject
     }
 
     private void Display(FrameStats stats, int? cap, int? wanted, IReadOnlyList<double> recent) =>
-        (HasNumbers, Fps, CapText, Wanted, Recent) = (true, $"{stats.AvgFps:0}", cap is { } c ? $"límite {c}" : "sin límite", wanted, recent);
+        (HasNumbers, Average, Fps, CapText, Wanted, Recent) = (true, stats.AvgFps, $"{stats.AvgFps:0}", cap is { } c ? $"límite {c}" : "sin límite", wanted, recent);
 
     private void Describe(LiveState live)
     {
+        Mood = live is { Stats.Frames: > 0, Cap: { } most } && !live.Stats.Reaches(most) ? Mood.Startled : Mood.Calm;
         if (live.Stats.Frames == 0)
         {
             var why = NotAllowed(_hub.Handheld.Permission());
-            HasNumbers = false;
+            (HasNumbers, Average) = (false, null);
             Headline = why is null ? "Midiendo…" : "Sin medir";
             Detail = live.Message.Length > 0 ? live.Message : why ?? "Vuelve al juego y dame unos segundos de partida.";
             return;
         }
-        Display(live.Stats, live.Cap, live.Plan.Target, Session?.Recent(Views.Bars.Count) ?? []);
+        Display(live.Stats, live.Cap, live.Plan.Target, Session?.Recent(Views.Graph.Count) ?? []);
         Headline = live switch
         {
             { Cap: null } => "Sin límite",
             { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"Ajustado a {now}",
             { Cap: { } now } when !live.Stats.Reaches(now) => $"No llega a {now}",
-            _ => "Va estable",
+            _ => "Va fino",
         };
         Detail = live switch
         {

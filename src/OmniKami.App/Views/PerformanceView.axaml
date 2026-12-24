@@ -14,7 +14,7 @@
           <TextBlock Classes="note" Text="Con el automático, si el juego no aguanta lo que has elegido bajo a 40 o a 30 para que vaya estable, y vuelvo a subir cuando pueda." />
         </StackPanel>
         <StackPanel Spacing="14">
-          <v:Named Classes="title" Seal="症状" Text="¿Qué le notas?" />
+          <TextBlock Classes="title" Text="¿Qué le notas?" />
           <WrapPanel ItemSpacing="12" LineSpacing="12">
             <Button Content="Se ve borroso" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
             <Button Content="Va a tirones" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />

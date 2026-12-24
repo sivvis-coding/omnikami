@@ -2,17 +2,14 @@
         xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.WidgetWindow" x:DataType="m:WidgetModel"
         Title="OmniKami widget" Width="470" Height="720" WindowDecorations="None" Topmost="True" ShowInTaskbar="False" CanResize="False"
         WindowStartupLocation="Manual" XYFocus.NavigationModes="Enabled">
-  <Border BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+  <Border BorderBrush="{DynamicResource Edge}" BorderThickness="1,0,0,0">
     <Grid RowDefinitions="Auto,Auto,*,Auto">
-      <Panel Height="96">
-        <v:Scene />
-        <TextBlock Classes="big sky" FontSize="24" Text="{Binding Name}" Margin="22,0,0,0" MaxWidth="250" HorizontalAlignment="Left" VerticalAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis" />
-      </Panel>
-      <Border Grid.Row="1" Classes="group tabs" Margin="22,16,22,6" IsVisible="{Binding !Hearing}">
+      <TextBlock Classes="big" FontSize="22" Text="{Binding Name}" Margin="22,18,22,0" MaxLines="2" TextTrimming="CharacterEllipsis" />
+      <Border Grid.Row="1" Classes="group tabs" Margin="22,14,22,4" IsVisible="{Binding !Hearing}">
         <Grid ColumnDefinitions="*,1.3*,*" ColumnSpacing="4">
-          <Button Classes="fill" Classes.chosen="{Binding OnPerformance}" Command="{Binding PickCommand}" CommandParameter="0" AutomationProperties.Name="Rendimiento"><v:Named Seal="性能" Text="FPS" /></Button>
-          <Button Grid.Column="1" Classes="fill" Classes.chosen="{Binding OnTrophies}" Command="{Binding PickCommand}" CommandParameter="1" AutomationProperties.Name="Trofeos"><v:Named Seal="実績" Text="Trofeos" /></Button>
-          <Button Grid.Column="2" Classes="fill" Classes.chosen="{Binding OnAssistant}" Command="{Binding PickCommand}" CommandParameter="2" AutomationProperties.Name="Voz"><v:Named Seal="声" Text="Voz" /></Button>
+          <Button Classes="fill" Classes.chosen="{Binding OnPerformance}" Command="{Binding PickCommand}" CommandParameter="0" AutomationProperties.Name="Rendimiento"><v:Named Icon="&#xEC4A;" Text="FPS" /></Button>
+          <Button Grid.Column="1" Classes="fill" Classes.chosen="{Binding OnTrophies}" Command="{Binding PickCommand}" CommandParameter="1" AutomationProperties.Name="Trofeos"><v:Named Icon="&#xE734;" Text="Trofeos" /></Button>
+          <Button Grid.Column="2" Classes="fill" Classes.chosen="{Binding OnAssistant}" Command="{Binding PickCommand}" CommandParameter="2" AutomationProperties.Name="Voz"><v:Named Icon="&#xE720;" Text="Voz" /></Button>
         </Grid>
       </Border>
 
@@ -53,7 +50,7 @@
                     <TextBlock Classes="title" Text="{Binding Title}" />
                     <TextBlock Text="{Binding Description}" />
                     <StackPanel Spacing="6" IsVisible="{Binding Uncovered}">
-                      <v:Named Classes="title" Seal="攻略" Text="Cómo conseguirlo" Margin="0,2" />
+                      <TextBlock Classes="title" Text="Cómo conseguirlo" Margin="0,2" />
                       <TextBlock Text="{Binding How}" LineHeight="27" />
                       <TextBlock Text="{Binding When}" IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <TextBlock Classes="strong" Text="{Binding Missable}" IsVisible="{Binding Missable, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

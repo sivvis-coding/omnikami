@@ -47,7 +47,7 @@
               </StackPanel>
             </WrapPanel>
             <StackPanel Spacing="8">
-              <v:Named Classes="title" Seal="攻略" Text="Cómo conseguirlo" />
+              <TextBlock Classes="title" Text="Cómo conseguirlo" />
               <TextBlock Text="{Binding How}" LineHeight="26" />
               <TextBlock Text="{Binding When}" IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Text="{Binding Missable}" Classes="strong" IsVisible="{Binding Missable, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -58,7 +58,7 @@
               <Button Content="Ver la fuente" Command="{Binding OpenSourceCommand}" IsVisible="{Binding HasSource}" />
             </WrapPanel>
             <StackPanel Spacing="8">
-              <v:Named Classes="title" Seal="メモ" Text="Tus notas" />
+              <TextBlock Classes="title" Text="Tus notas" />
               <TextBox Text="{Binding Note, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Tus notas" AcceptsReturn="False" TextWrapping="Wrap" />
             </StackPanel>
           </StackPanel>

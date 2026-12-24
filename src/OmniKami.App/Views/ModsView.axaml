@@ -23,11 +23,11 @@
     <StackPanel Spacing="16" Margin="30,18,30,20">
       <Border Classes="card notice" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Warning}" /></Border>
       <StackPanel Spacing="12" IsVisible="{Binding HasRecommended}">
-        <v:Named Classes="title" Seal="推奨" Text="Recomendados para este juego" />
+        <TextBlock Classes="title" Text="Recomendados para este juego" />
         <ItemsControl ItemsSource="{Binding Recommended}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
       <StackPanel Spacing="12" IsVisible="{Binding HasOthers}">
-        <v:Named Classes="title" Seal="その他" Text="Otros, instalados o en tus Descargas" />
+        <TextBlock Classes="title" Text="Otros, instalados o en tus Descargas" />
         <ItemsControl ItemsSource="{Binding Others}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
       <TextBlock IsVisible="{Binding Empty}" Text="No hay mods recomendados para este juego. Si has descargado uno en .zip, .7z o .rar, búscalo aquí." />
@@ -36,7 +36,7 @@
         <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </WrapPanel>
       <StackPanel x:Name="Nexus" Spacing="12" Margin="0,14,0,0" DataContext="{Binding Nexus}" IsVisible="{Binding Shown}" x:DataType="m:NexusModel">
-        <v:Named Classes="title" Seal="探索" Text="Buscar en Nexus Mods" />
+        <TextBlock Classes="title" Text="Buscar en Nexus Mods" />
         <TextBlock Text="Los hacen otros jugadores y OmniKami no los ha probado. Lee su página antes de descargarlos." />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <TextBox Text="{Binding Text}" MaxLength="60" PlaceholderText="Parte del nombre, en inglés" AutomationProperties.Name="Parte del nombre, en inglés" KeyDown="SearchWithEnter" />

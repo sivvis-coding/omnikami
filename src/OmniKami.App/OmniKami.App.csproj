@@ -24,7 +24,7 @@
     <InternalsVisibleTo Include="OmniKami.App.Tests" />
     <!-- 1 GB, many times what it uses. A few bytes in Downloads can say that they are millions of files, and opening them would leave the game without memory. -->
     <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="1073741824" />
-    <AvaloniaResource Include="Assets/*.ttf;Assets/*.ico" />
+    <AvaloniaResource Include="Assets/MPlus1-*.ttf;Assets/*.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OmniKami.Games/OmniKami.Games.csproj" />

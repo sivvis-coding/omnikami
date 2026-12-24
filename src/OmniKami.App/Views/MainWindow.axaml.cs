@@ -24,8 +24,8 @@ public partial class MainWindow : PadWindow
     private const int TitleHeight = 34;
     private void PaintTitle()
     {
-        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } me && this.TryFindResource("Sky", ActualThemeVariant, out var sky) && sky is GradientBrush { GradientStops: [var first, ..] })
-            FrontWindow.PaintTitle(me.Handle, first.Color.ToUInt32() & 0xFFFFFF);
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } me && this.TryFindResource("Ground", ActualThemeVariant, out var ground) && ground is ISolidColorBrush { Color: var colour })
+            FrontWindow.PaintTitle(me.Handle, colour.ToUInt32() & 0xFFFFFF);
     }
 
     private MainModel? Model => DataContext as MainModel;

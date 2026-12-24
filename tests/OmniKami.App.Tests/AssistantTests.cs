@@ -465,7 +465,7 @@ public class AssistantTests
         using var s = There();
         s.Window!.Height = 720; // the screen of the handheld
         s.Handheld.Voice.Says = "Oye, y entonces ¿qué hago para que se vea mejor sin que vaya a tirones cuando hay muchos enemigos en la pantalla a la vez?";
-        s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering(string.Join(" ", Enumerable.Repeat(Answer, 6)));
+        s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering(string.Join(" ", Enumerable.Repeat(Answer, 10)));
         s.Press(Pad.A);
         s.Until(() => Answered(s));
         s.Shot("assistant-long");

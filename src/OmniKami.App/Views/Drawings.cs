@@ -3,186 +3,216 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
-using Avalonia.Styling;
+using OmniKami.App.Models;
 
 namespace OmniKami.App.Views;
 
-/// <summary>A mountain, the sun and a torii: over the sea by day, over a grid of light by night.</summary>
-public sealed class Scene : Control
+/// <summary>Sora, the cat that the app is named after: a silhouette, and two yellow eyes that say how things go.</summary>
+internal static class Cat
 {
-    private sealed record Paint(IBrush Sky, IBrush Sun, IBrush Mountain, IBrush Snow, IBrush Gate, IBrush Floor, IPen Line, IBrush Shade);
+    public static readonly IBrush Yellow = Brush.Parse("#FFC52E");
 
-    private static readonly Paint Day = new(Fade(true, "#0A48AD", "#1E78D6", "#8FD3F5"), Fade(false, "#FFF6D6", "#FFD25E"), Fade(false, "#1F4FA8", "#123A86"), Brushes.White,
-        Fade(false, "#E63A22", "#B81E10"), Fade(false, "#1C86DC", "#0A4FAF"), new Pen(Brush.Parse("#E6F6FF"), 2.4, lineCap: PenLineCap.Round), Shadow("#0A3E9A"));
-    private static readonly Paint Night = new(Fade(false, "#140A30", "#3B1268", "#A21F74", "#FF6B5E"), Fade(false, "#FFE680", "#FF8A4F", "#F22E7C"), Fade(false, "#2B1556", "#1C0E3E"), Brush.Parse("#F3D6FF"),
-        Brush.Parse("#12071F"), Fade(false, "#5A1C86", "#1A0F3A"), new Pen(Brush.Parse("#FF5FB0"), 1.8), Shadow("#140A30"));
+    // Half of her, on a sheet of 200 by 200. The other half is the same in a mirror; they overlap a little so that no line is seen between them.
+    private static readonly Geometry Face = Geometry.Parse("M 98,62 L 100,62 C 110,62 119,60 127,57 L 155,21 Q 162,13 164,24 L 170,84 C 173,110 160,135 137,149 C 125,156 112,160 100,160 L 98,160 Z"),
+        Marks = Geometry.Parse("M 135,60 L 155,34 L 160,72 C 153,65 145,61 135,60 Z M 99.500,61.500 L 106.500,61.500 C 106.500,74 104,86 99.500,95 Z M 114,61.500 L 124.500,58 C 124,71 120,82 112.500,90 C 114.500,80 115,71 114,61.500 Z M 99.500,133.500 L 107.500,133.500 Q 111,133.500 108.500,136.500 L 100,144 L 99.500,144 Z"),
+        Iris = Geometry.Parse("M 113,107.500 Q 131,100.500 150,101.500 C 151.500,115 142.500,125.500 131,125 C 121,124.500 114.500,117.500 113,107.500 Z"),
+        Pupil = Geometry.Parse("M 125.500,103.300 Q 132,101.700 139,101.400 C 140.500,110 138,119 132,124 C 126.500,119 124,111 125.500,103.300 Z"),
+        Closed = Geometry.Parse("M 115,106 Q 131,121 148,104"), Band = Geometry.Parse("M 16,112 C 16,22 184,22 184,112");
 
-    /// <summary>Only the sun and the gate, for the icon.</summary>
-    public bool Emblem { get; init; }
-
-    public Scene() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
-
-    internal static LinearGradientBrush Fade(bool slanted, params string[] colours)
+    /// <summary>The same on both sides.</summary>
+    public static void Twice(DrawingContext c, Action half)
     {
-        var brush = new LinearGradientBrush { StartPoint = RelativePoint.TopLeft, EndPoint = new(slanted ? 1 : 0, 1, RelativeUnit.Relative) };
-        for (int i = 0; i < colours.Length; i++) brush.GradientStops.Add(new(Color.Parse(colours[i]), (double)i / (colours.Length - 1)));
-        return brush;
+        half();
+        using var mirror = c.PushTransform(new Matrix(-1, 0, 0, 1, 200, 0));
+        half();
     }
 
-    /// <summary>Behind the words, on the left. It is gone before the mountain.</summary>
-    private static LinearGradientBrush Shadow(string colour)
+    public static void Eyes(DrawingContext c, Mood mood, IBrush pupil, IBrush? lids = null) => Twice(c, () =>
     {
-        var c = Color.Parse(colour);
-        Color Seen(byte a) => new(a, c.R, c.G, c.B);
-        return new() { StartPoint = RelativePoint.TopLeft, EndPoint = new(1, 0, RelativeUnit.Relative), GradientStops = { new(Seen(225), 0), new(Seen(200), .5), new(Seen(0), 1) } };
+        switch (mood)
+        {
+            case Mood.Asleep: c.DrawGeometry(null, new Pen(lids ?? Yellow, 6, lineCap: PenLineCap.Round), Closed); break;
+            case Mood.Startled:
+                c.DrawEllipse(Yellow, null, new(131.5, 109), 19, 19);
+                c.DrawEllipse(pupil, null, new(131.5, 109), 6, 13);
+                c.DrawEllipse(Brushes.White, null, new(136, 102), 3, 3);
+                break;
+            default:
+                c.DrawGeometry(Yellow, null, Iris);
+                c.DrawGeometry(pupil, null, Pupil);
+                c.DrawEllipse(Brushes.White, null, new(135.3, 107.5), 2.5, 2.5);
+                break;
+        }
+    });
+
+    /// <summary>With her headphones on.</summary>
+    public static void Head(DrawingContext c, Mood mood, IBrush fur, IBrush light, IBrush phones)
+    {
+        c.DrawGeometry(null, new Pen(phones, 12), Band);
+        Twice(c, () =>
+        {
+            c.DrawGeometry(fur, null, Face);
+            c.DrawGeometry(light, null, Marks);
+            c.DrawRectangle(phones, null, new Rect(167, 82, 30, 60), 15, 15);
+        });
+        Eyes(c, mood, fur);
     }
+}
+
+/// <summary>The logo: a console with the ears of Sora, and she looks at you from the screen. Dark by day and white by night.</summary>
+public sealed class Logo : Control
+{
+    public static readonly StyledProperty<IBrush?> InkProperty = AvaloniaProperty.Register<Logo, IBrush?>(nameof(Ink));
+    public static readonly StyledProperty<IBrush?> ScreenProperty = AvaloniaProperty.Register<Logo, IBrush?>(nameof(Screen));
+    /// <summary>The console.</summary>
+    public IBrush? Ink { get => GetValue(InkProperty); set => SetValue(InkProperty, value); }
+    /// <summary>Its screen and its buttons.</summary>
+    public IBrush? Screen { get => GetValue(ScreenProperty); set => SetValue(ScreenProperty, value); }
+
+    private static readonly Geometry Ear = Geometry.Parse("M 127,66 L 152,32 Q 158,25 160,35 L 166,74 Z"),
+        Body = Geometry.Parse("M 38,62 L 162,62 C 181,62 190,76 192,98 L 195,131 C 196,149 183,158 171,150 L 157,140 L 43,140 L 29,150 C 17,158 4,149 5,131 L 8,98 C 10,76 19,62 38,62 Z"),
+        Cross = Geometry.Parse("M 22,106 h 8 v 5 h 5 v 8 h -5 v 5 h -8 v -5 h -5 v -8 h 5 Z");
+    private static readonly IBrush Stick = Brush.Parse("#3D97E8");
+
+    static Logo() => AffectsRender<Logo>(InkProperty, ScreenProperty);
 
     public override void Render(DrawingContext c)
     {
-        // Drawn on a sheet 640 wide and 210 high, against the right side; the emblem is a square of it.
-        if (Emblem)
+        double k = Math.Min(Bounds.Width, Bounds.Height) / 200;
+        using var fit = c.PushTransform(Matrix.CreateScale(k, k) * Matrix.CreateTranslation((Bounds.Width - 200 * k) / 2, (Bounds.Height - 200 * k) / 2));
+        Cat.Twice(c, () => c.DrawGeometry(Ink, new Pen(Ink, 4, lineJoin: PenLineJoin.Round), Ear));
+        c.DrawGeometry(Ink, null, Body);
+        c.DrawRectangle(Screen, null, new Rect(43, 73, 114, 57), 9, 9);
+        // In the smallest icons nothing but the screen would be seen of them.
+        if (Bounds.Width >= 24)
         {
-            using var _ = c.PushTransform(Matrix.CreateScale(Bounds.Width / 220, Bounds.Height / 220));
-            using var round = c.PushClip(new RoundedRect(new Rect(0, 0, 220, 220), 50));
-            c.FillRectangle(Night.Sky, new(0, 0, 220, 220));
-            Sun(c, Night.Sun, new(110, 104), 80);
-            Torii(c, Night, new(110, 196), 1.75);
-            return;
+            c.DrawEllipse(Stick, null, new(25, 91), 8.5, 8.5);
+            c.DrawEllipse(Stick, null, new(175, 111), 8.5, 8.5);
+            c.DrawGeometry(Screen, null, Cross);
+            foreach (var (x, y) in new[] { (175, 82), (182.5, 89.5), (175, 97), (167.5, 89.5) }) c.DrawEllipse(Screen, null, new(x, y), 3.6, 3.6);
         }
-        var paint = ActualThemeVariant == ThemeVariant.Dark ? Night : Day;
-        double k = Bounds.Height / 210, left = Bounds.Width / k - 640; // how much more there is on the left
-        using var clip = c.PushClip(new Rect(Bounds.Size));
-        using var fit = c.PushTransform(Matrix.CreateScale(k, k) * Matrix.CreateTranslation(left * k, 0));
-        const double horizon = 160;
-        c.FillRectangle(paint.Sky, new(-left, 0, left + 640, horizon));
-        var some = new Random(7); // always the same sky
-        if (paint == Night)
-            for (int i = 0; i < 90; i++) { double r = .7 + some.NextDouble(); c.DrawEllipse(Brushes.White, null, new(some.Next(-1600, 640), some.Next(4, 110)), r, r); }
-
-        Sun(c, paint.Sun, new(430, 104), 86);
-        Fuji(c, paint);
-        if (paint == Day) { Cloud(c, 520, 48, 1.15); Cloud(c, 256, 34, .8); }
-
-        c.FillRectangle(paint.Floor, new(-left, horizon, left + 640, 50));
-        if (paint == Night)
-        {
-            for (double x = -60; x <= 60; x++) c.DrawLine(paint.Line, new(430 + x * 20, horizon), new(430 + x * 78, 212));
-            foreach (double y in new[] { horizon, 166, 175, 188, 206 }) c.DrawLine(paint.Line, new(-left, y), new(640, y));
-        }
-        else
-            for (double y = 166; y < 210; y += 7)
-                for (double x = -left + some.Next(60); x < 640; x += some.Next(50, 150)) c.DrawLine(paint.Line, new(x, y), new(x + (y - 150) * .55, y));
-        Torii(c, paint, new(430, 199), 2);
-        c.FillRectangle(paint.Shade, new(-left, 0, left + 250, 210));
+        using var eyes = c.PushTransform(Matrix.CreateTranslation(-100, -112) * Matrix.CreateScale(.98, .98) * Matrix.CreateTranslation(100, 101));
+        Cat.Eyes(c, Mood.Calm, Brush.Parse("#12263F"));
     }
-
-    internal static void Sun(DrawingContext c, IBrush fill, Point at, double r)
-    {
-        // Cut into strips that get thinner towards the water.
-        var strips = new GeometryGroup { Children = { new RectangleGeometry(new(at.X - r, at.Y - r, 2 * r, r * 1.08)) } };
-        for (int i = 0; i < 6; i++) strips.Children!.Add(new RectangleGeometry(new(at.X - r, at.Y + r * (.115 + i * .16), 2 * r, r * (.125 - i * .012))));
-        using var inside = c.PushGeometryClip(strips);
-        c.DrawEllipse(fill, null, at, r, r);
-    }
-
-    private static void Fuji(DrawingContext c, Paint paint)
-    {
-        var shape = Geometry.Parse("M 96,160 Q 232,142 282,62 L 290,66 300,61 308,66 316,62 Q 366,142 500,160 Z");
-        c.DrawGeometry(paint.Mountain, null, shape);
-        using var snow = c.PushGeometryClip(shape);
-        Shape(c, paint.Snow, new(240, 50), new(360, 50), new(360, 112), new(340, 98), new(327, 114), new(313, 97), new(299, 118), new(286, 98), new(270, 113), new(258, 99), new(240, 112));
-    }
-
-    private static void Cloud(DrawingContext c, double x, double y, double k)
-    {
-        foreach (var (dx, dy, w) in new[] { (0d, 0d, 96d), (22, -10, 58), (-30, 10, 92) })
-            c.DrawRectangle(Brushes.White, null, new Rect(x + dx * k, y + dy * k, w * k, 11 * k), 5.5 * k, 5.5 * k);
-    }
-
-    /// <param name="foot">Middle of the ground between the two pillars.</param>
-    private static void Torii(DrawingContext c, Paint paint, Point foot, double k)
-    {
-        using var at = c.PushTransform(Matrix.CreateScale(k, k) * Matrix.CreateTranslation(foot.X, foot.Y));
-        c.DrawGeometry(paint.Gate, null, Geometry.Parse("M -45,-67 Q 0,-55 45,-67 L 41,-56 Q 0,-46 -41,-56 Z"));
-        Shape(c, paint.Gate, new(-31, -41), new(31, -41), new(31, -35), new(-31, -35));
-        Shape(c, paint.Gate, new(-3, -52), new(3, -52), new(3, -40), new(-3, -40));
-        Shape(c, paint.Gate, new(-22, -54), new(-15.5, -54), new(-17.5, 0), new(-26, 0));
-        Shape(c, paint.Gate, new(15.5, -54), new(22, -54), new(26, 0), new(17.5, 0));
-    }
-
-    private static void Shape(DrawingContext c, IBrush fill, params Point[] points) => c.DrawGeometry(fill, null, new PolylineGeometry(points, true));
 }
 
-/// <summary>The sun, listening: the louder the voice, the further its light gets. Asleep, there is no light around it.</summary>
-public sealed class Sunrise : Control
+/// <summary>Sora with her headphones on. The louder the voice, the wider the rings around her; when nobody has to be heard she sleeps.</summary>
+public sealed class Listening : Control
 {
-    public static readonly StyledProperty<double> LevelProperty = AvaloniaProperty.Register<Sunrise, double>(nameof(Level));
-    public static readonly StyledProperty<bool> AwakeProperty = AvaloniaProperty.Register<Sunrise, bool>(nameof(Awake));
+    public static readonly StyledProperty<double> LevelProperty = AvaloniaProperty.Register<Listening, double>(nameof(Level));
+    public static readonly StyledProperty<bool> AwakeProperty = AvaloniaProperty.Register<Listening, bool>(nameof(Awake));
     public double Level { get => GetValue(LevelProperty); set => SetValue(LevelProperty, value); }
     public bool Awake { get => GetValue(AwakeProperty); set => SetValue(AwakeProperty, value); }
 
-    private static readonly IBrush Day = Scene.Fade(false, "#F0502F", "#C4200F"), Night = Scene.Fade(false, "#FFE680", "#FF8A4F", "#F22E7C");
+    private static readonly IBrush Sky = Cover.Fade("#4AA8F0", "#1660B8"), Fur = Brush.Parse("#12263F"), Phones = Brush.Parse("#D9EEFF");
 
-    static Sunrise() => AffectsRender<Sunrise>(LevelProperty, AwakeProperty);
-    public Sunrise()
-    {
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
-        Transitions = [new DoubleTransition { Property = LevelProperty, Duration = TimeSpan.FromMilliseconds(110) }];
-    }
+    static Listening() => AffectsRender<Listening>(LevelProperty, AwakeProperty);
+    public Listening() => Transitions = [new DoubleTransition { Property = LevelProperty, Duration = TimeSpan.FromMilliseconds(110) }];
 
     public override void Render(DrawingContext c)
     {
-        var fill = ActualThemeVariant == ThemeVariant.Dark ? Night : Day;
         var centre = new Point(Bounds.Width / 2, Bounds.Height / 2);
-        double most = Math.Min(centre.X, centre.Y), r = most * .5;
+        double most = Math.Min(centre.X, centre.Y), r = most * .66;
         for (int ring = 3; Awake && ring > 0; ring--)
         {
-            using var _ = c.PushOpacity(.36 - ring * .09);
+            using var _ = c.PushOpacity(.40 - ring * .10);
             double far = r + (most - r) * ring / 3 * (.3 + .7 * Level);
-            c.DrawEllipse(fill, null, centre, far, far);
+            c.DrawEllipse(Sky, null, centre, far, far);
         }
-        Scene.Sun(c, fill, centre, r);
+        c.DrawEllipse(Sky, null, centre, r, r);
+        using var place = c.PushTransform(Matrix.CreateTranslation(-100, -96) * Matrix.CreateScale(r / 135, r / 135) * Matrix.CreateTranslation(centre.X, centre.Y));
+        Cat.Head(c, Awake ? Mood.Calm : Mood.Asleep, Fur, Brushes.White, Phones);
     }
 }
 
 /// <summary>What stands for the picture of a game that has none: always the same one for the same game.</summary>
 public static class Cover
 {
-    private static readonly IBrush[] All = [Scene.Fade(true, "#E63A22", "#8C1257"), Scene.Fade(true, "#0B55C4", "#0A6E86"), Scene.Fade(true, "#7A35E0", "#2A1466"), Scene.Fade(true, "#B4470A", "#7A1238")];
+    private static readonly IBrush[] All = [Fade("#1F74C9", "#12407A"), Fade("#0F7B83", "#0B4552"), Fade("#6B54C6", "#352770"), Fade("#B4470A", "#6B2408")];
+    internal static LinearGradientBrush Fade(string from, string to) =>
+        new() { StartPoint = RelativePoint.TopLeft, EndPoint = RelativePoint.BottomRight, GradientStops = { new(Color.Parse(from), 0), new(Color.Parse(to), 1) } };
     public static readonly IValueConverter Of = new FuncValueConverter<string, IBrush>(name => All[(name ?? "").Sum(c => c) % All.Length]);
 }
 
-/// <summary>The last minutes of play as the bars of a pocket game's screen. The line is what was asked for.</summary>
-public sealed class Bars : Control
+/// <summary>A ring with the ears of Sora that closes when the game reaches what was asked for. Without a limit, 60 closes it.</summary>
+public sealed class Dial : Control
 {
-    public static readonly StyledProperty<IReadOnlyList<double>?> ValuesProperty = AvaloniaProperty.Register<Bars, IReadOnlyList<double>?>(nameof(Values));
-    public static readonly StyledProperty<int?> TargetProperty = AvaloniaProperty.Register<Bars, int?>(nameof(Target));
-    public static readonly StyledProperty<IBrush?> InkProperty = AvaloniaProperty.Register<Bars, IBrush?>(nameof(Ink));
-    public static readonly StyledProperty<IBrush?> MarkProperty = AvaloniaProperty.Register<Bars, IBrush?>(nameof(Mark));
+    /// <summary>Null while nothing is measured.</summary>
+    public static readonly StyledProperty<double?> ValueProperty = AvaloniaProperty.Register<Dial, double?>(nameof(Value));
+    public static readonly StyledProperty<int?> TargetProperty = AvaloniaProperty.Register<Dial, int?>(nameof(Target));
+    public static readonly StyledProperty<Mood> MoodProperty = AvaloniaProperty.Register<Dial, Mood>(nameof(Mood));
+    public static readonly StyledProperty<IBrush?> InkProperty = AvaloniaProperty.Register<Dial, IBrush?>(nameof(Ink));
+    public static readonly StyledProperty<IBrush?> TrackProperty = AvaloniaProperty.Register<Dial, IBrush?>(nameof(Track));
+    public static readonly StyledProperty<IBrush?> FurProperty = AvaloniaProperty.Register<Dial, IBrush?>(nameof(Fur));
+    public static readonly StyledProperty<IBrush?> InsideProperty = AvaloniaProperty.Register<Dial, IBrush?>(nameof(Inside));
+    public double? Value { get => GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
+    public int? Target { get => GetValue(TargetProperty); set => SetValue(TargetProperty, value); }
+    public Mood Mood { get => GetValue(MoodProperty); set => SetValue(MoodProperty, value); }
+    public IBrush? Ink { get => GetValue(InkProperty); set => SetValue(InkProperty, value); }
+    public IBrush? Track { get => GetValue(TrackProperty); set => SetValue(TrackProperty, value); }
+    public IBrush? Fur { get => GetValue(FurProperty); set => SetValue(FurProperty, value); }
+    public IBrush? Inside { get => GetValue(InsideProperty); set => SetValue(InsideProperty, value); }
+
+    static Dial() => AffectsRender<Dial>(ValueProperty, TargetProperty, MoodProperty, InkProperty, TrackProperty, FurProperty, InsideProperty);
+
+    private static readonly Geometry Ear = Geometry.Parse("M 112,46 L 153,8 Q 161,2 162,12 L 170,72 Z");
+
+    public override void Render(DrawingContext c)
+    {
+        using var fit = c.PushTransform(Matrix.CreateScale(Bounds.Width / 200, Bounds.Height / 200));
+        const double r = 77;
+        var centre = new Point(100, 114);
+        Cat.Twice(c, () => c.DrawGeometry(Fur, new Pen(Fur, 3, lineJoin: PenLineJoin.Round), Ear));
+        c.DrawEllipse(Track, null, centre, r + 8, r + 8);
+        c.DrawEllipse(Inside, null, centre, r - 8, r - 8);
+        double part = Math.Clamp((Value ?? 0) / (Target ?? 60), 0, 1);
+        var ink = new Pen(Ink, 16, lineCap: PenLineCap.Round);
+        // An arc that ends where it begins is nothing at all.
+        if (part > .985) c.DrawEllipse(null, ink, centre, r, r);
+        else if (part > 0)
+        {
+            var arc = new StreamGeometry();
+            using (var draw = arc.Open())
+            {
+                draw.BeginFigure(centre - new Point(0, r), false);
+                draw.ArcTo(centre + new Point(r * Math.Sin(part * Math.Tau), -r * Math.Cos(part * Math.Tau)), new(r, r), 0, part > .5, SweepDirection.Clockwise);
+                draw.EndFigure(false);
+            }
+            c.DrawGeometry(null, ink, arc);
+        }
+        // The number goes under the eyes; without it, they are in the middle.
+        using var eyes = c.PushTransform(Matrix.CreateTranslation(-100, -112) * Matrix.CreateScale(.86, .86) * Matrix.CreateTranslation(100, Value is null ? 114 : 80));
+        Cat.Eyes(c, Mood, Brush.Parse("#12263F"), Fur);
+    }
+}
+
+/// <summary>The last minutes of play. The broken line is what was asked for.</summary>
+public sealed class Graph : Control
+{
+    public static readonly StyledProperty<IReadOnlyList<double>?> ValuesProperty = AvaloniaProperty.Register<Graph, IReadOnlyList<double>?>(nameof(Values));
+    public static readonly StyledProperty<int?> TargetProperty = AvaloniaProperty.Register<Graph, int?>(nameof(Target));
+    public static readonly StyledProperty<IBrush?> InkProperty = AvaloniaProperty.Register<Graph, IBrush?>(nameof(Ink));
+    public static readonly StyledProperty<IBrush?> MarkProperty = AvaloniaProperty.Register<Graph, IBrush?>(nameof(Mark));
     public IReadOnlyList<double>? Values { get => GetValue(ValuesProperty); set => SetValue(ValuesProperty, value); }
     public int? Target { get => GetValue(TargetProperty); set => SetValue(TargetProperty, value); }
     public IBrush? Ink { get => GetValue(InkProperty); set => SetValue(InkProperty, value); }
     public IBrush? Mark { get => GetValue(MarkProperty); set => SetValue(MarkProperty, value); }
 
-    static Bars() => AffectsRender<Bars>(ValuesProperty, TargetProperty, InkProperty, MarkProperty);
+    static Graph() => AffectsRender<Graph>(ValuesProperty, TargetProperty, InkProperty, MarkProperty);
 
     public const int Count = 20;
-    private const int Rows = 10;
 
     public override void Render(DrawingContext c)
     {
-        if (Ink is not { } ink) return;
-        double w = Bounds.Width / Count, h = Bounds.Height / Rows;
         var values = Values ?? [];
-        double top = Math.Max(Target ?? 0, values.Count > 0 ? values.Max() : 60) * 1.1;
-        c.FillRectangle(ink, new(0, Bounds.Height - 2, Bounds.Width, 2));
-        for (int i = 0; i < values.Count; i++)
-            for (int row = 0; row < Math.Round(values[i] / top * Rows); row++)
-                c.FillRectangle(ink, new((Count - values.Count + i) * w + 1, Bounds.Height - (row + 1) * h, w - 3, h - 2.5));
-        if (Target is { } t && Mark is { } mark)
+        double top = Math.Max(Target ?? 0, values.Count > 0 ? values.Max() : 60) * 1.15, step = Bounds.Width / (Count - 1);
+        Point At(int i) => new(Bounds.Width - (values.Count - 1 - i) * step, Bounds.Height * (1 - values[i] / top));
+        if (values.Count > 1)
         {
-            double y = Bounds.Height * (1 - t / top);
-            for (double x = 0; x < Bounds.Width; x += 12) c.FillRectangle(mark, new(x, y - 1.5, 7, 3));
+            Point[] line = [.. Enumerable.Range(0, values.Count).Select(At)];
+            using (c.PushOpacity(.2)) c.DrawGeometry(Ink, null, new PolylineGeometry([new(line[0].X, Bounds.Height), .. line, new(Bounds.Width, Bounds.Height)], true));
+            c.DrawGeometry(null, new Pen(Ink, 2.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), new PolylineGeometry(line, false));
         }
+        if (Target is { } t) c.DrawLine(new Pen(Mark, 1.5, new DashStyle([4, 4], 0)), new(0, Bounds.Height * (1 - t / top)), new(Bounds.Width, Bounds.Height * (1 - t / top)));
     }
 }

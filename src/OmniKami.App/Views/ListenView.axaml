@@ -4,7 +4,7 @@
   <Grid RowDefinitions="*,Auto">
     <ScrollViewer VerticalContentAlignment="Center">
       <StackPanel Spacing="14" Margin="22,10" VerticalAlignment="Center">
-        <v:Sunrise Width="210" Height="210" Level="{Binding Level}" Awake="{Binding Open}" />
+        <v:Listening Width="210" Height="210" Level="{Binding Level}" Awake="{Binding Open}" />
         <TextBlock Classes="big" FontSize="26" Text="{Binding Title}" TextAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
         <ProgressBar Value="{Binding Percent}" IsVisible="{Binding Fetching}" Margin="0,2" />
         <TextBlock FontSize="19" Text="{Binding Detail}" TextAlignment="Center" LineHeight="28" AutomationProperties.LiveSetting="Polite" />

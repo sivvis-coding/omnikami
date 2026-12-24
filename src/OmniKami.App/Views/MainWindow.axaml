@@ -1,6 +1,6 @@
 <v:PadWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="using:OmniKami.App.Models" xmlns:v="using:OmniKami.App.Views" x:Class="OmniKami.App.Views.MainWindow" x:DataType="m:MainModel"
-        Title="OmniKami" Icon="/Assets/omnikami.ico" Width="1080" Height="620" MinWidth="860" MinHeight="430" WindowStartupLocation="CenterScreen"
+        Title="OmniKami" Width="1080" Height="620" MinWidth="860" MinHeight="430" WindowStartupLocation="CenterScreen"
         XYFocus.NavigationModes="Enabled">
   <Grid RowDefinitions="*,Auto">
     <ContentControl Content="{Binding Screen}" />

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using OmniKami.App.Models;
 using OmniKami.App.Views;
@@ -58,8 +59,10 @@ public sealed class App : Application
             };
             model.Library.QuitAsked += () => desktop.Shutdown();
             model.Wanted += () => widget.Afterwards(Open);
-            var icon = new TrayIcon { ToolTipText = "OmniKami", Icon = window.Icon, Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
+            var icon = new TrayIcon { ToolTipText = "OmniKami", Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
             icon.Clicked += (_, _) => Open();
+            Paint();
+            if (PlatformSettings is { } settings) settings.ColorValuesChanged += (_, _) => Paint();
             TrayIcon.SetIcons(this, [icon]);
             if (Background) model.Library.OpenedAlone(DateTime.Now);
             else window.Show();
@@ -70,6 +73,13 @@ public sealed class App : Application
             // Opening the program again brings back the one that is by the clock.
             var again = Again is { } a ? ThreadPool.RegisterWaitForSingleObject(a, (_, _) => onScreen(Open), null, Timeout.Infinite, executeOnlyOnce: false) : null;
             desktop.Exit += (_, _) => { again?.Unregister(null); icon.Dispose(); stop.Cancel(); summon.Dispose(); };
+
+            // On a dark taskbar the dark one would not be seen.
+            void Paint()
+            {
+                using var file = AssetLoader.Open(new($"avares://OmniKami/Assets/{(OperatingSystem.IsWindows() && Taskbar.IsLight() ? "black" : "white")}.ico"));
+                window.Icon = icon.Icon = new(file);
+            }
 
             void Open()
             {

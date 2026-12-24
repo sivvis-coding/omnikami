@@ -12,45 +12,41 @@
   </Application.DataTemplates>
   <Application.Styles>
     <FluentTheme>
-      <FluentTheme.Palettes><ColorPaletteResources x:Key="Light" Accent="#0B55C4" /><ColorPaletteResources x:Key="Dark" Accent="#7466C8" /></FluentTheme.Palettes>
+      <FluentTheme.Palettes><ColorPaletteResources x:Key="Light" Accent="#0A66B0" /><ColorPaletteResources x:Key="Dark" Accent="#7CC8F8" /></FluentTheme.Palettes>
     </FluentTheme>
     <Style Selector="Window">
       <Setter Property="Background" Value="{DynamicResource Ground}" /><Setter Property="Foreground" Value="{DynamicResource Text}" />
-      <Setter Property="FontFamily" Value="{StaticResource Body}" /><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FontFamily" Value="{StaticResource Body}" /><Setter Property="FontSize" Value="16" />
     </Style>
     <Style Selector="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
-    <Style Selector="TextBlock.logo"><Setter Property="FontFamily" Value="{StaticResource Logo}" /><Setter Property="FontSize" Value="42" /><Setter Property="Foreground" Value="{DynamicResource OnSky}" /><Setter Property="TextWrapping" Value="NoWrap" /></Style>
-    <Style Selector="TextBlock.big"><Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontSize" Value="30" /><Setter Property="FontWeight" Value="Bold" /></Style>
-    <Style Selector="TextBlock.title"><Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontSize" Value="20" /><Setter Property="FontWeight" Value="Bold" /></Style>
-    <Style Selector="TextBlock.strong"><Setter Property="FontWeight" Value="Bold" /></Style>
-    <Style Selector="TextBlock.note"><Setter Property="FontSize" Value="16" /><Setter Property="Foreground" Value="{DynamicResource Soft}" /></Style>
-    <Style Selector="TextBlock.kanji"><Setter Property="FontFamily" Value="{StaticResource Body}" /><Setter Property="FontWeight" Value="Bold" /></Style>
-    <Style Selector="TextBlock.sky"><Setter Property="Foreground" Value="{DynamicResource OnSky}" /><Setter Property="FontWeight" Value="Bold" /></Style>
-    <Style Selector="TextBlock.digits"><Setter Property="FontFamily" Value="{StaticResource Digits}" /></Style>
+    <Style Selector="TextBlock.logo"><Setter Property="FontSize" Value="34" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="TextWrapping" Value="NoWrap" /></Style>
+    <Style Selector="TextBlock.big"><Setter Property="FontSize" Value="28" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="18" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.strong"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.icon"><Setter Property="FontFamily" Value="{StaticResource Icons}" /><Setter Property="FontSize" Value="18" /></Style>
+    <Style Selector="TextBlock.note"><Setter Property="FontSize" Value="15" /><Setter Property="Foreground" Value="{DynamicResource Soft}" /></Style>
 
     <!-- A group is several buttons that belong together: tabs, filters. -->
-    <Style Selector="Border.card, Border.group"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="16" /></Style>
+    <Style Selector="Border.card, Border.group"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Edge}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="8" /></Style>
     <Style Selector="Border.card"><Setter Property="Padding" Value="18,14" /><Setter Property="BoxShadow" Value="{DynamicResource Lift}" /></Style>
     <!-- Something the player has to know before going on. -->
-    <Style Selector="Border.notice"><Setter Property="BorderBrush" Value="{DynamicResource Chosen}" /><Setter Property="BorderThickness" Value="6,1,1,1" /></Style>
-    <!-- The Japanese word beside each heading, like the stamp on a print. -->
-    <Style Selector="Border.seal"><Setter Property="Background" Value="{DynamicResource Chosen}" /><Setter Property="CornerRadius" Value="6" /><Setter Property="Padding" Value="8,2" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
-    <Style Selector="Border.seal TextBlock"><Setter Property="Foreground" Value="{DynamicResource OnChosen}" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="16" /></Style>
-    <Style Selector="Border.bezel"><Setter Property="Background" Value="{DynamicResource Bezel}" /><Setter Property="CornerRadius" Value="18" /><Setter Property="Padding" Value="8" /><Setter Property="BoxShadow" Value="{DynamicResource Lift}" /></Style>
-    <Style Selector="Border.lcd"><Setter Property="Background" Value="{DynamicResource Lcd}" /><Setter Property="CornerRadius" Value="11" /><Setter Property="Padding" Value="18,12" /></Style>
-    <Style Selector="Border.lcd TextBlock"><Setter Property="Foreground" Value="{DynamicResource LcdInk}" /></Style>
-    <Style Selector="v|Bars"><Setter Property="Ink" Value="{DynamicResource LcdInk}" /><Setter Property="Mark" Value="{DynamicResource LcdMark}" /></Style>
-    <Style Selector="Border.footer"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="0,1,0,0" /></Style>
+    <Style Selector="Border.notice"><Setter Property="BorderBrush" Value="{DynamicResource Main}" /><Setter Property="BorderThickness" Value="4,1,1,1" /></Style>
+    <Style Selector="Border.badge"><Setter Property="Background" Value="{DynamicResource Main}" /><Setter Property="CornerRadius" Value="4" /><Setter Property="Padding" Value="8,2" /></Style>
+    <Style Selector="Border.badge TextBlock"><Setter Property="Foreground" Value="{DynamicResource OnMain}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="FontSize" Value="15" /></Style>
+    <Style Selector="v|Dial"><Setter Property="Ink" Value="{DynamicResource Main}" /><Setter Property="Track" Value="{DynamicResource Track}" /><Setter Property="Fur" Value="{DynamicResource Fur}" /><Setter Property="Inside" Value="{DynamicResource Card}" /></Style>
+    <Style Selector="v|Logo"><Setter Property="Ink" Value="{DynamicResource Fur}" /><Setter Property="Screen" Value="{DynamicResource Screen}" /></Style>
+    <Style Selector="v|Graph"><Setter Property="Ink" Value="{DynamicResource Main}" /><Setter Property="Mark" Value="{DynamicResource Soft}" /></Style>
+    <Style Selector="Border.footer"><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="BorderBrush" Value="{DynamicResource Edge}" /><Setter Property="BorderThickness" Value="0,1,0,0" /></Style>
 
     <Style Selector="Button">
-      <Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="18,8" />
-      <Setter Property="MinHeight" Value="46" /><Setter Property="CornerRadius" Value="12" /><Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="Padding" Value="18,8" />
+      <Setter Property="MinHeight" Value="44" /><Setter Property="CornerRadius" Value="6" /><Setter Property="BorderThickness" Value="1" />
       <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     </Style>
-    <!-- What is chosen is filled with colour; where the gamepad is has a halo. They never look alike. -->
-    <Style Selector="Button.chosen"><Setter Property="Background" Value="{DynamicResource Chosen}" /><Setter Property="BorderBrush" Value="{DynamicResource Chosen}" /><Setter Property="Foreground" Value="{DynamicResource OnChosen}" /></Style>
-    <Style Selector="Button.main"><Setter Property="Background" Value="{DynamicResource Main}" /><Setter Property="BorderBrush" Value="{DynamicResource Main}" /><Setter Property="Foreground" Value="{DynamicResource OnMain}" /></Style>
+    <!-- What is chosen has a line and a light colour, what to press now is filled, and where the gamepad is has a halo. They never look alike. -->
+    <Style Selector="Button.chosen"><Setter Property="Background" Value="{DynamicResource Chosen}" /><Setter Property="BorderBrush" Value="{DynamicResource Main}" /><Setter Property="BorderThickness" Value="2" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource OnChosen}" /></Style>
+    <Style Selector="Button.main"><Setter Property="Background" Value="{DynamicResource Main}" /><Setter Property="BorderBrush" Value="{DynamicResource Main}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource OnMain}" /></Style>
     <Style Selector="Button /template/ ContentPresenter"><Setter Property="BoxShadow" Value="{DynamicResource Lift}" /></Style>
     <!-- Fluent changes the colours of a button that is pointed at, pressed or off. Here it keeps its own. -->
     <Style Selector="Button:pointerover /template/ ContentPresenter, Button:pressed /template/ ContentPresenter, Button:disabled /template/ ContentPresenter">
@@ -60,10 +56,10 @@
     <Style Selector="Button.fill"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="Padding" Value="4" /></Style>
     <Style Selector="Button.back">
       <Setter Property="Width" Value="46" /><Setter Property="Padding" Value="0" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="AutomationProperties.Name" Value="Volver a los juegos" />
-      <Setter Property="ContentTemplate"><DataTemplate><Path Data="M 9,0 L 0,9 L 9,18" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="3" StrokeLineCap="Round" StrokeJoin="Round" Margin="0,0,3,0" /></DataTemplate></Setter>
+      <Setter Property="ContentTemplate"><DataTemplate><Path Data="M 9,0 L 0,9 L 9,18" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2.5" StrokeLineCap="Round" StrokeJoin="Round" Margin="0,0,3,0" /></DataTemplate></Setter>
     </Style>
-    <Style Selector="Button.tile"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="16" /><Setter Property="Background" Value="{DynamicResource Card}" /></Style>
-    <Style Selector="Border.group"><Setter Property="Padding" Value="5" /></Style>
+    <Style Selector="Button.tile"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="8" /><Setter Property="BorderBrush" Value="{DynamicResource Edge}" /><Setter Property="Background" Value="{DynamicResource Card}" /></Style>
+    <Style Selector="Border.group"><Setter Property="Padding" Value="4" /></Style>
     <Style Selector="Border.group Button"><Setter Property="MinHeight" Value="42" /><Setter Property="Padding" Value="14,6" /></Style>
     <Style Selector="Border.group Button:not(.chosen)"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
     <Style Selector="Border.group Button /template/ ContentPresenter"><Setter Property="BoxShadow" Value="0 0 0 0 Transparent" /></Style>
@@ -75,26 +71,26 @@
     <Style Selector=":is(TemplatedControl)"><Setter Property="ClipToBounds" Value="False" /></Style>
 
     <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="Padding" Value="0,6" /></Style>
-    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,10" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Margin" Value="8,3" /></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="14,10" /><Setter Property="CornerRadius" Value="6" /><Setter Property="Margin" Value="8,3" /></Style>
     <Style Selector="ListBoxItem /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /></Style>
     <Style Selector="ListBoxItem:focus /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
     <Style Selector="TextBox">
-      <Setter Property="MinHeight" Value="46" /><Setter Property="Padding" Value="14,8" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="12" /><Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="MinHeight" Value="44" /><Setter Property="Padding" Value="14,8" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="6" /><Setter Property="BorderThickness" Value="1" />
       <Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="PlaceholderForeground" Value="{DynamicResource Soft}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     </Style>
     <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement, TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
     <!-- The theme makes it faint, and only a style for a state of the box wins over that. -->
     <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder"><Setter Property="Opacity" Value="1" /></Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
-    <Style Selector="ProgressBar"><Setter Property="Height" Value="14" /><Setter Property="CornerRadius" Value="7" /><Setter Property="Foreground" Value="{DynamicResource Main}" /><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1.5" /></Style>
+    <Style Selector="ProgressBar"><Setter Property="Height" Value="8" /><Setter Property="CornerRadius" Value="4" /><Setter Property="Foreground" Value="{DynamicResource Main}" /><Setter Property="Background" Value="{DynamicResource Track}" /></Style>
 
     <Style Selector="Border.pad"><Setter Property="Width" Value="28" /><Setter Property="Height" Value="28" /><Setter Property="CornerRadius" Value="14" /><Setter Property="Background" Value="{StaticResource Pad}" /></Style>
     <Style Selector="Border.wide"><Setter Property="Width" Value="40" /><Setter Property="CornerRadius" Value="8" /></Style>
-    <Style Selector="Border.pad TextBlock"><Setter Property="FontFamily" Value="{StaticResource Title}" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="16" /><Setter Property="Foreground" Value="{StaticResource OnPad}" /><Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="Border.pad TextBlock"><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="15" /><Setter Property="Foreground" Value="{StaticResource OnPad}" /><Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
     <!-- Its content is only the words: what the button of the gamepad does. -->
     <Style Selector="Button.b"><Setter Property="ContentTemplate"><DataTemplate x:DataType="x:String"><StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="B" Foreground="{StaticResource PadB}" /></Border><TextBlock Text="{Binding}" VerticalAlignment="Center" /></StackPanel></DataTemplate></Setter></Style>
     <Style Selector="Button.y"><Setter Property="ContentTemplate"><DataTemplate x:DataType="x:String"><StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="Y" Foreground="{StaticResource PadY}" /></Border><TextBlock Text="{Binding}" VerticalAlignment="Center" /></StackPanel></DataTemplate></Setter></Style>
-    <Style Selector="TextBlock.hint"><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="16" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" /></Style>
+    <Style Selector="TextBlock.hint"><Setter Property="FontSize" Value="15" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" /></Style>
   </Application.Styles>
 </Application>
