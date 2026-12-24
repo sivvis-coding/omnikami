@@ -2,6 +2,7 @@
 
 ## Sources
 
+- **Mods on Nexus:** [its page there](https://www.nexusmods.com/stellarblade/mods).
 - **Program name:** `SB-Win64-Shipping.exe` on Steam, started by `SB.exe`, from the [Vortex extension for the game](https://github.com/ChemGuy1611/ChemBoy1-Vortex-Games/blob/HEAD/game-stellarblade/index.js).
 - **Settings file and keys:** real files published by players ([September 2026](https://github.com/girixyz/savegames), [seven versions from January to December 2026](https://github.com/choukpop/choukpop-games-saves), [October 2026, on Wine](https://github.com/widmonstertony/macos-amd-dx12-research/tree/HEAD/workspace)).
 - **Values:** the ones in those files. Their order, and `LOW` for FSR, `MEDIUM` for occlusion, fog, effects and depth of field, and `HIGH` for shadows, come from the [list of levels read from the game's own code](https://github.com/a5tronomy/SB/blob/HEAD/Source/SB/Public/ESBGameUserSettingsQuality.h), June 2025. `LOW` for frame generation, which is how it is turned on, is in four of the fifteen files. Chromatic aberration `OFF` is only written by [this tool](https://github.com/widmonstertony/mac-game-toolkit/blob/HEAD/stellar_blade_fix.py).

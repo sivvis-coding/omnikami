@@ -2,6 +2,7 @@
 
 ## Sources
 
+- **Mods on Nexus:** [its page there](https://www.nexusmods.com/clairobscurexpedition33/mods).
 - **Program name:** `SandFall-Win64-Shipping.exe` on Steam, from [RipperMoonKit](https://github.com/MoonTheRipper/RipperMoonKit/blob/HEAD/docs/clair-obscur-dlss-metalfx.md).
 - **Settings file and keys:** real files published by players ([June 2025](https://github.com/Lenartov/Sandfall/blob/HEAD/Saved/Config/Windows/GameUserSettings.ini), [August 2025](https://github.com/kutan16/my-documents-saved-game-files), [December 2026](https://github.com/choukpop/choukpop-games-saves)).
 - **Which settings survive a start of the game, `frameGeneration` 0 as "off", and no anti-cheat:** [Game-Setting-Aligner-Agent](https://github.com/ElyZeng/Game-Setting-Aligner-Agent/blob/HEAD/config_manager/profiles/clair-obscur-expedition-33.json), tested by its author on the Steam version in December 2026. The anti-cheat answer is a scan of the installed files.

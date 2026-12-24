@@ -57,7 +57,7 @@ public sealed class DemoHandheld : IHandheld
         Directory.CreateDirectory(Downloads);
         Driver = new(Amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(steam is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(15) } : new HttpClient(steam));
-        Nexus = new(new(new DemoNexus(this)), Facts.Version, () => NexusKey);
+        Nexus = new(new(new DemoNexus(this)), Facts.Version, () => NexusKey());
     }
 
     /// <summary>With a few games, one of them open.</summary>
@@ -81,7 +81,7 @@ public sealed class DemoHandheld : IHandheld
 
     public NexusSearch Nexus { get; }
     /// <summary>Without one, nothing is asked.</summary>
-    public string? NexusKey { get; set; }
+    public Func<string?> NexusKey { get; set; } = () => null;
     /// <summary>What Nexus Mods answers. It never goes out to ask the real one.</summary>
     public Func<HttpRequestMessage, HttpResponseMessage> NexusSays { get; set; } = _ => throw new HttpRequestException("offline");
     private sealed class DemoNexus(DemoHandheld d) : HttpMessageHandler

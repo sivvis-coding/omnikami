@@ -2,6 +2,7 @@
 
 ## Sources
 
+- **Mods on Nexus:** [its page there](https://www.nexusmods.com/nioh3/mods).
 - **Settings file, names and values:** static analysis by the author of [Nioh-3-Engine](https://github.com/AhmxdNYC/Nioh-3-Engine/blob/HEAD/research/settings.md), made on game version 2.02.
 - **Cost of each option:** the same document, and [Wccftech's tuning guide](https://wccftech.com/how-to/nioh-3-pc-graphics-tuning-guide-how-to-get-the-best-experience-on-pc/).
 - **Dynamic resolution down to 25 % on a handheld:** [RPG Site](https://www.rpgsite.net/feature/19502-nioh-3-steam-deck-full-game-recommended-settings-rog-ally-ps5-performance).

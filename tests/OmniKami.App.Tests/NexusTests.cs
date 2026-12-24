@@ -1,4 +1,5 @@
 using System.Net;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -22,10 +23,11 @@ public class NexusTests
             $$"""{"modId":{{i}},"name":"Cámara libre {{i}}","summary":"Mueve la cámara a donde quieras y quita el temblor al correr.","author":"Alguien","version":"v1.{{i}}","updatedAt":"2026-12-06T12:00:00Z","endorsements":14380,"downloads":894584,"adultContent":false,"status":"published"}"""))}}}}]}}}"""),
     };
 
-    private static (Stage, NexusModel) Open(GameFolder game, string? key = Key)
+    private static (Stage, NexusModel) Open(GameFolder game, Func<string?>? key = null, Func<HttpRequestMessage, HttpResponseMessage>? says = null)
     {
         var s = new Stage([game]);
-        s.Handheld.NexusKey = key;
+        s.Handheld.NexusKey = key ?? (() => Key);
+        if (says is not null) s.Handheld.NexusSays = says;
         s.Show();
         s.Press(Pad.A, Pad.RB);
         return (s, s.Game.Mods.Nexus);
@@ -125,6 +127,58 @@ public class NexusTests
         Assert.Equal("No hay ninguno con «camera». Prueba con otra palabra, en inglés.", nexus.Status);
     }
 
+    [AvaloniaFact]
+    public void Those_who_ask_for_more_see_what_happens_and_go_on_from_there()
+    {
+        var (s, nexus) = Open(Full(), says: _ => Page(1, 20, 60));
+        using var _ = s;
+        Control Chosen() => (Control)s.Focused!;
+        bool InSight(Control c)
+        {
+            var page = c.GetVisualAncestors().OfType<ScrollViewer>().Last();
+            return c.TranslatePoint(new(0, 0), page) is { Y: >= 0 } top && top.Y + c.Bounds.Height <= page.Bounds.Height;
+        }
+        nexus.LikedCommand.Execute(null);
+        s.Until(() => nexus.Found.Count == 20);
+        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreOnNexus").Focus();
+        s.Settle();
+        s.Handheld.NexusSays = _ => throw new HttpRequestException("offline");
+        s.Press(Pad.A);
+        s.Until(() => nexus.MoreStatus.StartsWith("No he podido"));
+        s.Shot("nexus-more-offline");
+        var said = s.Window!.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == nexus.MoreStatus);
+        Assert.True(said.IsEffectivelyVisible && InSight(said) && InSight(Chosen()));
+        s.Handheld.NexusSays = _ => Page(21, 20, 60);
+        s.Press(Pad.A);
+        s.Until(() => nexus.Found.Count == 40);
+        Assert.Equal(("", 21), (nexus.MoreStatus, (Chosen().DataContext as NexusCard)?.Id));
+        Assert.True(InSight(Chosen()));
+    }
+
+    [AvaloniaFact]
+    public async Task Opening_a_page_does_not_bring_what_is_for_other_games()
+    {
+        var (s, nexus) = Open(Full(), says: _ => Page(1, 1, 1));
+        using var _ = s;
+        await nexus.LikedCommand.ExecuteAsync(null);
+        nexus.Found[0].OpenCommand.Execute(null);
+        s.Download("mine.zip", "mine.dll");
+        s.Download("theirs.zip", "Theirs_P.pak", "Theirs_P.ucas", "Theirs_P.utoc");
+        await s.Game.Mods.MoreCommand.ExecuteAsync(null);
+        Assert.Equal(["mine"], s.Game.Mods.Others.Select(c => c.Name));
+    }
+
+    [AvaloniaFact]
+    public void A_key_that_cannot_be_used_is_said_and_the_rest_goes_on()
+    {
+        var (s, nexus) = Open(Full(), () => throw new PlayerException("No es una clave."));
+        using var _ = s;
+        Assert.False(Seen(s));
+        Assert.Contains("No es una clave.", s.Game.Mods.Warning);
+        Assert.True(s.Game.Mods.Ready);
+        Assert.Equal("Buscar otro archivo en Descargas", s.Game.Mods.MoreText);
+    }
+
     public static TheoryData<string, GameFolder, string?> Without => new()
     {
         { "a key", Full(), null }, { "knowing what Nexus calls it", Full(""), Key }, { "being safe", Full(antiCheat: "present"), Key },
@@ -133,11 +187,9 @@ public class NexusTests
     [AvaloniaTheory, MemberData(nameof(Without), DisableDiscoveryEnumeration = true)]
     public void Without_all_that_it_needs_it_is_not_there_and_asks_nothing(string what, GameFolder game, string? key)
     {
-        var (s, _) = Open(game, key);
-        using var _1 = s;
         bool asked = false;
-        s.Handheld.NexusSays = _ => { asked = true; return Page(1, 1, 1); };
-        s.Settle();
+        var (s, _) = Open(game, () => key, _ => { asked = true; return Page(1, 1, 1); });
+        using var _1 = s;
         Assert.False(Seen(s) || asked, $"It is there without {what}.");
     }
 

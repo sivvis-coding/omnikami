@@ -59,7 +59,7 @@ public class NexusSearchTests : HttpMessageHandler
     {
         _key = null;
         Assert.False(Search.Ready);
-        Assert.Equal("Falta la clave de Nexus.", (await Assert.ThrowsAsync<ModException>(() => Search.Find("game", "camera"))).Message);
+        Assert.Equal("Para buscar en Nexus falta tu clave.", (await Assert.ThrowsAsync<ModException>(() => Search.Find("game", "camera"))).Message);
         Assert.Empty(_asked);
     }
 
@@ -138,6 +138,50 @@ public class NexusSearchTests : HttpMessageHandler
     [InlineData(1, 3, null)]
     [InlineData(0, 2, null)]
     public void Knows_whether_there_are_more(int skip, int total, int? next) => Assert.Equal(next, NexusSearch.Parse(Reply(total, Mod(1), Mod(2)), "game", skip).Next);
+
+    [Fact]
+    public void It_does_not_take_more_than_it_asked_for()
+    {
+        var found = NexusSearch.Parse(Reply(5000, [.. Enumerable.Range(1, 3000).Select(i => Mod(i))]), "game", 0);
+        Assert.Equal((20, 20), (found.Mods.Count, found.Next));
+    }
+
+    [Theory]
+    [InlineData("\"downloads\":99999999999")]
+    [InlineData("\"updatedAt\":\"soon\"")]
+    [InlineData("\"version\":2")]
+    [InlineData("\"author\":\"\\ud83d\"")]
+    public void An_odd_one_does_not_take_the_others_with_it(string odd) =>
+        Assert.Equal([1, 3], NexusSearch.Parse(Reply(3, Mod(1), Mod(2, "," + odd), Mod(3, ",\"downloads\":null,\"endorsements\":null,\"updatedAt\":null")), "game", 0).Mods.Select(m => m.Id));
+
+    [Fact]
+    public async Task An_odd_encoding_does_not_break_it()
+    {
+        _answer = () => { var a = Says(Reply(1, Mod(7))); a.Content.Headers.Remove("Content-Type"); a.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json; charset=utf8"); return a; };
+        Assert.Single((await Search.Find("game", "")).Mods);
+    }
+
+    [Fact]
+    public async Task The_key_does_not_follow_a_redirection()
+    {
+        using var door = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        door.Start();
+        var here = $"http://127.0.0.1:{((IPEndPoint)door.LocalEndpoint).Port}/";
+        var served = Task.Run(async () =>
+        {
+            using var visitor = await door.AcceptTcpClientAsync();
+            var stream = visitor.GetStream();
+            await stream.ReadAtLeastAsync(new byte[4096], 1);
+            await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 302 Found\r\nLocation: {here}elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+        });
+        using var http = NexusSearch.Connect();
+        using var ask = new HttpRequestMessage(HttpMethod.Get, here);
+        ask.Headers.Add("apikey", Key);
+        using var answer = await http.SendAsync(ask).WaitAsync(TimeSpan.FromSeconds(20));
+        await served;
+        Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+        Assert.False(door.Pending());
+    }
 
     [Fact]
     public void An_empty_page_is_the_last() => Assert.Null(NexusSearch.Parse(Reply(100), "game", 40).Next);

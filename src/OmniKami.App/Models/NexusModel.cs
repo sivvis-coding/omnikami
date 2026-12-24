@@ -34,6 +34,10 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     [ObservableProperty] public partial string Text { get; set; } = "";
     /// <summary>What it is doing, what it has found or what has gone wrong.</summary>
     [ObservableProperty] public partial string Status { get; private set; } = "";
+    /// <summary>The same about "Ver más", which is so far down that the other cannot be seen.</summary>
+    [ObservableProperty] public partial string MoreStatus { get; private set; } = "";
+    /// <summary>More have been added, from this one on.</summary>
+    public event Action<int>? Added;
     [ObservableProperty] public partial bool HasMore { get; private set; }
 
     /// <summary>It is known where to look, and the player has a key.</summary>
@@ -45,6 +49,7 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     {
         if (Text.Trim() is { Length: > 0 } text) return Ask(text, false, 0);
         _asking?.Cancel();
+        MoreStatus = "";
         Status = "Escribe parte del nombre, en inglés.";
         return Task.CompletedTask;
     }
@@ -56,24 +61,28 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     {
         _asking?.Cancel();
         var asking = _asking = new();
-        Status = "Buscando en Nexus…";
+        if (skip == 0) Status = "Buscando en Nexus…"; else MoreStatus = "Buscando más…";
         try
         {
             var result = await Task.Run(() => nexus.Find(game!, text, newest, skip, asking.Token), asking.Token);
             if (asking.IsCancellationRequested) return;
+            MoreStatus = "";
             if (skip == 0) Found.Clear();
+            int before = Found.Count;
             foreach (var mod in result.Mods.Where(m => Found.All(f => f.Id != m.Id))) Found.Add(new(mod, open));
             (_asked, _next, HasMore) = ((text, newest), result.Next, result.Next is not null);
             var (what, count) = (text.Length > 0 ? $"con «{text}»" : newest ? "más recientes" : "más valorados", Found.Count);
-            Status = count == 0 ? text.Length > 0 ? $"No hay ninguno {what}. Prueba con otra palabra, en inglés." : "No hay ninguno para este juego."
+            Status = count == 0 && HasMore ? "Aquí no hay ninguno que enseñar. Pulsa «Ver más»." : count == 0 ? text.Length > 0 ? $"No hay ninguno {what}. Prueba con otra palabra, en inglés." : "No hay ninguno para este juego."
                 : !HasMore ? $"{count} {(count == 1 ? "mod" : "mods")} {what}." : text.Length > 0 ? $"{count} de los {result.Total:N0} mods {what}." : $"Los {count} {what}, de {result.Total:N0}.";
+            if (skip > 0 && count > before) Added?.Invoke(before);
         }
         catch (OperationCanceledException) when (asking.IsCancellationRequested) { }
         catch (Exception e) when (Trouble.Expected(e))
         {
             if (asking.IsCancellationRequested) return;
-            if (skip == 0) { Found.Clear(); (_next, HasMore) = (null, false); }
-            Status = Trouble.Text(e);
+            if (skip > 0) { MoreStatus = Trouble.Text(e); return; }
+            Found.Clear();
+            (_next, HasMore, MoreStatus, Status) = (null, false, "", Trouble.Text(e));
         }
     }
 }

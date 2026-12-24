@@ -19,8 +19,13 @@ public static class SafePath
     public static string Shown(string text, int most)
     {
         var plain = string.Concat(text.Select(c => Misleads(c) ? ' ' : c));
-        return plain.Length > most ? $"{plain[..(most / 2)]}…{plain[^(most - most / 2 - 1)..]}" : plain;
+        if (plain.Length <= most) return plain;
+        int end = plain.Length - (most - most / 2 - 1);
+        return $"{Start(plain, most / 2)}…{plain[(end < plain.Length && char.IsLowSurrogate(plain[end]) ? end + 1 : end)..]}";
     }
+
+    /// <summary>The first letters, without leaving half of an emoji at the end.</summary>
+    public static string Start(string text, int most) => text.Length <= most ? text : text[..(most > 0 && char.IsHighSurrogate(text[most - 1]) ? most - 1 : most)];
 
     /// <summary>The full path, or null if it is not one, or it would land outside <paramref name="root"/> or on it.</summary>
     public static string? Inside(string root, string relative)

@@ -47,7 +47,7 @@
           <Button Content="Más recientes" Command="{Binding NewestCommand}" />
         </WrapPanel>
         <TextBlock Classes="strong" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <ItemsControl ItemsSource="{Binding Found}">
+        <ItemsControl x:Name="OnNexus" ItemsSource="{Binding Found}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="m:NexusCard">
               <Border Classes="card" Margin="0,0,0,14">
@@ -61,7 +61,10 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button Content="Ver más" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+          <Button x:Name="MoreOnNexus" Content="Ver más" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" />
+          <TextBlock Grid.Column="1" Classes="strong" Text="{Binding MoreStatus}" VerticalAlignment="Center" />
+        </Grid>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

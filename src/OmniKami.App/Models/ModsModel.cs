@@ -64,7 +64,7 @@ public sealed partial class ModsModel : ObservableObject
     private readonly Action _changed;
     private AntiCheatVerdict _antiCheat = new(false, "");
     private int _reading;
-    private Wanted _wanted;
+    private Wanted _wanted, _shown;
 
     /// <summary>How much of what is in Downloads the player wants to see: what is known to be for this game, also what could be, or all.</summary>
     private enum Wanted { Known, Unknown, All }
@@ -138,6 +138,7 @@ public sealed partial class ModsModel : ObservableObject
         var seen = await Task.Run(() => Look(wanted != Wanted.Known));
         if (mine != _reading) return null;
         Reading = false;
+        _shown = wanted;
 
         _antiCheat = seen.AntiCheat;
         Nexus.Shown = seen.Nexus;
@@ -197,7 +198,7 @@ public sealed partial class ModsModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task More()
     {
-        _wanted = _wanted == Wanted.Known ? Wanted.Unknown : Wanted.All;
+        _wanted = _shown == Wanted.Known ? Wanted.Unknown : Wanted.All; // from what is on the screen
         if (await Read() is not var (more, theirs)) return;
         _say(_wanted == Wanted.All && theirs > 0 ? theirs == 1 ? "El último parece de otro juego. Míralo bien antes de instalarlo." : "Los últimos parecen de otros juegos. Míralos bien antes de instalarlos."
             : more == 1 ? "He encontrado 1 archivo más." : more > 0 ? $"He encontrado {more} archivos más."

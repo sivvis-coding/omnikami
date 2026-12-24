@@ -59,8 +59,7 @@ public interface IHandheld : IDisposable
 public sealed class WindowsHandheld : IHandheld
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 20_000_000 };
-    // Not the same one: this one carries a key, and must not take it anywhere else.
-    private readonly HttpClient _nexus = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 2_000_000 };
+    private readonly HttpClient _nexus = NexusSearch.Connect();
     private readonly Adlx? _amd = Adlx.TryOpen(out _);
     private readonly MeasurePermission _permission;
     private readonly SteamPictures _pictures;
@@ -71,7 +70,10 @@ public sealed class WindowsHandheld : IHandheld
         DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniKami");
         Driver = _amd is null ? null : new(_amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(_http);
-        Nexus = new(_nexus, Facts.Version, new NexusKey(DataFolder).Read);
+        var key = new NexusKey(DataFolder);
+        Nexus = new(_nexus, Facts.Version, key.Read);
+        // Now, or the one that has just been put there would stay in sight until it is needed. What is wrong with it is said then.
+        Task.Run(() => { try { key.Read(); } catch (Exception e) when (Trouble.Expected(e)) { } });
         _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
         _permission = new(Path.Combine(DataFolder, "permission-granted"));
         _speech = new(_http, Path.Combine(DataFolder, "voice"));

@@ -44,3 +44,13 @@ public sealed class SafeFileTests : InFolder
         Assert.Equal(from, Assert.Single(Directory.GetFiles(_root)));
     }
 }
+
+public class SafePathTests
+{
+    [Theory]
+    [InlineData("abc", 3, "abc")]
+    [InlineData("ab😀cdefgh", 6, "ab…gh")] // one less, and not half an emoji
+    [InlineData("abcdefg😀h", 6, "abc…h")]
+    [InlineData("abcdefgh", 6, "abc…gh")]
+    public void A_long_name_loses_the_middle(string text, int most, string shown) => Assert.Equal(shown, SafePath.Shown(text, most));
+}

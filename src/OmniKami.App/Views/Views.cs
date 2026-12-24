@@ -3,6 +3,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OmniKami.App.Models;
 using OmniKami.Trophies;
 
@@ -32,6 +33,13 @@ public partial class ModsView : UserControl
         if (DataContext is ModsModel model) model.PropertyChanged += (_, c) =>
         {
             if (c.PropertyName == nameof(model.Ready) && LookButton.IsFocused) (TopLevel.GetTopLevel(this) as PadWindow)?.StartOver();
+        };
+        // Whoever has asked for more goes on from the first of them, and not from a button that is now far below.
+        if (DataContext is ModsModel { Nexus: var nexus }) nexus.Added += first =>
+        {
+            if (!MoreOnNexus.IsFocused) return;
+            UpdateLayout();
+            OnNexus.ContainerFromIndex(first)?.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus(NavigationMethod.Directional);
         };
     }
 
