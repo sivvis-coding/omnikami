@@ -14,6 +14,13 @@
     <Border Grid.Row="1" Classes="card notice" Margin="30,14,30,0" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Problems}" /></Border>
     <ScrollViewer Grid.Row="2">
       <StackPanel Spacing="22" Margin="30,20">
+        <Border Classes="card" DataContext="{Binding Update}" IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+            <ProgressBar Value="{Binding Percent}" IsVisible="{Binding Busy}" />
+            <Button Classes="main" Content="Actualizar" Command="{Binding InstallCommand}" IsVisible="{Binding !Busy}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
         <ItemsControl ItemsSource="{Binding Games}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><v:Tiles Least="228" Gap="20" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -41,6 +48,8 @@
           <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" />
           <Button Content="Salir de OmniKami" Command="{Binding QuitCommand}" />
         </WrapPanel>
+        <TextBlock Text="{Binding VersionText}" />
+        <TextBlock Text="{Binding AloneText}" IsVisible="{Binding AloneText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <StackPanel IsVisible="{Binding Choosing}" Spacing="12">
           <TextBlock Text="Ten el juego abierto y elígelo aquí:" />
           <ItemsControl ItemsSource="{Binding Programs}">

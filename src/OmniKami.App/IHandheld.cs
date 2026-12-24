@@ -3,6 +3,7 @@ using OmniKami.Mods;
 using OmniKami.Performance;
 using OmniKami.Reports;
 using OmniKami.Trophies;
+using OmniKami.Updates;
 using OmniKami.Voice;
 using OmniKami.Windows;
 
@@ -35,7 +36,15 @@ public interface IHandheld : IDisposable
     void OpenPage(string url);
     /// <inheritdoc cref="Vortex.IsHere"/>
     bool HasVortex { get; }
-    bool StartsWithWindows { get; set; }
+    /// <inheritdoc cref="StartWithWindows.Get"/>
+    Startup Startup();
+    /// <inheritdoc cref="StartWithWindows.Set"/>
+    Task OpenWithWindows(bool on);
+    bool InXboxMode { get; }
+    Updater Updates { get; }
+    /// <summary>Has a new version take the place of this one, which must end now.</summary>
+    /// <param name="fresh">What <see cref="Updater.Prepare"/> gives.</param>
+    void GiveWayTo(string fresh);
 
     /// <summary>The file that understands speech is here.</summary>
     bool CanHear { get; }
@@ -77,6 +86,9 @@ public sealed class WindowsHandheld : IHandheld
         _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
         _permission = new(Path.Combine(DataFolder, "permission-granted"));
         _speech = new(_http, Path.Combine(DataFolder, "voice"));
+        // With its library beside it, it has just been built here: it is not the one that is downloaded.
+        var me = File.Exists(Path.Combine(AppContext.BaseDirectory, "OmniKami.dll")) ? null : Environment.ProcessPath;
+        Updates = new(_http, Facts.Version, me, Path.Combine(DataFolder, "update"), Starts);
     }
 
     public string DataFolder { get; }
@@ -105,7 +117,20 @@ public sealed class WindowsHandheld : IHandheld
     }
     public bool HasVortex => Vortex.IsHere();
 
-    public bool StartsWithWindows { get => StartWithWindows.Get(); set => StartWithWindows.Set(value); }
+    public Startup Startup() => StartWithWindows.Get();
+    public Task OpenWithWindows(bool on) => StartWithWindows.Set(on);
+    public bool InXboxMode => XboxMode.IsOn();
+    public Updater Updates { get; }
+    private static async Task<bool> Starts(string program)
+    {
+        try { return (await Tool.Run(program, [Updater.Question], "", TimeSpan.FromMinutes(1), CancellationToken.None)).Code == 0; }
+        catch (System.ComponentModel.Win32Exception) { return false; } // Windows does not want it here
+    }
+    public void GiveWayTo(string fresh)
+    {
+        FrontWindow.LetOthers();
+        System.Diagnostics.Process.Start(fresh, [Updater.Order, Environment.ProcessPath!, $"{Environment.ProcessId}"]).Dispose();
+    }
 
     public bool CanHear => _speech.Ready;
     public int SpeechMb => _speech.Mb;

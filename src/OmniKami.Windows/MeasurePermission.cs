@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Security.Principal;
 
 namespace OmniKami.Windows;
@@ -31,23 +29,13 @@ public sealed class MeasurePermission(string note)
     {
         using var me = WindowsIdentity.GetCurrent();
         // Both are identifiers like S-1-5-…, never text that somebody typed, and they work in every language.
-        // Only Windows' own modules: one in the player's documents would run as administrator.
-        var command = $"$env:PSModulePath = $PSHOME + '\\Modules'; Add-LocalGroupMember -SID '{Group.Value}' -Member '{me.User!.Value}' -ErrorAction Stop";
+        if (!await PowerShell.Run($"Add-LocalGroupMember -SID '{Group.Value}' -Member '{me.User!.Value}' -ErrorAction Stop", asAdministrator: true)) return false;
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(
-                Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-                $"-NoProfile -NonInteractive -WindowStyle Hidden -Command \"{command}\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })!;
-            await p.WaitForExitAsync();
-            if (p.ExitCode != 0) return false;
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(note)!);
-                File.WriteAllText(note, "");
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // it was granted all the same
-            return true;
+            Directory.CreateDirectory(Path.GetDirectoryName(note)!);
+            File.WriteAllText(note, "");
         }
-        catch (Win32Exception) { return false; } // the player said no
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // it was granted all the same
+        return true;
     }
 }

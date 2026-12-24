@@ -23,8 +23,10 @@ public sealed record ProgramTile(Program Program)
     public string Where => Program.Path;
 }
 
-public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open, Action openReports) : ObservableObject
+public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open, Action openReports, Action<Action> onScreen) : ObservableObject
 {
+    public UpdateModel Update => field ??= new(hub, onScreen, fresh => { hub.Handheld.GiveWayTo(fresh); Quit(); });
+    public string VersionText => $"OmniKami {Facts.Version}";
     [ObservableProperty] public partial IReadOnlyList<GameTile> Games { get; private set; } = [];
     [ObservableProperty] public partial IReadOnlyList<ProgramTile> Programs { get; private set; } = [];
     [ObservableProperty] public partial bool Choosing { get; private set; }
@@ -60,16 +62,32 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
         open(game);
     }
 
-    public string StartText => hub.Handheld.StartsWithWindows ? "Arrancar con Windows: sí" : "Arrancar con Windows: no";
-    public bool Starts => hub.Handheld.StartsWithWindows;
+    /// <summary>Asking Windows takes a moment: not until it is on the screen.</summary>
+    private Startup Startup { get => _startup ??= hub.Handheld.Startup(); }
+    private Startup? _startup;
+    public bool Starts => Startup != Windows.Startup.No;
+    public string StartText => "Arrancar con Windows: " + Startup switch { Windows.Startup.Always => "sí", Windows.Startup.Desktop => "solo en el escritorio", _ => "no" };
     [RelayCommand]
-    private void ToggleStart()
+    private async Task ToggleStart()
     {
-        try { hub.Handheld.StartsWithWindows = !hub.Handheld.StartsWithWindows; }
-        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        bool on = !Starts;
+        Problems = "";
+        try
+        {
+            await hub.Handheld.OpenWithWindows(on);
+            _startup = null;
+            if (on && !Starts) Problems = "Windows no ha dado permiso, así que OmniKami no arrancará solo. Prueba otra vez.";
+            else if (on && Startup != Windows.Startup.Always) Problems = "Windows no ha dado permiso, así que OmniKami solo se abrirá al entrar en el escritorio. Para el modo Xbox, quítalo y vuelve a ponerlo.";
+            else if (!on && Starts) Problems = "Windows no ha dado permiso, así que OmniKami seguirá arrancando solo. Prueba otra vez.";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { _startup = null; Problems = Trouble.Text(e); }
         OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(Starts));
     }
+
+    /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
+    [ObservableProperty] public partial string AloneText { get; private set; } = "";
+    public void OpenedAlone(DateTime when) => AloneText = $"Windows ha abierto OmniKami a las {when:HH:mm}{(hub.Handheld.InXboxMode ? ", en el modo Xbox" : "")}.";
 
     public event Action? QuitAsked;
     [RelayCommand] private void Quit() => QuitAsked?.Invoke();
@@ -135,7 +153,7 @@ public sealed partial class MainModel : ObservableObject
     public MainModel(GameHub hub, ListenModel voice, Action<Action> onScreen)
     {
         (_hub, _voice, _pictures) = (hub, voice, new(hub));
-        Library = new(hub, _pictures, Open, ToReports);
+        Library = new(hub, _pictures, Open, ToReports, onScreen);
         Library.Refresh();
         Library.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(LibraryModel.Choosing)) OnPropertyChanged(nameof(CanGoBack)); };
         Screen = Library;
@@ -182,6 +200,7 @@ public sealed partial class MainModel : ObservableObject
         }
         if (!Shown) return;
         Library.Refresh();
+        if (_hub.Active is null) _ = Library.Update.Look();
         // Opening a game takes you to it; closing it leaves you there, to read how it went.
         if (_hub.Active is { } active && (Screen as GameModel)?.Game.Profile.Id != active.Profile.Id) Open(active);
         else if (Screen is GameModel g) g.Performance.Refresh();

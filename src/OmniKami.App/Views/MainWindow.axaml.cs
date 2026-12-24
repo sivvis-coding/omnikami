@@ -36,7 +36,9 @@ public partial class MainWindow : PadWindow
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty && Model is { } model) model.Shown = IsVisible;
+        if (change.Property != IsVisibleProperty || Model is not { } model) return;
+        model.Shown = IsVisible;
+        if (IsVisible) _ = model.Library.Update.Look();
     }
 
     protected override void OnDataContextChanged(EventArgs e)

@@ -17,6 +17,8 @@ public sealed class App : Application
     internal static bool Background { get; set; }
     /// <summary>Shows the widget after a while, to look at it without a gamepad.</summary>
     internal static bool ShowWidget { get; set; }
+    /// <summary>A new version could not take the place of this one.</summary>
+    internal static bool NotReplaced { get; set; }
 
     /// <summary>Signalled by a second copy of the program before it leaves.</summary>
     internal static WaitHandle? Again { get; set; }
@@ -59,7 +61,11 @@ public sealed class App : Application
             var icon = new TrayIcon { ToolTipText = "OmniKami", Icon = window.Icon, Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
             icon.Clicked += (_, _) => Open();
             TrayIcon.SetIcons(this, [icon]);
-            if (!Background) window.Show();
+            if (Background) model.Library.OpenedAlone(DateTime.Now);
+            else window.Show();
+            if (NotReplaced) model.Library.Update.Failed();
+            // By then this version works, and the one before is not needed.
+            DispatcherTimer.RunOnce(() => Task.Run(hub.Handheld.Updates.Tidy), TimeSpan.FromMinutes(1));
             if (ShowWidget) DispatcherTimer.RunOnce(widget.Toggle, TimeSpan.FromSeconds(12));
             // Opening the program again brings back the one that is by the clock.
             var again = Again is { } a ? ThreadPool.RegisterWaitForSingleObject(a, (_, _) => onScreen(Open), null, Timeout.Infinite, executeOnlyOnce: false) : null;

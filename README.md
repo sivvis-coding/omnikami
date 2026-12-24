@@ -14,7 +14,7 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 
 Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, the trophy you are after with its guide, and somebody to ask. **B** takes you back to playing.
 
-It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time OmniKami waits by the clock. It can start with Windows if you ask it to, and it is light or dark as Windows is.
+It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time OmniKami waits by the clock. It can start with Windows if you ask it to, with a scheduled task so that it is also there in Xbox mode (**not confirmed on the handheld yet**), and it is light or dark as Windows is.
 
 Games in *exclusive* full screen cannot be covered. Borderless works.
 
@@ -53,11 +53,13 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 - **What you ask Claude**, only if you turn it on: what the two of you say, in writing, the name of the game, how it runs, its graphics settings and those of the AMD driver, which mod or other program stands in the way of any of them, the ideas you have already seen, and the trophy on that tab, unless it is hidden. It goes to Anthropic through your own Claude Code, which adds whose account it is, with its mail address, which installation it comes from and its kind of system. None of your files goes along, and turning it off forgets what was said. It counts against your own plan. OmniKami looks before each question, and if a key or an account that pays for what it uses would pay instead, it tells you before asking. If your plan runs out and you have let Claude go on with extra usage, it tells you as soon as that begins.
 - **Never your voice.** It is turned into words here, on the processor, and the sound is not kept. The microphone is open only while the screen says so.
 - **What you look for on Nexus Mods**, with the game, your own key there and the version of OmniKami. This is being tried out: unless you have put that key there by hand it is not on the screen, and nothing is sent.
-- Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech.
+- Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech. Every few hours, while its window is open, it asks GitHub whether there is a newer OmniKami.
 
 ## Try it
 
 Download `OmniKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases) and put it in a folder of its own: beside the files of a mod it does not start, because they would get into it too. Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `OmniKami.exe --demo`.
+
+That is only the first time. When there is a newer version it says so on its first screen, and **Actualizar** does the rest: downloads it, checks that it has arrived whole and that it starts on your machine, closes and comes back as the new one. If anything fails, you keep the one you had.
 
 To measure, Windows asks for a permission once. OmniKami explains it and adds your user to the *Performance Log Users* group. You have to sign out and in again afterwards.
 

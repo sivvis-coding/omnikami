@@ -6,6 +6,7 @@ using OmniKami.Mods;
 using OmniKami.Performance;
 using OmniKami.Reports;
 using OmniKami.Trophies;
+using OmniKami.Updates;
 using OmniKami.Voice;
 using OmniKami.Windows;
 
@@ -102,7 +103,18 @@ public sealed class DemoHandheld : IHandheld
     public string? Resolve(string path, string? gameFolder) => Path.Combine(DataFolder, "pretend", path.Replace("%", ""));
     public void OpenPage(string url) => Opened.Add(url);
     public bool HasVortex { get; set; }
-    public bool StartsWithWindows { get; set; }
+    /// <summary>What Windows lets it have when it asks to start by itself.</summary>
+    public Startup Allows { get; set; } = Windows.Startup.Always;
+    /// <summary>Windows does not let it be turned off.</summary>
+    public bool Stuck { get; set; }
+    private Startup _startup;
+    public Startup Startup() => _startup;
+    public Task OpenWithWindows(bool on) { _startup = on ? Allows : Stuck ? _startup : Windows.Startup.No; return Task.CompletedTask; }
+    public bool InXboxMode { get; set; }
+    /// <summary>Nothing newer, and nothing to change.</summary>
+    public Updater Updates { get; set; } = new(new(), "0.0.0", null, "", _ => Task.FromResult(false));
+    public Action<string> GaveWay { get; set; } = _ => { };
+    public void GiveWayTo(string fresh) => GaveWay(fresh);
 
     /// <summary>The frames the pretend game draws in some seconds, with the limit the driver has now.</summary>
     public IEnumerable<Frame> Play(double seconds)

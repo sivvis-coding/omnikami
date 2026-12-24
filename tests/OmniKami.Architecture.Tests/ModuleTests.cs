@@ -23,6 +23,7 @@ public class ModuleTests
     [InlineData("Voice", new[] { "Games" })]
     [InlineData("Reports", new[] { "Games" })]
     [InlineData("Assistant", new[] { "Games" })]
+    [InlineData("Updates", new[] { "Games" })]
     [InlineData("Windows", new[] { "Games", "Performance" })]
     public void A_module_only_knows_the_modules_it_may(string module, string[] allowed)
     {

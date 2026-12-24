@@ -51,11 +51,14 @@ public static class SafeFile
         File.Delete(path);
     }
 
-    private static void Swap(string path)
+    private static void Swap(string path) => Move(Draft(path), path);
+
+    /// <summary>Takes the place of the one that is there.</summary>
+    public static void Move(string from, string to)
     {
         for (int left = 50; ; left--)
         {
-            try { File.Move(Draft(path), path, overwrite: true); return; }
+            try { File.Move(from, to, overwrite: true); return; }
             // An antivirus is looking at it. It takes a moment, and longer while a game keeps the machine busy.
             catch (Exception e) when (left > 0 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(20); }
         }

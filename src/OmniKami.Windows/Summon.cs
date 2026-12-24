@@ -101,22 +101,3 @@ public static unsafe partial class FrontWindow
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool AllowSetForegroundWindow(uint process);
     [LibraryImport("user32.dll")] private static partial uint SendInput(uint count, byte* inputs, int size);
 }
-
-/// <summary>Whether Windows opens OmniKami by itself, out of sight, when the player signs in.</summary>
-public static class StartWithWindows
-{
-    private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "OmniKami";
-
-    public static bool Get()
-    {
-        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Run);
-        return key?.GetValue(Name) is string;
-    }
-
-    public static void Set(bool on)
-    {
-        using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Run);
-        if (on) key.SetValue(Name, $"\"{Environment.ProcessPath}\" --background");
-        else key.DeleteValue(Name, throwOnMissingValue: false);
-    }
-}

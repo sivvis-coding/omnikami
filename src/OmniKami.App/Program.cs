@@ -1,10 +1,15 @@
+using System.Diagnostics;
 using Avalonia;
+using OmniKami.Updates;
 using OmniKami.Windows;
 
 namespace OmniKami.App;
 
 internal static class EntryPoint
 {
+    /// <summary>What the version before is told when it has to go on.</summary>
+    private const string NotReplaced = "--not-replaced";
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -13,6 +18,9 @@ internal static class EntryPoint
             Impostors.Warn(impostors);
             return 1;
         }
+        if (args.Contains(Updater.Question)) { Build().SetupWithoutStarting(); return 0; }
+        if (args is [Updater.Order, var program, var number]) return Replace(program, int.Parse(number));
+        App.NotReplaced = args.Contains(NotReplaced);
         App.Demo = args.Contains("--demo");
         App.Background = args.Contains("--background");
         App.ShowWidget = args.Contains("--widget");
@@ -23,6 +31,18 @@ internal static class EntryPoint
         if (!first) { FrontWindow.LetOthers(); again.Set(); return 0; }
         App.Again = again;
         return Run(args);
+    }
+
+    /// <summary>This is a new version, still where it was downloaded.</summary>
+    private static int Replace(string program, int process)
+    {
+        bool ended = true;
+        try { using var before = Process.GetProcessById(process); ended = before.WaitForExit(60_000); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // it has ended already
+        bool done = ended && Updater.Replace(program);
+        FrontWindow.LetOthers();
+        Process.Start(program, done ? [] : [NotReplaced]).Dispose();
+        return done ? 0 : 1;
     }
 
     private static int Run(string[] args) => Build().StartWithClassicDesktopLifetime(args);
