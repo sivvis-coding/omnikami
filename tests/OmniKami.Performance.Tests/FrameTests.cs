@@ -43,6 +43,14 @@ public class FrameTests
     public void Finds_what_limits_the_game(double ms, double gpu, double cpu, int? cap, Limit expected) =>
         Assert.Equal(expected, FrameStats.From(Steady(ms, gpu: gpu, cpu: cpu), cap).Limit);
 
+    [Theory]
+    [InlineData(39.6, true)] [InlineData(38.6, true)] [InlineData(38.2, true)] [InlineData(37.8, false)]
+    public void Held_at_40_everybody_agrees_on_whether_it_gets_there(double fps, bool there)
+    {
+        var s = FrameStats.From(Steady(1000 / fps, gpu: 1000 / fps), 40);
+        Assert.Equal((there, there ? Limit.Cap : Limit.Gpu), (s.Reaches(40), s.LimitFor(40)));
+    }
+
     [Fact]
     public void Generated_frames_do_not_count_as_performance()
     {

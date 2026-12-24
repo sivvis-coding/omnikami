@@ -80,7 +80,7 @@ public sealed record SettingsFile(
 
 /// <summary>Where an option lives in the settings file and what it accepts: a list of values, or a range.</summary>
 /// <param name="Key">XML: element name or path. INI: "Section/Key". JSON: "a/b/c".</param>
-/// <param name="On">Value that means "on", for options that are a switch.</param>
+/// <param name="On">Value that turns it on. With several, the one to recommend.</param>
 /// <param name="Off">Value that means "off".</param>
 public sealed record OptionMap(
     string Key, IReadOnlyList<string>? Values = null, double? Min = null, double? Max = null, double? Step = null,
@@ -97,6 +97,11 @@ public sealed record OptionMap(
             && v >= Min && v <= Max
             && (Step is not { } s || Math.Abs((v - Min.Value) / s - Math.Round((v - Min.Value) / s)) < 1e-6);
     }
+
+    /// <summary>Numbers can be written in many ways: the game may leave our 0.5 as 0.500000.</summary>
+    public bool Same(string a, string b) => Short(a) == Short(b);
+    public string Short(string value) => Values is null && double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var v)
+        ? v.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture) : value;
 }
 
 /// <summary>One change that helps with a symptom. It either sets options, points to a mod, or explains what to do.</summary>

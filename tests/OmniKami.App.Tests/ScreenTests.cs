@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using OmniKami.App.Models;
+using OmniKami.Performance;
 using OmniKami.Trophies;
 using OmniKami.Windows;
 
@@ -121,6 +122,19 @@ public class ScreenTests
         Assert.StartsWith("4", s.Game.Performance.Fps);
         s.Shot("7-after");
         Assert.False(s.Handheld.Amd.State.Cap!.Value.On);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(38.6, "Va estable", Limit.Cap)] [InlineData(37.8, "No llega a 40", Limit.Gpu)]
+    public void What_it_says_of_the_FPS_does_not_contradict_itself(double fps, string headline, Limit stops)
+    {
+        using var s = new Stage().Show();
+        s.Handheld.Capable = fps;
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(40));
+        s.StartGame("Full");
+        foreach (var f in s.Handheld.Play(6)) s.Hub.Session!.Add(f);
+        s.Settle();
+        Assert.Equal((headline, Diagnosis.WhatLimits(FrameStats.Empty with { Limit = stops, AvgFps = fps }, 40)), (s.Game.Performance.Headline, s.Game.Performance.Detail));
     }
 
     [AvaloniaFact]

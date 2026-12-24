@@ -107,6 +107,15 @@ public class AdvisorTests
         Assert.Equal("OFF", fix.Set![Option.FrameGeneration]);
     }
 
+    [Theory, InlineData("80", true), InlineData("50", false), InlineData("50.000000", false)]
+    public void What_is_already_so_is_not_advised_however_the_game_writes_it(string now, bool advised)
+    {
+        var game = Rich with { Mods = [Rich.Mods[0] with { Needs = new Dictionary<Option, string> { [Option.RenderScale] = "50" } }] };
+        Situation with(params string[] mods) => At(50, Limit.Gpu, game, settings: new(Usual) { [Option.RenderScale] = now }, mods: mods);
+        Assert.Equal(advised, Titles(with(), Symptom.Stutter).Contains("Baja la resolución"));
+        Assert.Equal(advised, Titles(with("smooth")).Contains("Ajusta el juego para Smooth"));
+    }
+
     [Fact]
     public void What_the_game_is_going_to_do_by_itself_the_driver_stops_doing()
     {

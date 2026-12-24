@@ -76,6 +76,25 @@ public class GameSettingsTests
         Assert.Contains("yours", File.ReadAllText(File_));
     }
 
+    [Theory, MemberData(nameof(All))]
+    public void The_game_may_write_our_numbers_in_its_own_way(SettingsFormat format, string text)
+    {
+        var s = Make(format, text);
+        void Rewritten(string number) => File.WriteAllText(File_, File.ReadAllText(File_).Replace(number, $"{number}.000000"));
+        s.Apply(Set("LIGHT", "60"));
+        Rewritten("60");
+        Assert.Equal("25", s.Read(restored: true)[Option.RenderScaleMin]);
+        s.Apply(Set("LIGHT", "70")); // the 60 was still ours
+        Rewritten("70");
+        s.Restore();
+        Assert.Equal("25", s.Read()[Option.RenderScaleMin]);
+
+        Rewritten("25");
+        s.Apply(Set("LIGHT", "60"));
+        s.Apply(Set("HIGH", "25"));
+        Assert.Equal(("25.000000", false), (s.Read()[Option.RenderScaleMin], s.CanRestore)); // nothing is left of what had changed
+    }
+
     [Fact]
     public void Repeated_keys_and_names_that_look_alike_are_left_alone()
     {

@@ -25,6 +25,13 @@ public sealed record Situation(
 
     /// <summary>The same with another limit.</summary>
     public Situation At(int? fps) => this with { Plan = Plan with { Target = fps } };
+
+    /// <summary>Whether the game has that option, and like that.</summary>
+    internal bool Is(Option option, string value) =>
+        Settings.TryGetValue(option, out var now) && (now == value || Game.Settings?.Options.GetValueOrDefault(option)?.Same(now, value) == true);
+
+    /// <summary>The installed mod that needs that option in its own way, if there is one.</summary>
+    internal ModInfo? Holder(Option option) => Game.Mods.FirstOrDefault(m => Mods.Contains(m.Id) && m.Needs?.ContainsKey(option) == true);
 }
 
 /// <summary>
@@ -40,7 +47,7 @@ public static class Advisor
     public static IReadOnlyList<Advice> Advise(Situation s, Symptom? symptom)
     {
         var all = new List<Advice>();
-        all.AddRange(Clashes(s).Select(c => c.Set is { } set ? Alone(s, c, set) : c));
+        all.AddRange(Clashes(s).Select(c => Alone(s, c)));
         all.AddRange(Limit(s));
         if (symptom is { } what)
         {
@@ -96,9 +103,9 @@ public static class Advisor
 
         foreach (var mod in s.Game.Mods.Where(m => s.Mods.Contains(m.Id) && m.Needs is not null))
         {
-            var wrong = mod.Needs!.Where(n => s.Settings.TryGetValue(n.Key, out var now) && now != n.Value).ToDictionary();
+            var wrong = mod.Needs!.Where(n => s.Settings.ContainsKey(n.Key) && !s.Is(n.Key, n.Value)).ToDictionary();
             if (wrong.Count > 0) yield return new($"Ajusta el juego para {mod.Name}", $"{mod.Name} solo funciona bien con unos ajustes concretos.", Set: wrong);
-            if (afmf && NoGeneration(mod)) yield return new("Apaga AFMF", $"{mod.Name} no funciona con fotogramas generados.", Driver: new(Afmf: new(false, 0)));
+            if (afmf && mod.Needs!.ContainsKey(Option.FrameGeneration)) yield return new("Apaga AFMF", $"{mod.Name} no funciona con fotogramas generados.", Driver: new(Afmf: new(false, 0)));
         }
     }
 
@@ -141,20 +148,19 @@ public static class Advisor
             }
             if (step.Set is null) { yield return new(step.Title, step.Why, Tested: step.Tested); continue; }
 
-            // Leave out what is already so. If the options are unknown, show the whole step.
-            var set = step.Set.Where(c => !s.Settings.TryGetValue(c.Key, out var now) || now != c.Value).ToDictionary();
-            foreach (var held in HeldByMods(s)) set.Remove(held);
+            // Leave out what a mod needs and what is already so. If the options are unknown, show the whole step.
+            var set = step.Set.Where(c => s.Holder(c.Key) is null && !s.Is(c.Key, c.Value)).ToDictionary();
             if (s.Driver.Ris is { On: true }) set.Remove(Option.Sharpness);
-            var advice = Alone(s, new(step.Title, step.Why, Set: set, Tested: step.Tested), set);
+            var advice = Alone(s, new(step.Title, step.Why, Set: set, Tested: step.Tested));
             if (set.Count > 0 && Against(s, s with { Settings = s.Settings.With(set), Driver = advice.Driver?.Or(s.Driver) ?? s.Driver }) is null) yield return advice;
         }
     }
 
     /// <summary>What the game is going to do by itself, the driver has to stop doing.</summary>
-    private static Advice Alone(Situation s, Advice advice, IReadOnlyDictionary<Option, string> set)
+    private static Advice Alone(Situation s, Advice advice)
     {
         var already = Clashes(s).Select(c => c.Title).ToHashSet();
-        foreach (var clash in Clashes(s with { Settings = s.Settings.With(set) }).Where(c => c.Driver is not null && !already.Contains(c.Title)))
+        foreach (var clash in Clashes(s with { Settings = s.Settings.With(advice.Set) }).Where(c => c.Driver is not null && !already.Contains(c.Title)))
             advice = advice with { Driver = clash.Driver!.Or(advice.Driver ?? new()), Why = $"{advice.Why} Y {Small(clash.Title)}: {Small(clash.Why)}" };
         return advice;
 
@@ -182,7 +188,7 @@ public static class Advisor
 
         // Scaling only helps when the GPU is the problem.
         bool ownUpscaler = Has(s, Option.Upscaler);
-        if (Slowest(s) == Performance.Limit.Gpu && !s.Stats.Reaches(s.Target ?? 120) && !ownUpscaler)
+        if (Slowest(s) == Performance.Limit.Gpu && !s.Stats.Reaches(s.Target) && !ownUpscaler)
         {
             if (s.Driver.Rsr is { On: false } rsr)
                 yield return new("Prueba RSR con menos resolución", "Actívalo y pon el juego a 900p o 720p en pantalla completa: la consola lo amplía a 1080p. Si el juego tiene FSR, úsalo en su lugar, que se ve mejor.",
@@ -191,8 +197,7 @@ public static class Advisor
                 yield return new("Prueba Lossless Scaling", "Pon el juego en ventana sin bordes a 900p y deja que lo amplíe con FSR. Es de pago, en Steam.");
         }
 
-        bool forbidden = s.Game.Mods.Any(m => s.Mods.Contains(m.Id) && NoGeneration(m));
-        if (Generates(s) || forbidden || !s.Stats.Reaches(RealFpsForGeneration) || s.Target is { } t && t <= RealFpsForGeneration) yield break;
+        if (Generates(s) || s.Holder(Option.FrameGeneration) is not null || !s.Stats.Reaches(RealFpsForGeneration) || s.Target is { } t && t <= RealFpsForGeneration) yield break;
         const string feel = "Se ve más fluido, pero no responde más rápido. Va bien si ya mantienes 40 FPS reales; en juegos de reflejos, prueba si te compensa.";
         if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration)?.On is { } on && s.Settings.ContainsKey(Option.FrameGeneration))
             yield return new("Prueba la generación de fotogramas del juego", feel, Set: new Dictionary<Option, string> { [Option.FrameGeneration] = on });
@@ -209,16 +214,11 @@ public static class Advisor
     private static bool Has(Situation s, Option option) => s.Game.AlwaysHas.Contains(option) || s.Game.Settings?.Options.ContainsKey(option) == true;
 
     private static bool IsOn(Situation s, Option option) => s.Game.AlwaysHas.Contains(option) ||
-        s.Settings.TryGetValue(option, out var now) && s.Game.Settings?.Options.GetValueOrDefault(option)?.Off is { } off && now != off;
+        s.Settings.ContainsKey(option) && s.Game.Settings?.Options.GetValueOrDefault(option)?.Off is { } off && !s.Is(option, off);
 
     internal static bool Generates(Situation s) => s.Driver.Afmf is { On: true } || s.Helpers.Contains(Helper.LosslessScaling) || IsOn(s, Option.FrameGeneration);
 
     private static bool GameSharpens(Situation s) => s.Game.AlwaysHas.Contains(Option.Sharpness) || IsOn(s, Option.Upscaler) && Number(s, Option.Sharpness) > 0;
-
-    private static bool NoGeneration(ModInfo mod) => mod.Needs?.ContainsKey(Option.FrameGeneration) == true;
-
-    private static IEnumerable<Option> HeldByMods(Situation s) =>
-        s.Game.Mods.Where(m => s.Mods.Contains(m.Id)).SelectMany(m => m.Needs?.Keys ?? []);
 
     private static bool LowersResolution(Option option, string value, Situation s) => option switch
     {

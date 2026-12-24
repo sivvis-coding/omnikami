@@ -57,14 +57,16 @@ public sealed record FrameStats(
     /// its most: then it is whatever works for longer.
     /// </summary>
     /// <param name="wanted">Null for as many as possible.</param>
-    public Limit LimitFor(int? wanted) => Limit != Limit.Cap || Reaches(wanted ?? 120) ? Limit : GpuShare >= CpuShare ? Limit.Gpu : Limit.Cpu;
+    public Limit LimitFor(int? wanted) => Limit != Limit.Cap || Reaches(wanted) ? Limit : GpuShare >= CpuShare ? Limit.Gpu : Limit.Cpu;
 
     /// <summary>Held at 40, a game measures a little less.</summary>
-    public bool Reaches(double fps) => AvgFps >= fps * .95;
+    /// <param name="wanted">Null for as many as possible.</param>
+    public bool Reaches(double? wanted) => Reaches(AvgFps, wanted ?? GamePlan.HighestTarget);
+    private static bool Reaches(double fps, double wanted) => fps >= wanted * .95;
 
     private static Limit Classify(double fps, double? cap, double gpu, double cpu)
     {
-        if (cap is { } c && fps >= c * .96) return Limit.Cap;
+        if (cap is { } c && Reaches(fps, c)) return Limit.Cap;
         if (gpu >= .90) return Limit.Gpu;
         if (cpu >= .85) return Limit.Cpu;
         return Limit.Unknown;

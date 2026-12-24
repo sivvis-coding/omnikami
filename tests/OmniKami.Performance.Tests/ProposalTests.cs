@@ -86,10 +86,11 @@ public class ProposalTests
     [InlineData(Option.Shadows, "LOW", "SomebodyElseWroteThis", "Sombras: bajo → SomebodyElse…", "LOW", "SomebodyElseWroteThis")] // there has to be room for the rest
     [InlineData(Option.Sharpness, "1.000000", "0.5", "Nitidez del juego: 1 → 0,5")]
     [InlineData(Option.Sharpness, "0.0", "0.5", "Nitidez del juego: 0 → 0,5", "0.0", "0.5", "1.0")]
+    [InlineData(Option.FilmGrain, "0.500000", "0", "Grano: 0,5 → no")] [InlineData(Option.FilmGrain, "0.000000", "0.5", "Grano: no → 0,5")]
     [InlineData(Option.RenderScale, "66.666667", "50", "Resolución interna: 66,67 % → 50 %")]
     public void What_the_game_writes_is_told_as_somebody_would_say_it(Option option, string now, string then, string told, params string[] values)
     {
-        var map = values.Length > 0 ? new OptionMap("K", values, Off: values.FirstOrDefault(v => v.EndsWith("OFF"))) : new("K", Min: 0, Max: 100);
+        var map = values.Length > 0 ? new OptionMap("K", values, Off: values.FirstOrDefault(v => v.EndsWith("OFF"))) : new("K", Min: 0, Max: 100, Off: option == Option.FilmGrain ? "0" : null);
         var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap> { [option] = map } } };
         var change = new Proposal(Goal.Other, Now.Plan, new Dictionary<Option, string> { [option] = then });
         Assert.Equal([told], Proposals.Changes(change, Now with { Game = game, Settings = new Dictionary<Option, string> { [option] = now } }).Later);

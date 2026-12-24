@@ -225,7 +225,7 @@ public sealed partial class PerformanceModel : ObservableObject
         {
             { Cap: null } => "Sin límite",
             { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"Ajustado a {now}",
-            { Cap: { } now } when live.Stats.AvgFps < now * .97 => $"No llega a {now}",
+            { Cap: { } now } when !live.Stats.Reaches(now) => $"No llega a {now}",
             _ => "Va estable",
         };
         Detail = live switch

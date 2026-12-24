@@ -73,7 +73,7 @@ public static class Proposals
         if (Own(now).Any()) all.Add("Al cerrar el juego:");
         foreach (var (option, map) in Own(now))
         {
-            var (current, values, holder) = (Known(map, now.Settings[option]), Values(option, map), Holder(option, now));
+            var (current, values, holder) = (Known(map, now.Settings[option]), Values(option, map), now.Holder(option));
             if (holder is not null) Add(Name(option), Names[option], $"{holder.Needs![option]}, y con {holder.Name} ningún otro", current, null);
             else if (values is [var only] && only == current) all.Add($"{Name(option)}: {Names[option]}. Ahora {current}. Se cambia en el menú del juego, no desde aquí.");
             else Add(Name(option), Names[option], Admits(map, values), current,
@@ -91,8 +91,6 @@ public static class Proposals
     // A switch is turned on in the way that the folder recommends: the others may be for another graphics card. Without one, nobody knows how.
     private static IReadOnlyList<string>? Values(Option option, OptionMap map) =>
         map.Off is { } off && (map.On is not null || option == Option.FrameGeneration) ? [.. new[] { off, map.On }.OfType<string>()] : map.Values;
-
-    private static ModInfo? Holder(Option option, Situation now) => now.Game.Mods.FirstOrDefault(m => now.Mods.Contains(m.Id) && m.Needs?.ContainsKey(option) == true);
 
     /// <summary>The limit that the player asks for. It is theirs to choose, so nobody argues with it.</summary>
     /// <param name="fps">Null for none.</param>
@@ -113,12 +111,12 @@ public static class Proposals
             else if (Driver.FirstOrDefault(d => d.Name == name) is { Of: { } of } aid && of(now.Driver) is { } current && (no || (aid.Percent ? number is >= 0 and <= 100 : yes)))
                 driver = aid.With(new(!no, number ?? current.Value)).Or(driver);
             else if (Own(now).FirstOrDefault(o => Name(o.Option) == name) is { Map: { } map } own && map.Allows(value)
-                     && (Values(own.Option, map)?.Contains(value) != false || Holder(own.Option, now) is not null)) set[own.Option] = Plain(map, value); // whoever holds it has a better reason
+                     && (Values(own.Option, map)?.Contains(value) != false || now.Holder(own.Option) is not null)) set[own.Option] = map.Short(value); // whoever holds it has a better reason
             else throw new ProposalException($"Pídelo de otra manera. Detalle técnico: «{(name.Length + value.Length > 60 ? $"{name}: {value}"[..60] + "…" : $"{name}: {value}")}».");
         }
 
         driver = driver.Where(of => of(driver) is { } to && of(now.Driver) is { } from && !to.SameEffect(from));
-        set = set.Where(o => Plain(now.Game.Settings!.Options[o.Key], now.Settings[o.Key]) != o.Value).ToDictionary();
+        set = set.Where(o => !now.Is(o.Key, o.Value)).ToDictionary();
         if (driver == new DriverState() && set.Count == 0 && after.Target == now.Target) return null;
         if (driver != new DriverState()) after = after.And(driver);
 
@@ -142,7 +140,7 @@ public static class Proposals
         if (proposal.Plan.Target != now.Target) at.Add($"Límite de FPS: {Fps(now.Target)} → {Fps(proposal.Plan.Target)}");
         foreach (var d in Driver)
             if (d.Of(now.Driver) is { } from && d.Of(proposal.Plan.Driver ?? new()) is { } to && !to.SameEffect(from)) at.Add($"{d.Called}: {Say(d.Percent, from, " %")} → {Say(d.Percent, to, " %")}");
-        var along = proposal.Set.Count == 0 ? null : now.Game.Settings!.WithEveryChange?.Where(w => !proposal.Set.ContainsKey(w.Key) && now.Settings.TryGetValue(w.Key, out var current) && current != w.Value);
+        var along = proposal.Set.Count == 0 ? null : now.Game.Settings!.WithEveryChange?.Where(w => !proposal.Set.ContainsKey(w.Key) && now.Settings.ContainsKey(w.Key) && !now.Is(w.Key, w.Value));
         foreach (var (option, value) in proposal.Set.Concat(along ?? []))
             later.Add($"{char.ToUpperInvariant(Names[option][0])}{Names[option][1..]}: {Say(option, now.Settings.GetValueOrDefault(option), now)} → {Say(option, value, now)}");
         return (at, later);
@@ -171,24 +169,20 @@ public static class Proposals
     private static string Admits(OptionMap map, IReadOnlyList<string>? values) => values is not null ? string.Join(", ", values) + (int.TryParse(map.Off, out _) ? $", y {map.Off} es que no" : "")
         : string.Create(CultureInfo.InvariantCulture, $"de {map.Min} a {map.Max}{(map.Step is { } step ? $" de {step} en {step}" : "")}");
 
-    // "50.0" and "5e1" are 50.
-    private static string Plain(OptionMap map, string value) =>
-        map.Values is null && double.TryParse(value, CultureInfo.InvariantCulture, out var n) ? n.ToString("0.######", CultureInfo.InvariantCulture) : value;
-
     // --- the values of a game, as somebody would say them ---
 
     private static string Say(Option option, string? value, Situation now)
     {
         if (value is null) return "?";
         var map = now.Game.Settings!.Options[option];
-        if (value == map.Off) return "no";
+        if (map.Off is { } off && map.Same(value, off)) return "no";
         if (map is { Off: not null, Values.Count: 2 }) return "sí";
         if (option == Option.FrameCap) return Advisor.FpsOf(value) is < int.MaxValue and var fps ? $"{fps}" : "sin límite";
         if (double.TryParse(value, CultureInfo.InvariantCulture, out var number))
             return number.ToString("0.##", CultureInfo.GetCultureInfo("es-ES")) + (option is Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax ? " %" : "");
         // Some games put the same long word before all of them.
         int common = map.Values?.Where(v => v != value).Select(v => v.Zip(value).TakeWhile(c => c.First == c.Second).Count()).DefaultIfEmpty(0).Min() ?? 0;
-        var word = value[(value.LastIndexOf('_', Math.Max(0, Math.Min(common, value.Length) - 1)) + 1)..];
+        var word = value[(value.LastIndexOf('_', Math.Max(0, common - 1)) + 1)..];
         return word.Replace("_", "").ToUpperInvariant() switch
         {
             "LOWEST" or "LIGHTEST" => "mínimo", "LOW" or "LIGHT" or "FEW" or "LIMITED" => "bajo", "MEDIUM" or "STANDARD" or "NORMAL" => "medio",
