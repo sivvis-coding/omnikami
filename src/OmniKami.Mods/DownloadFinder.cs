@@ -113,11 +113,10 @@ public static partial class DownloadFinder
             RecurseSubdirectories = true, MaxRecursionDepth = levels, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive,
             AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
         };
-        private readonly string? _top = new[] { root, program }.FirstOrDefault(Directory.Exists);
         private readonly Lazy<string?> _project = new(() => FindProject(program, root));
         private readonly Lazy<bool> _noPak = new(() => Directory.Exists(root) && !Directory.EnumerateFiles(root, "*.pak", Down(int.MaxValue)).Any());
 
-        public bool IsKnown => _top is not null;
+        public bool IsKnown { get; } = Directory.Exists(root) || Directory.Exists(program);
         /// <summary>Null if it is not an Unreal game.</summary>
         public string? Project => _project.Value;
         /// <summary>False if there may be one where nobody can look.</summary>

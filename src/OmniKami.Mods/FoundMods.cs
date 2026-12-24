@@ -67,8 +67,8 @@ internal sealed class FoundMods(string program, string top)
 
     private bool IsUe4ss(string file) => Folders.Has(_ue4ss, file) || Path.GetFileName(file).Equals("dwmapi.dll", StringComparison.OrdinalIgnoreCase) && Directory.Exists(_ue4ss);
 
-    /// <summary>From the program, or from where the game has its packed files.</summary>
-    private string Place(string[] files) => Path.GetDirectoryName(files[0])![(Folders.Has(_paks, files[0]) ? _paks : program).Length..].TrimStart(Path.DirectorySeparatorChar);
+    /// <summary>From where the game has its packed files, from the program, or from the top for what is in neither.</summary>
+    private string Place(string[] files) => Path.GetDirectoryName(files[0])![new[] { _paks, program, top }.First(d => Folders.Has(d, files[0])).Length..].TrimStart(Path.DirectorySeparatorChar);
 
     // Windows does not tell capitals apart.
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
@@ -118,7 +118,7 @@ internal sealed class VortexLists
     public IEnumerable<string> FilesOf(string? source) => source is null ? [] : _files[source];
 
     /// <summary>Also when it does not say of which mod.</summary>
-    public bool HasPut(string file) => SourceOf(file) is not null || _folders.Any(d => file.StartsWith(d + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+    public bool HasPut(string file) => SourceOf(file) is not null || _folders.Any(d => Folders.Has(d, file));
 
     /// <summary>Its lists and its marks are not part of any mod.</summary>
     public static bool IsOwn(string file) => Path.GetFileName(file) is var name && (Marks.Contains(name) || name.StartsWith("vortex.deployment", StringComparison.OrdinalIgnoreCase));

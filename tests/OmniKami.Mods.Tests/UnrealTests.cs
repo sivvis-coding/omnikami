@@ -86,6 +86,18 @@ public class UnrealTests : InFolder
         Assert.Empty(Directory.GetFileSystemEntries(Store));
     }
 
+    [Theory]
+    [InlineData("OptiScaler.dll")]
+    [InlineData("Binaries/Win64/OptiScaler.dll")]
+    [InlineData("Proj/Binaries/Win64/OptiScaler.dll")]
+    public void What_the_mod_needs_renamed_is_renamed_wherever_it_comes(string file)
+    {
+        var before = Snapshot();
+        Write($"m/{file}", "mod");
+        Mods().Install("X", Path.Combine(_root, "m"), rename: new Dictionary<string, string> { ["OptiScaler.dll"] = "dxgi.dll" });
+        Assert.Equal([$"{Program}dxgi.dll"], New(before));
+    }
+
     [Theory] // that store has it all in a folder called Content, and the program in one that is not Win64
     [InlineData("Content/Proj/Content/Paks/~mods/x_P.pak", "Proj/Content/Paks/~mods/x_P.pak")]
     [InlineData("Content/Proj/Binaries/WinGDK/dxgi.dll", "Proj/Binaries/WinGDK/dxgi.dll")]
@@ -101,6 +113,12 @@ public class UnrealTests : InFolder
         Put(new(Path.Combine(_root, "xbox/Content/Proj/Binaries/WinGDK"), Store, root: Path.Combine(_root, "xbox/Content")), [file]);
         Assert.Equal([goes], Snapshot("xbox/Content").Where(f => f.Value.Length > 0).Select(f => f.Key).Except(before.Keys));
     }
+
+    [Theory]
+    [InlineData("x_P.pak")]
+    [InlineData("~Mods/x_P.pak")]
+    public void Says_that_it_will_go_in_that_folder(string file) =>
+        Assert.EndsWith(" Lo pondré en su carpeta «~mods».", Assert.Single(Mods().Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive(file), null)));
 
     [Fact]
     public void What_comes_with_a_packed_file_stays_with_it_and_a_library_does_not()
@@ -191,6 +209,16 @@ public class UnrealTests : InFolder
         Assert.True(Mods().Installed().Single().Lost);
         Assert.Empty(Mods().Uninstall(mod.Id));
         Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void Knowing_which_ones_are_there_does_not_read_them() // one can take gigabytes, and this is asked while playing
+    {
+        var mod = Put(Mods(), ["dxgi.dll", "fix.ini"]);
+        SafeFile.Write(Path.Combine(Store, mod.Id, "mod.json"), mod with { ModId = "fix", Folder = null, Way = null }); // as until v0.1.4, that does not say where it is
+        using var inUse = new FileStream(Path.Combine(_root, "game", Program, "dxgi.dll"), FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.Equal(["fix"], Mods().Present([]));
+        Assert.Empty(Mods().NamesByHand([]));
     }
 
     [Fact]

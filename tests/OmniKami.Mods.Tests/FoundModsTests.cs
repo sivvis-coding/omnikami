@@ -46,6 +46,15 @@ public class FoundModsTests : InFolder
         Assert.Equal(["Fix.asi", "Fix.ini"], Files(Get("Fix").Files));
     }
 
+    [Theory]
+    [InlineData("P/Content/Movies/fix.mp4", "P/Content/Movies")]
+    [InlineData("Engine/fix.bin", "Engine")]
+    public void A_recommended_one_can_be_in_any_folder_of_the_game(string file, string place)
+    {
+        Write(file);
+        Assert.Equal([$"fix [{place}]: {Path.GetFileName(file)}"], All(Known("fix", file)));
+    }
+
     [Fact]
     public void What_is_not_a_mod_is_not_told()
     {

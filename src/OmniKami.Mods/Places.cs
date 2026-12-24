@@ -42,7 +42,7 @@ internal sealed class Places(string program, string top)
         [
             .. names.Select(n =>
             {
-                if (unreal(n) is var (folder, path)) return Plain(path, folder);
+                if (unreal(n) is var (folder, path)) return Plain(Renamed(path), folder);
                 var name = n[cut..];
                 return doors?.Length == 0 && !name.Contains('/') ? Plain(Renamed(name), program)
                     : doors?.Length > 0 && name.StartsWith(doors + "/", StringComparison.OrdinalIgnoreCase) ? Plain(Renamed(name[(doors.Length + 1)..]), program)

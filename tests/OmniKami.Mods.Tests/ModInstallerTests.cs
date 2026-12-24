@@ -112,6 +112,8 @@ public class ModInstallerTests : InFolder
         Assert.Empty(mods.Present([known]));
         Write("game/tool/archive/mod/sharp.bin", "mod");
         Assert.Equal(["sharp"], mods.Present([known]));
+        Write("game/tool/bin/x64/sharp.asi", "mod");
+        Assert.Equal(["sharp"], mods.Present([known with { Files = ["bin/x64/sharp.asi", .. known.Files] }])); // all from the same folder, as the guide says to write them
         Assert.Equal([Path.Combine(Game, "tool", "archive", "mod", "sharp.bin")], mods.Found([known]).Single().Files);
         mods.TakeOut(mods.Found([known]).Single());
         Assert.False(Directory.Exists(Path.Combine(Game, "tool", "archive", "mod")));

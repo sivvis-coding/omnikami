@@ -38,7 +38,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     public IReadOnlyList<InstalledMod> Installed() => [.. Records("mod.json").OfType<InstalledMod>().OrderBy(m => m.Installed).Select(m => m with { Lost = IsLost(m) })];
 
     private bool IsLost(InstalledMod mod) => mod.Files.Where(f => Unreal.IsPacked(f.Path)).ToArray() is { Length: > 0 } packed && Unreal.Is(_game)
-        && packed.All(f => Folders.Has(_game, Path.Combine(At(mod), f.Path)));
+        && At(mod) is var at && packed.All(f => Folders.Has(_game, Path.Combine(at, f.Path)));
 
     /// <summary>How many records cannot be read. Their mods are still in the game, but only the player can take them out.</summary>
     public int Damaged => Records("mod.json").Count(m => m is null);
@@ -66,7 +66,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     }
 
     /// <summary>Folder that has everything of the game, as far as it is known. It is written as the start of <see cref="_game"/>, which Steam may write with other capitals.</summary>
-    private string Top => _top ??= Path.GetFullPath(Path.Combine(_game, Way(_game) is not null ? Path.GetRelativePath(_game, root!) : Unreal.Is(_game) ? Path.Combine("..", "..") : "."));
+    private string Top => _top ??= Way(_game) is not null ? Path.GetFullPath(Path.GetRelativePath(_game, root!), _game) : Unreal.Is(_game) ? Unreal.Home(_game) : _game;
     private string? _top;
     private Places Places => _places ??= new(_game, Top);
     private Places? _places;
@@ -177,8 +177,13 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     }
 
     /// <summary>Of the folders of this game that a mod can start from, the one that has the most of it. What is not as it went in may be of another mod.</summary>
-    private string Likely(InstalledMod mod) =>
-        Places.Levels.MaxBy(l => mod.Files.Sum(f => Path.Combine(l, f.Path) is var file && !File.Exists(file) ? 0 : Hash(file) == f.Sha256 ? 2 : 1))!;
+    private string Likely(InstalledMod mod)
+    {
+        // This is asked all the time, also while playing, and reading a mod can take seconds: only when there are several to choose from.
+        string[] some = [.. Places.Levels.Where(l => IsIn(l, mod))];
+        return some.Length < 2 ? some.FirstOrDefault(_game)
+            : some.MaxBy(l => mod.Files.Sum(f => Path.Combine(l, f.Path) is var file && !File.Exists(file) ? 0 : Hash(file) == f.Sha256 ? 2 : 1))!;
+    }
 
     private static bool IsIn(string folder, InstalledMod mod, bool asItWent = false) =>
         mod.Files.Any(f => Path.Combine(folder, f.Path) is var file && File.Exists(file) && (!asItWent || Hash(file) == f.Sha256));
@@ -215,8 +220,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         if (inTheWay.FirstOrDefault() is { } rival) throw new ModException($"No se puede usar junto a {rival}. Quita ese primero.");
 
         var ask = new List<string>();
-        if (mod is null) ask.Add($"No conozco este mod. ¿Seguro que es para {game.Name}?{(plan.Files.Any(f => Slashed(f.Target).Contains("/~mods/")) ? " Lo pondré en su carpeta «~mods»." : "")}");
-        if (plan.Files.Any(f => Slashed(f.Target).Contains("/LogicMods/", StringComparison.OrdinalIgnoreCase)) && Unreal.Ue4ss(_game) is null && !Unreal.BringsUe4ss(plan.Files.Select(f => f.Name)))
+        bool GoesIn(string folder) => plan.Files.Any(f => Slashed(f.Target).Contains($"/{folder}/", StringComparison.OrdinalIgnoreCase));
+        if (mod is null) ask.Add($"No conozco este mod. ¿Seguro que es para {game.Name}?{(GoesIn("~mods") ? " Lo pondré en su carpeta «~mods»." : "")}");
+        if (GoesIn("LogicMods") && Unreal.Ue4ss(_game) is null && !Unreal.BringsUe4ss(plan.Files.Select(f => f.Name)))
             ask.Add("Los mods de «LogicMods» suelen necesitar UE4SS, y no lo encuentro en este juego.");
         if (antiCheat.Text.Length > 0) ask.Add(antiCheat.Text);
         var replaced = others.SelectMany(m => m.Files.Where(f => Has(targets, f)), (m, f) => (Mod: m.Mod?.Name ?? "otro mod", File: Path.GetFileName(f))).ToArray();
@@ -274,7 +280,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     }
 
     /// <param name="unpacked">Folder with the mod already extracted.</param>
-    /// <param name="into">Subfolder of the game where it goes; empty for next to the executable.</param>
+    /// <param name="into">As in <see cref="ModInfo.Into"/>.</param>
     /// <param name="rename">Files that change name: from the one in the download to the one in the game.</param>
     /// <param name="choice">Which of the versions that it has, as <see cref="OtherDownload.Choice"/> says.</param>
     public InstalledMod Install(string name, string unpacked, string into = "", IReadOnlyDictionary<string, string>? rename = null, string? modId = null, string? choice = null)
