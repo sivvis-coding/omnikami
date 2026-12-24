@@ -15,16 +15,24 @@ public class StartWithWindowsTests
         const string place = @"Software\SoraKami, a test";
         try
         {
-            using var run = Registry.CurrentUser.CreateSubKey(place);
+            using RegistryKey run = Registry.CurrentUser.CreateSubKey(place), said = Registry.CurrentUser.CreateSubKey(place + @"\said");
             run.SetValue("Other", "stays");
             run.SetValue("OmniKami", $"\"{Odd}\" --background");
-            Assert.True(StartWithWindows.IsIn(run, Odd));
-            StartWithWindows.Put(run, Odd, on: true);
+            Assert.True(StartWithWindows.IsIn(run, said, Odd));
+            StartWithWindows.Put(run, said, Odd, on: true);
             Assert.Equal(["Other", "SoraKami"], run.GetValueNames().Order());
             Assert.Equal($"\"{Odd}\" --background", run.GetValue("SoraKami"));
-            Assert.True(StartWithWindows.IsIn(run, Odd.ToUpperInvariant()));
-            Assert.False(StartWithWindows.IsIn(run, @"C:\Other\SoraKami.exe"));
-            StartWithWindows.Put(run, Odd, on: false);
+            Assert.True(StartWithWindows.IsIn(run, said, Odd.ToUpperInvariant()));
+            Assert.False(StartWithWindows.IsIn(run, said, @"C:\Other\SoraKami.exe"));
+            // Turned off on the list of Windows, and on again here.
+            said.SetValue("SoraKami", new byte[] { 3, 0, 0, 0 });
+            Assert.False(StartWithWindows.IsIn(run, said, Odd));
+            StartWithWindows.Put(run, said, Odd, on: true);
+            Assert.True(StartWithWindows.IsIn(run, said, Odd));
+            said.SetValue("SoraKami", new byte[] { 2, 0, 0, 0 });
+            StartWithWindows.Put(run, said, Odd, on: true);
+            Assert.NotNull(said.GetValue("SoraKami")); // what they chose there stays
+            StartWithWindows.Put(run, said, Odd, on: false);
             Assert.Equal(["Other"], run.GetValueNames());
         }
         finally { Registry.CurrentUser.DeleteSubKeyTree(place, throwOnMissingSubKey: false); }

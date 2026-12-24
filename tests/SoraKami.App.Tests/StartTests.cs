@@ -38,10 +38,12 @@ public class StartTests
         Assert.StartsWith("En la lista que se ha abierto, busca SoraKami", library.Problems);
     }
 
-    [AvaloniaFact]
-    public async Task It_does_not_say_that_it_is_off_when_Windows_keeps_it_on()
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public async Task It_does_not_say_that_it_is_off_when_Windows_keeps_it_on(bool xbox)
     {
-        using var s = new Stage().Show();
+        using var s = new Stage();
+        s.Handheld.HasXboxMode = xbox;
+        s.Show();
         await s.Main.Library.ToggleStartCommand.ExecuteAsync(null);
         s.Handheld.Stuck = true;
         await s.Main.Library.ToggleStartCommand.ExecuteAsync(null);

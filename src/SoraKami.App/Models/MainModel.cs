@@ -76,8 +76,8 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
         {
             await hub.Handheld.OpenWithWindows(on);
             _starts = null;
-            if (StartsLate) Problems = "Si tu consola enciende en el modo Xbox, falta un paso: Windows no abre nada hasta que entras en el escritorio. Pulsa «Arrancar también en el modo Xbox».";
-            else if (!on && Starts) Problems = "Windows no ha dado permiso, así que SoraKami seguirá arrancando solo. Prueba otra vez.";
+            if (!on && Starts) Problems = "Windows no ha dado permiso, así que SoraKami seguirá arrancando solo. Prueba otra vez.";
+            else if (StartsLate) Problems = "Si tu consola enciende en el modo Xbox, falta un paso: Windows no abre nada hasta que entras en el escritorio. Pulsa «Arrancar también en el modo Xbox».";
         }
         catch (Exception e) when (Trouble.Expected(e)) { _starts = null; Problems = Trouble.Text(e); }
         SayStart();
@@ -136,8 +136,6 @@ public sealed partial class GameModel : ObservableObject
     public string Name => Game.Profile.Name;
     private readonly GameHub _hub;
     private readonly Action<string> _say;
-    private long _opened = -Opening;
-    private const long Opening = 15_000; // what a game may take to be seen: pressing again meanwhile would open two
     /// <summary>It is closed, and it is known how to open it.</summary>
     public bool CanPlay => _hub.IsInstalled(Game) && _hub.SessionOf(Game) is null;
     internal void Look() => OnPropertyChanged(nameof(CanPlay));
@@ -145,11 +143,11 @@ public sealed partial class GameModel : ObservableObject
     [RelayCommand]
     public void Play()
     {
-        if (!CanPlay || Environment.TickCount64 - _opened < Opening) return;
+        if (!CanPlay) return;
+        if (Mods.Busy) { _say("Espera a que acabe con el mod y vuelve a pulsar."); return; } // its files are still being put
         try
         {
             _hub.Play(Game);
-            _opened = Environment.TickCount64;
             _say($"Abriendo {Name}… Para llamarme mientras juegas, mantén {LibraryModel.Name(_hub.CallWith)}.");
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }

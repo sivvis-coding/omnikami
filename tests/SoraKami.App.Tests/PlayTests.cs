@@ -41,6 +41,10 @@ public class PlayTests
         Assert.Equal([name == "Full" ? "steam 1" : "steam 2"], s.Handheld.Opened);
         Assert.Equal(name, s.Game.Name);
         s.Press(Pad.B, Pad.B);
+        Assert.Equal(name, (s.Focused!.DataContext as GameTile)?.Name);
+        s.Press(Pad.X); // it is on its way, whichever page it is asked from
+        Assert.Single(s.Handheld.Opened);
+        s.Press(Pad.B, Pad.B);
         s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Salir de SoraKami").Focus();
         s.Press(Pad.X); // no game is chosen
         Assert.Single(s.Handheld.Opened);

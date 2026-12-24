@@ -290,7 +290,7 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>Nexus gives its files only on its own page. The player presses the button there, and it is recognised as soon as it is here.</summary>
     private async Task Fetch(NexusFile file)
     {
-        int mine = ++_waiting;
+        int mine = file.Saved is null ? _waiting : ++_waiting; // one that cannot be installed is not waited for, and another may be on its way
         async Task<string?> Here()
         {
             try { return await Task.Run(() => DownloadFinder.Arrived(_hub.Handheld.Downloads, file)); }

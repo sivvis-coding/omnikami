@@ -146,9 +146,10 @@ public sealed class NexusSearch(HttpClient http, string version, TimeProvider? c
         int next = skip + nodes.Length;
         return new([.. nodes.Select(One<Entry>).OfType<Entry>()
             // It has been asked for already. What does not say what it is, is not shown either.
-            .Where(e => e is { ModId: > 0, GameId: > 0, AdultContent: false, Status: "published" } && !string.IsNullOrWhiteSpace(e.Name))
+            .Where(e => e is { ModId: > 0, GameId: > 0, AdultContent: false, Status: "published" })
             .Select(e => new NexusMod(e.ModId, e.GameId, Name(e.Name, 80), Short(e.Summary), Name(e.Author, 40), Name(e.Version, 20).TrimStart('v', 'V'),
-                e.UpdatedAt, e.Endorsements ?? 0, e.Downloads ?? 0, $"https://www.nexusmods.com/{game}/mods/{e.ModId}", Theirs(e.ThumbnailLargeUrl)))],
+                e.UpdatedAt, e.Endorsements ?? 0, e.Downloads ?? 0, $"https://www.nexusmods.com/{game}/mods/{e.ModId}", Theirs(e.ThumbnailLargeUrl)))
+            .Where(m => m.Name.Length > 0)], // some have only what is taken out
             found.TotalCount, nodes.Length > 0 && next < found.TotalCount ? next : null);
     }
 

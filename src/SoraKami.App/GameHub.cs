@@ -117,10 +117,14 @@ public sealed class GameHub : IDisposable
     /// <exception cref="PlayerException">It cannot be found any more.</exception>
     public void Play(KnownGame game)
     {
-        if (game is { Folder: not null, Profile.SteamAppId: { } id }) Handheld.PlayOnSteam(id);
+        // What a game may take to be seen: pressing again meanwhile would open two.
+        if (_opening is var (id, since) && id == game.Profile.Id && Environment.TickCount64 - since < 15_000) return;
+        if (game is { Folder: not null, Profile.SteamAppId: { } app }) Handheld.PlayOnSteam(app);
         else if (Saved(game.Profile.Id).ExePath is { } seen && File.Exists(seen)) Handheld.Play(seen);
         else throw new PlayerException($"No encuentro {game.Profile.Name}. Ábrelo una vez como siempre y ya sabré dónde está.");
+        _opening = (game.Profile.Id, Environment.TickCount64);
     }
+    private (string Id, long Since)? _opening;
 
     /// <summary>Adds a program that is running as a game.</summary>
     public KnownGame Add(Program program)
@@ -450,6 +454,7 @@ public sealed class GameHub : IDisposable
     private void Begin(RunningGame running)
     {
         var id = running.Game.Profile.Id;
+        _opening = null;
         IReadOnlyList<string> mods = [], byHand = [];
         try
         {

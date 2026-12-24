@@ -11,7 +11,7 @@ namespace SoraKami.Windows;
 /// </summary>
 public static class StartWithWindows
 {
-    private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Background = "--background";
+    private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Said = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", Background = "--background";
     // It was called OmniKami before, and until v0.1.14 it started with a scheduled task: that list does not have those.
     private static readonly string[] Names = ["SoraKami", "OmniKami"];
     private static string Me => Environment.ProcessPath!;
@@ -19,25 +19,31 @@ public static class StartWithWindows
     /// <summary>Of this copy: one that was opened from another folder does not count.</summary>
     public static bool Get()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(Run);
-        return IsIn(key, Me) || Names.Any(n => string.Equals(TaskOpens(n), Me, StringComparison.OrdinalIgnoreCase));
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(Run), said = Registry.CurrentUser.OpenSubKey(Said);
+        return IsIn(key, said, Me) || Names.Any(n => string.Equals(TaskOpens(n), Me, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>To take out the task of an older version, Windows may ask the player to confirm it. What came of it is what <see cref="Get"/> says next.</summary>
     public static async Task Set(bool on)
     {
-        using var key = Registry.CurrentUser.CreateSubKey(Run);
-        Put(key, Me, on);
+        using RegistryKey key = Registry.CurrentUser.CreateSubKey(Run), said = Registry.CurrentUser.CreateSubKey(Said);
+        Put(key, said, Me, on);
         // With both, the second one to start leaves without a word, so to turn it on there is nothing to ask.
         if (!on) foreach (var name in Names.Where(n => TaskOpens(n) is not null)) await Ask(Remove(name));
     }
 
-    internal static bool IsIn(RegistryKey? run, string exe) => Names.Any(n => string.Equals(run?.GetValue(n) as string, Line(exe), StringComparison.OrdinalIgnoreCase));
-    internal static void Put(RegistryKey run, string exe, bool on)
+    /// <param name="said">What the player has chosen for each one on the list of Windows.</param>
+    internal static bool IsIn(RegistryKey? run, RegistryKey? said, string exe) =>
+        Names.Any(n => string.Equals(run?.GetValue(n) as string, Line(exe), StringComparison.OrdinalIgnoreCase) && !IsOff(said, n));
+    internal static void Put(RegistryKey run, RegistryKey said, string exe, bool on)
     {
         foreach (var name in Names) run.DeleteValue(name, throwOnMissingValue: false);
-        if (on) run.SetValue(Names[0], Line(exe));
+        if (!on) return;
+        run.SetValue(Names[0], Line(exe));
+        if (IsOff(said, Names[0])) said.DeleteValue(Names[0]); // the player has just said otherwise here. Any other choice is theirs
     }
+    /// <summary>Windows leaves the entry where it is and notes it here, with an odd number.</summary>
+    private static bool IsOff(RegistryKey? said, string name) => said?.GetValue(name) is byte[] { Length: > 0 } note && note[0] % 2 == 1;
 
     /// <summary>The list of Windows with the programs that start with it, where the player says which ones do it in Xbox mode too.</summary>
     public static void ShowList() => Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true })?.Dispose();

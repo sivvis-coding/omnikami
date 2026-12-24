@@ -118,11 +118,11 @@ public class NexusSearchTests : HttpMessageHandler
     [Fact]
     public async Task Only_what_says_that_it_is_for_everybody_is_shown()
     {
-        _answer = () => Says(Reply(9, Mod(1), """{"modId":2,"gameId":5,"name":"Adult","adultContent":true,"status":"published"}""", """{"modId":3,"gameId":5,"name":"Who knows","status":"published"}""",
-            """{"modId":4,"gameId":5,"name":"Hidden","adultContent":false,"status":"hidden"}""", """{"modId":5,"gameId":5,"name":" ","adultContent":false,"status":"published"}""", """{"modId":-6,"gameId":5,"name":"Bad","adultContent":false,"status":"published"}""", """{"modId":8,"name":"No game","adultContent":false,"status":"published"}""", "null"));
+        _answer = () => Says(Reply(10, Mod(1), """{"modId":2,"gameId":5,"name":"Adult","adultContent":true,"status":"published"}""", """{"modId":3,"gameId":5,"name":"Who knows","status":"published"}""",
+            """{"modId":4,"gameId":5,"name":"Hidden","adultContent":false,"status":"hidden"}""", """{"modId":5,"gameId":5,"name":" ","adultContent":false,"status":"published"}""", """{"modId":-6,"gameId":5,"name":"Bad","adultContent":false,"status":"published"}""", """{"modId":7,"gameId":5,"name":"&#32;\u202e","adultContent":false,"status":"published"}""", """{"modId":8,"name":"No game","adultContent":false,"status":"published"}""", "null"));
         var found = await Search.Find("game", "");
         Assert.Equal(1, found.Mods.Single().Id);
-        Assert.Equal(8, found.Next); // the ones that are not shown count too, or they would come again
+        Assert.Equal(9, found.Next); // the ones that are not shown count too, or they would come again
     }
 
     [Theory]
