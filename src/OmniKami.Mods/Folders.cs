@@ -5,6 +5,17 @@ namespace OmniKami.Mods;
 /// <summary>Looks at the folders of a game without going through links, which may lead to the files of another game or to anything.</summary>
 internal static class Folders
 {
+    /// <summary>The folder of a file of a mod, whose name has forward slashes. Empty if it is in none.</summary>
+    public static string Of(string name) => name[..Math.Max(name.LastIndexOf('/'), 0)];
+
+    /// <summary>The folders that one is in and itself, from the first one, which is empty.</summary>
+    public static IEnumerable<string> Steps(string folder)
+    {
+        yield return "";
+        for (int end = folder.IndexOf('/'); end > 0; end = folder.IndexOf('/', end + 1)) yield return folder[..end];
+        if (folder.Length > 0) yield return folder;
+    }
+
     /// <summary>Every file below. The folder itself can be a link: it is the one that was asked for.</summary>
     public static IEnumerable<string> Below(string folder) => !Directory.Exists(folder) ? [] :
         new FileSystemEnumerable<string>(folder, (ref FileSystemEntry e) => e.ToFullPath(), new() { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true })

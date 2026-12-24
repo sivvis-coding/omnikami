@@ -57,6 +57,55 @@ public class ModInstallerTests : InFolder
         Assert.Equal("modded", Snapshot()[Path.Combine("data", "a.bin")]);
     }
 
+    [Theory] // the program is in tool/bin/x64
+    [InlineData("fix.asi", "tool/bin/x64/fix.asi")]
+    [InlineData("My mod/v2/fix.asi", "tool/bin/x64/fix.asi")]
+    [InlineData("archive/pc/mod/x.archive", "tool/archive/pc/mod/x.archive")]
+    [InlineData("My mod/archive/pc/mod/x.archive", "tool/archive/pc/mod/x.archive")]
+    [InlineData("bin/x64/fix.asi,scripts/x.reds,readme/a.dat", "tool/bin/x64/fix.asi,tool/scripts/x.reds,tool/readme/a.dat")] // all together, as whoever made it laid it out
+    [InlineData("tool/bin/x64/fix.asi", "tool/bin/x64/fix.asi")]
+    [InlineData("x64/fix.asi", "tool/bin/x64/fix.asi")]
+    [InlineData("both/x.bin", "tool/bin/x64/both/x.bin")] // there are two, and the one next to the program is the closest
+    // The ones that the loaders of mods look in are not there until somebody brings them.
+    [InlineData("natives/stm/x.tex", "tool/bin/x64/natives/stm/x.tex")]
+    [InlineData("My mod/Mods/Skin/x.ini", "tool/bin/x64/Mods/Skin/x.ini")]
+    [InlineData("Unknown/Folder/x.bin", "tool/bin/x64/x.bin")]
+    // What the program only looks for next to it stays there with what comes beside it, whatever happens to the rest.
+    [InlineData("version.dll,fix.ini,archive/x.archive", "tool/bin/x64/version.dll,tool/bin/x64/fix.ini,tool/archive/x.archive")]
+    [InlineData("My mod/version.dll,My mod/fix.ini,My mod/archive/x.archive", "tool/bin/x64/version.dll,tool/bin/x64/fix.ini,tool/archive/x.archive")]
+    [InlineData("bin/x64/version.dll,bin/x64/new/x.asi,r6/x.reds", "tool/bin/x64/version.dll,tool/bin/x64/new/x.asi,tool/r6/x.reds")]
+    [InlineData("fix.ini,Steam/version.dll,Steam/new/x.asi", "tool/bin/x64/fix.ini,tool/bin/x64/version.dll,tool/bin/x64/new/x.asi")]
+    public void A_mod_goes_where_the_game_has_the_folders_that_it_brings(string files, string goes)
+    {
+        foreach (var f in new[] { "tool/bin/x64/Game.exe", "tool/bin/x64/both/a.bin", "tool/archive/pc/a.archive", "tool/both/a.bin" }) Write($"game/{f}", "game");
+        ModInstaller From(string top) => new(Path.Combine(_root, top, "tool/bin/x64"), Path.Combine(_root, "store"), root: Path.Combine(_root, top));
+        var before = Snapshot();
+        foreach (var f in files.Split(',')) Write($"m/{f}", "mod");
+        var mod = From("game").Install("X", Unpacked("m"));
+        Assert.Equal(goes.Split(',').Order(), Snapshot().Keys.Except(before.Keys).Order());
+        Assert.Contains("Choca con «X»", Assert.Throws<ModException>(() => From("game").Install("Y", Unpacked("m"))).Message);
+
+        Directory.Move(Game, Path.Combine(_root, "moved"));
+        Assert.Empty(From("moved").Uninstall(mod.Id));
+        Directory.Move(Path.Combine(_root, "moved"), Game);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void A_recommended_one_is_known_there_too()
+    {
+        Write("game/tool/bin/x64/Game.exe", "game");
+        Write("game/tool/archive/a.bin", "game");
+        ModInstaller mods = new(Path.Combine(Game, "tool/bin/x64"), Path.Combine(_root, "store"), root: Game);
+        ModInfo known = new("sharp", "Sharp", "x", "https://example.com", ["archive/mod/sharp.bin"]);
+        Assert.Empty(mods.Present([known]));
+        Write("game/tool/archive/mod/sharp.bin", "mod");
+        Assert.Equal(["sharp"], mods.Present([known]));
+        Assert.Equal([Path.Combine(Game, "tool", "archive", "mod", "sharp.bin")], mods.Found([known]).Single().Files);
+        mods.TakeOut(mods.Found([known]).Single());
+        Assert.False(Directory.Exists(Path.Combine(Game, "tool", "archive", "mod")));
+    }
+
     [Fact]
     public void Does_not_overwrite_a_file_the_game_updated_later()
     {
@@ -73,7 +122,7 @@ public class ModInstallerTests : InFolder
     {
         var before = Snapshot();
         Write("m/data/a.bin", "modded");
-        Write("m/sub/dxgi.dll", "library");
+        Write("m/sub/fix.dll", "library");
         Write("m/then/b.bin", "never got there");
         var mod = _mods.Install("X", Unpacked("m"));
         Directory.Delete(Path.Combine(Game, "then"), recursive: true);
@@ -81,8 +130,8 @@ public class ModInstallerTests : InFolder
         var record = Path.Combine(_root, "store", mod.Id, "mod.json");
         File.WriteAllText(record, File.ReadAllText(record).Replace("\"Complete\":true", "\"Complete\":false"));
         Write("game/data/a.bin", "mod");
-        File.Delete(Path.Combine(Game, "sub", "dxgi.dll"));
-        Write("game/sub/dxgi.dll.omnikami", "lib");
+        File.Delete(Path.Combine(Game, "sub", "fix.dll"));
+        Write("game/sub/fix.dll.omnikami", "lib");
 
         Assert.False(_mods.Installed().Single().Complete);
         Assert.Empty(_mods.Uninstall(mod.Id));

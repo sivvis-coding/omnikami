@@ -103,7 +103,7 @@ public class UnrealTests : InFolder
     {
         var before = Snapshot();
         Put(Mods(), ["M/a/x_P.pak", "M/a/x_P.ucas", "M/a/x_P.utoc", "M/a/x_P.json", "M/a/dxgi.dll", "M/b.cfg"]);
-        Assert.Equal([$"{Program}a/dxgi.dll", $"{Program}b.cfg", $"{Paks}~mods/a/x_P.json", $"{Paks}~mods/a/x_P.pak", $"{Paks}~mods/a/x_P.ucas", $"{Paks}~mods/a/x_P.utoc"], New(before));
+        Assert.Equal([$"{Program}b.cfg", $"{Program}dxgi.dll", $"{Paks}~mods/a/x_P.json", $"{Paks}~mods/a/x_P.pak", $"{Paks}~mods/a/x_P.ucas", $"{Paks}~mods/a/x_P.utoc"], New(before));
     }
 
     [Theory]
@@ -197,9 +197,78 @@ public class UnrealTests : InFolder
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_root, "elsewhere")));
     }
 
+    // --- what is not for the packed files
+
+    [Theory] // in its own folder, or next to the program
+    [InlineData("ue4ss/UE4SS.dll", "ue4ss/Mods/")]
+    [InlineData("UE4SS-settings.ini", "Mods/")]
+    public void The_mods_for_UE4SS_go_with_the_ones_that_it_has(string ue4ss, string to)
+    {
+        Write($"game/{Program}{ue4ss}", "loader");
+        Write($"game/{Program}{to}mods.txt", "Keybinds : 1");
+        foreach (var (files, go) in new[]
+        {
+            ("Zoom/Scripts/main.lua", "Zoom/Scripts/main.lua Zoom/enabled.txt"),
+            ("Zoom/scripts/main.lua Zoom/enabled.txt Zoom/config.lua", "Zoom/config.lua Zoom/enabled.txt Zoom/scripts/main.lua"),
+            ("MyMod/Mods/Zoom/Scripts/main.lua MyMod/Mods/shared/Lib/lib.lua", "Zoom/Scripts/main.lua Zoom/enabled.txt shared/Lib/lib.lua"),
+            ("ue4ss/Mods/Zoom/dlls/main.dll", "Zoom/dlls/main.dll Zoom/enabled.txt"),
+            ("Proj/Binaries/Win64/Mods/Zoom/Scripts/main.lua", "Zoom/Scripts/main.lua Zoom/enabled.txt"),
+            ("Zoom/Scripts/main.lua Bloom/Scripts/main.lua", "Bloom/Scripts/main.lua Bloom/enabled.txt Zoom/Scripts/main.lua Zoom/enabled.txt"),
+        })
+        {
+            var (before, mods) = (Snapshot(), Mods());
+            var mod = Put(mods, files.Split(' '));
+            Assert.Equal(go.Split(' ').Select(f => $"{Program}{to}{f}"), Snapshot().Keys.Except(before.Keys).Where(f => File.Exists(Path.Combine(_root, "game", f))).Order(StringComparer.Ordinal));
+            Assert.Empty(mods.Uninstall(mod.Id));
+            Assert.Equal(before, Snapshot());
+        }
+    }
+
+    [Fact]
+    public void Without_UE4SS_they_are_not_put_where_nobody_would_look()
+    {
+        var before = Snapshot();
+        Assert.Equal("Es un mod de UE4SS, y no lo encuentro en este juego. Instala antes UE4SS.", Assert.Throws<ModException>(() => Put(Mods(), ["Zoom/Scripts/main.lua"])).Message);
+        Assert.Equal(before, Snapshot());
+        Assert.Empty(Mods().Found([new("zoom", "Zoom", "x", "https://example.com", ["Zoom/Scripts/main.lua"])])); // one that a game recommends
+    }
+
+    [Theory]
+    [InlineData("dwmapi.dll ue4ss/Mods/Keybinds/Scripts/main.lua ue4ss/Mods/mods.txt ue4ss/UE4SS.dll")]
+    [InlineData("Mods/Keybinds/Scripts/main.lua Mods/mods.txt UE4SS-settings.ini UE4SS.dll dwmapi.dll")]
+    public void UE4SS_itself_goes_in_as_it_comes(string files)
+    {
+        var before = Snapshot();
+        Put(Mods(), [.. files.Split(' ').Select(f => $"UE4SS_v3/{f}")]);
+        Assert.Equal(files.Split(' ').Select(f => Program + f), New(before));
+    }
+
+    [Fact]
+    public void Says_when_a_mod_needs_UE4SS()
+    {
+        const string Needs = "Los mods de «LogicMods» suelen necesitar UE4SS, y no lo encuentro en este juego.";
+        IReadOnlyList<string> Ask(params string[] files) => Mods().Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive(files), null);
+        Assert.Contains(Needs, Ask("LogicMods/x.pak"));
+        Assert.DoesNotContain(Needs, Ask("~mods/x.pak"));
+        Assert.DoesNotContain(Needs, Ask("Proj/Content/Paks/LogicMods/x.pak", "Proj/Binaries/Win64/ue4ss/UE4SS.dll"));
+        Write($"game/{Program}ue4ss/UE4SS.dll", "loader");
+        Assert.DoesNotContain(Needs, Ask("LogicMods/x.pak"));
+    }
+
+    [Fact]
+    public void The_settings_of_the_player_are_not_in_the_game()
+    {
+        var before = Snapshot();
+        Assert.StartsWith("Trae ajustes del motor del juego, y esos no van en su carpeta.", Assert.Throws<ModException>(() => Put(Mods(), ["WindowsNoEditor/Engine.ini", "Scalability.ini"])).Message);
+        Assert.Equal(["Engine.ini", "setup.exe"], Put(Mods(), ["Engine.ini", "setup.exe", "x_P.pak", "fix.ini"]).Skipped!.Order());
+        Assert.Equal([$"{Program}fix.ini", $"{Paks}~mods/x_P.pak"], New(before));
+        Write("other/Game.exe", "game");
+        Assert.Empty(Put(new(Path.Combine(_root, "other"), Store), ["Engine.ini"]).Skipped!); // in others it may be anything
+    }
+
     // --- several versions of the same
 
-    private static string Say(params string[] names) => string.Join(" | ", Unreal.Choices(names).Select(c => $"{c.Name}: {string.Join(" ", c.Files)}"));
+    private string Say(string program, params string[] names) => string.Join(" | ", Versions.Of(names, Path.Combine(_root, program)).Select(c => $"{c.Name}: {string.Join(" ", c.Files)}"));
 
     [Theory]
     [InlineData("x_P.pak x_P.ucas y_P.pak", "")]
@@ -216,7 +285,26 @@ public class UnrealTests : InFolder
     [InlineData("A/1/x.pak A/2/x.pak B/1/x.pak", "A/1: A/1/x.pak | A/2: A/2/x.pak | B: B/1/x.pak")]
     // Two things to choose, each on its own.
     [InlineData("Hair/Red/h.pak Hair/Blond/h.pak Suit/Red/s.pak Suit/Blue/s.pak", "Hair/Blond: Hair/Blond/h.pak | Hair/Red: Hair/Red/h.pak | Suit/Blue: Suit/Blue/s.pak | Suit/Red: Suit/Red/s.pak")]
-    public void Knows_when_there_is_something_to_choose(string names, string choices) => Assert.Equal(choices, Say(names.Split(' ')));
+    public void Knows_when_there_is_something_to_choose(string names, string choices) => Assert.Equal(choices, Say($"game/{Program}", names.Split(' ')));
+
+    [Theory] // in any game
+    [InlineData("Steam/winmm.dll Steam/fix.ini GamePass/WINMM.dll GamePass/fix.ini", "GamePass: GamePass/WINMM.dll GamePass/fix.ini | Steam: Steam/winmm.dll Steam/fix.ini")]
+    [InlineData("dxgi.dll fix.ini Older/dxgi.dll", ": dxgi.dll fix.ini | Older: fix.ini Older/dxgi.dll")]
+    [InlineData("any/dxgi.dll any/d3d11.dll other/dinput8.dll all.ini", "any: any/dxgi.dll any/d3d11.dll all.ini | other: other/dinput8.dll all.ini")]
+    [InlineData("dxgi.dll d3d11.dll a/fix.ini b/fix.ini a/x.pak b/x.pak", "")]
+    public void Also_when_it_is_the_door_that_is_twice(string names, string choices) => Assert.Equal(choices, Say("other", names.Split(' ')));
+
+    [Fact]
+    public void A_recommended_one_goes_in_as_it_comes()
+    {
+        ModInfo known = new("fix", "Fix", "x", "https://example.com", ["dxgi.dll", "fix.ini"]);
+        var archive = Archive("dxgi.dll", "fix.ini", "Older/dxgi.dll");
+        Assert.Empty(Mods().Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1) with { Mods = [known] }, Clean, archive, known));
+        ModArchive.Extract(archive, Path.Combine(_root, "unpack"));
+        var before = Snapshot();
+        Mods().Install("Fix", Path.Combine(_root, "unpack"), modId: "fix");
+        Assert.Equal([$"{Program}dxgi.dll", $"{Program}fix.ini"], New(before));
+    }
 
     [Fact]
     public void Installs_only_the_version_that_was_chosen()
@@ -238,7 +326,7 @@ public class UnrealTests : InFolder
     {
         string[] names = [.. Enumerable.Range(0, 20_000).Select(i => $"{string.Join('/', Enumerable.Repeat("a", i % 50))}/{i}/x.pak".TrimStart('/'))];
         var clock = Stopwatch.StartNew();
-        Assert.Equal(20_000, Unreal.Choices(names).Count);
+        Assert.Equal(20_000, Versions.Of(names, Path.Combine(_root, "game", Program)).Count);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"{clock.Elapsed}");
 
         var few = names[..61];

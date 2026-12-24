@@ -58,7 +58,7 @@ public static partial class DownloadFinder
             if (Contents(path) is not { } files) return [new OtherDownload(path)];
             if (game.Mods.FirstOrDefault(m => Matches(files, m)) is { } mod) return [new(path, mod)];
             var one = new OtherDownload(path, NotFor: NotFor(files, others, place));
-            return Unreal.Is(program) && Unreal.Choices(files) is { Count: > 0 and <= MostChoices } choices ? choices.Select(c => one with { Choice = c.Name }) : [one];
+            return Versions.Of(files, program) is { Count: > 0 and <= MostChoices } versions ? versions.Select(v => one with { Choice = v.Name }) : [one];
         })];
     }
 

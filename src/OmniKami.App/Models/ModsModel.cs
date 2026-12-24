@@ -215,7 +215,11 @@ public sealed partial class ModsModel : ObservableObject
                 return mods.Install(card.Name, temp, card.Info?.Into ?? "", card.Info?.Rename, card.Info?.Id, card.Choice);
             });
             _wanted = Wanted.Known; // it has been found
-            return $"{card.Name} instalado. {card.Info?.AfterInstall}{(done.Skipped is { Count: > 0 } s ? $" Traía {s.Count} programas que no he copiado." : "")}".Trim();
+            return string.Join(" ", new[]
+            {
+                $"{card.Name} instalado.", card.Info?.AfterInstall,
+                done.Skipped is { Count: > 0 } s ? $"No he copiado {string.Join(", ", s.Take(3))}{(s.Count > 3 ? $" y {s.Count - 3} más" : "")}: no pongo programas ni ajustes del motor." : null,
+            }.OfType<string>());
         }
         finally { try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (Exception e) when (Trouble.Expected(e)) { } }
     });

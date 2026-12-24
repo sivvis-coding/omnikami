@@ -201,7 +201,7 @@ public class ScreenTests
         var file = Path.Combine(s.GameFolder, "bin", "better.dll");
         Assert.True(File.Exists(file));
         Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "setup.exe")));
-        Assert.Contains("1 programa", s.Main.Toast);
+        Assert.Equal("Better instalado. No he copiado setup.exe: no pongo programas ni ajustes del motor.", s.Main.Toast);
         Assert.Empty(Directory.GetDirectories(Path.Combine(s.Handheld.DataFolder, "unpack")));
 
         await s.Game.Mods.Recommended.Single().RemoveCommand.ExecuteAsync(null);
