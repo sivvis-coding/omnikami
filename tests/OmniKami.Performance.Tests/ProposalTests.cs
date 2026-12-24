@@ -14,13 +14,15 @@ public class ProposalTests
             [Option.Shadows] = new("S", ["Q_OFF", "Q_LOW", "Q_VERY_HIGH"], Off: "Q_OFF"), [Option.RenderScale] = new("R", Min: 25, Max: 100, Step: 5),
             [Option.Upscaler] = new("U", ["OFF", "FSR"], Off: "OFF"), [Option.Sharpness] = new("N", Min: 0, Max: 1, Step: .1),
             [Option.FrameGeneration] = new("G", ["OFF", "FSR"], On: "FSR", Off: "OFF"), [Option.Reflections] = new("X", ["OFF", "ON"]), [Option.MotionBlur] = new("B", ["0", "17"], Off: "0"),
+            [Option.Hdr] = new("H", ["OFF", "ON"], On: "ON", Off: "OFF"), [Option.DisplayMode] = new("W", ["BORDERLESS", "EXCLUSIVE"]),
         }),
         Mods = [new("smooth", "Smooth", "x", "https://example.com", ["a.dll"], Needs: new Dictionary<Option, string> { [Option.FrameGeneration] = "OFF", [Option.MotionBlur] = "0" })],
     };
     private static readonly Situation Now = new(Game, FrameStats.Empty with { Frames = 500, AvgFps = 48, Limit = Limit.Gpu }, Off, new Dictionary<Option, string>
     {
         [Option.Preset] = "CUSTOM", [Option.FrameCap] = "60", [Option.DynamicFps] = "OFF", [Option.Shadows] = "Q_VERY_HIGH", [Option.RenderScale] = "80",
-        [Option.Upscaler] = "OFF", [Option.Sharpness] = "0.5", [Option.FrameGeneration] = "OFF", [Option.MotionBlur] = "17", // it has no reflections, whatever its folder says
+        [Option.Upscaler] = "OFF", [Option.Sharpness] = "0.5", [Option.FrameGeneration] = "OFF", [Option.MotionBlur] = "17",
+        [Option.Hdr] = "OFF", [Option.DisplayMode] = "BORDERLESS", // it has no reflections, whatever its folder says
     }, new(60), [], []);
 
     private static Proposal? Read(Situation? now, params (string Name, string Value)[] asked) =>
@@ -35,7 +37,7 @@ public class ProposalTests
         Assert.Contains("shadows: sombras. Vale Q_OFF, Q_LOW, Q_VERY_HIGH. Ahora Q_VERY_HIGH.", all);
         Assert.Contains("renderScale: resolución interna. Vale de 25 a 100 de 5 en 5. Ahora 80.", all);
         Assert.Contains("motionBlur: desenfoque de movimiento. Vale 0, 17, y 0 es que no. Ahora 17.", all);
-        Assert.DoesNotContain(all, l => l.StartsWith("preset") || l.StartsWith("frameCap") || l.StartsWith("reflections"));
+        foreach (var no in new[] { "preset", "displayMode", "hdr", "frameCap", "dynamicFps", "reflections" }) Assert.DoesNotContain(all, l => l.StartsWith(no));
         Assert.DoesNotContain(Proposals.Choices(Now with { Driver = new(), Settings = new Dictionary<Option, string>() }), l => l.StartsWith("ris") || l.StartsWith("Al cerrar"));
     }
 
@@ -66,13 +68,30 @@ public class ProposalTests
         // The game has no 40: its own limit must let it through, at the right speed. What was already so is left out.
         Assert.Equal(new() { [Option.Shadows] = "Q_LOW", [Option.DynamicFps] = "ON" }, p.Set.ToDictionary());
         var (atOnce, later) = Proposals.Changes(p, Now);
-        Assert.Equal(["Límite de FPS: 60 → 40", "RIS: no → 50 %"], atOnce);
+        Assert.Equal(["Límite de FPS: 60 → 40", "Nitidez del driver (RIS): no → 50 %"], atOnce);
         Assert.Equal(["Sombras: muy alto → bajo", "Velocidad correcta a cualquier FPS: no → sí"], later);
     }
 
     [Fact]
     public void A_switch_is_yes_or_no_whatever_the_game_writes() =>
         Assert.Equal(["Desenfoque de movimiento: sí → no"], Proposals.Changes(Read(null, ("motionBlur", "0"))!, Now).Later);
+
+    [Theory]
+    [InlineData(Option.FrameCap, "FrameLimit_Unlimited", "FrameLimit_60", "Límite del propio juego: sin límite → 60", "FrameLimit_30", "FrameLimit_60", "FrameLimit_Unlimited")]
+    [InlineData(Option.Shadows, "GAME_SETTINGS_LOW", "GAME_SETTINGS_VERY_HIGH", "Sombras: bajo → muy alto", "GAME_SETTINGS_LOW", "GAME_SETTINGS_HIGH", "GAME_SETTINGS_VERY_HIGH")]
+    [InlineData(Option.Shadows, "Q_VERY_LOW", "Q_VERY_HIGH", "Sombras: bajo → alto", "Q_VERY_LOW", "Q_VERY_HIGH")] // the word that they all share says nothing
+    [InlineData(Option.Shadows, "Q_VERY_HIGH", "Q_LOW", "Sombras: muy alto → bajo", "Q_LOW", "Q_VERY_LOW", "Q_VERY_HIGH")]
+    [InlineData(Option.FilmGrain, "GAME_SETTINGS_LOW", "GAME_SETTINGS_OFF", "Grano: bajo → no", "GAME_SETTINGS_OFF")] // it can only be turned off
+    [InlineData(Option.Sharpness, "1.000000", "0.5", "Nitidez del juego: 1 → 0,5")]
+    [InlineData(Option.Sharpness, "0.0", "0.5", "Nitidez del juego: 0 → 0,5", "0.0", "0.5", "1.0")]
+    [InlineData(Option.RenderScale, "66.666667", "50", "Resolución interna: 66,67 % → 50 %")]
+    public void What_the_game_writes_is_told_as_somebody_would_say_it(Option option, string now, string then, string told, params string[] values)
+    {
+        var map = values.Length > 0 ? new OptionMap("K", values, Off: values.FirstOrDefault(v => v.EndsWith("OFF"))) : new("K", Min: 0, Max: 100);
+        var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap> { [option] = map } } };
+        var change = new Proposal(Goal.Other, Now.Plan, new Dictionary<Option, string> { [option] = then });
+        Assert.Equal([told], Proposals.Changes(change, Now with { Game = game, Settings = new Dictionary<Option, string> { [option] = now } }).Later);
+    }
 
     [Fact]
     public void Our_own_advice_is_proposed_in_the_same_way()

@@ -203,4 +203,14 @@ public class GameCatalogTests
         Assert.Equal(Enum.GetNames<Option>().Select(JsonNamingPolicy.CamelCase.ConvertName).Order(), options.EnumerateObject().Select(p => p.Name).Order());
         Assert.All(options.EnumerateObject(), p => Assert.NotEmpty(p.Value.GetProperty("description").GetString()!));
     }
+
+    [Theory, InlineData("game", 2), InlineData("mods", 1)]
+    public void Every_list_of_options_in_the_schemas_has_them_all(string schema, int lists)
+    {
+        var all = Enum.GetNames<Option>().Select(JsonNamingPolicy.CamelCase.ConvertName).ToHashSet();
+        var found = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(Root(), "schemas", $"{schema}.schema.json")), "\"enum\": (\\[[^]]*\\])")
+            .Select(m => JsonSerializer.Deserialize<string[]>(m.Groups[1].Value)!).Where(l => l.Any(all.Contains)).ToArray();
+        Assert.Equal(lists, found.Length);
+        Assert.All(found, l => Assert.Equal(all.Order(), l.Order()));
+    }
 }

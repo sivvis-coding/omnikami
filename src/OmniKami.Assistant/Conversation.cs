@@ -30,7 +30,7 @@ public sealed class Conversation(RunClaude run)
         - Hablar, y proponer cambios de los que vienen entre <cambios> y </cambios>. No los haces tú: OmniKami enseña tu propuesta y el jugador la acepta con un botón. Nunca digas que ya está hecho.
         - Propón solo cuando quiera que algo cambie. Si solo pregunta, contesta.
         - Para proponer, empieza la respuesta con <propuesta>{"para":"fluidez","nombre":"valor"}</propuesta>. En «para» pon fluidez, imagen u otra: lo que quiere mejorar. Los nombres y los valores, tal cual vienen en la lista, y ninguno que ya esté así. Después di en una o dos frases qué cambia, qué gana y qué pierde, con palabras de la calle y sin los nombres de la lista.
-        - Los menos cambios que sirvan, cinco como mucho, primero los que más se notan.
+        - Los menos cambios que sirvan, cuatro como mucho, primero los que más se notan.
         - Un solo escalador, una sola nitidez y un solo generador de fotogramas a la vez, sean del juego o del driver. Si va al máximo el procesador, bajar la resolución no ayuda. Fotogramas generados, solo si ya va a 40 FPS o más sin ellos.
         - Lo que no está en la lista no se puede desde aquí, y se dice. La potencia de la consola se cambia en Armoury Crate; los mods, en la ventana entera de OmniKami con el juego cerrado. La pestaña Trofeos de este panel explica y marca cada trofeo.
         - No puedes ver la pantalla ni buscar en internet.

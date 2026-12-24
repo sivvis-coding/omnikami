@@ -14,7 +14,7 @@
     <ScrollViewer>
       <StackPanel Spacing="4" Margin="22,2,22,12">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-          <v:Sunrise Width="96" Height="96" Margin="-12,0,0,0" Level="{Binding Level}" Awake="{Binding Awake}" Classes.thinking="{Binding Thinking}" />
+          <v:Sunrise Width="72" Height="72" Margin="-9,0,0,0" Level="{Binding Level}" Awake="{Binding Awake}" Classes.thinking="{Binding Thinking}" />
           <TextBlock Grid.Column="1" Classes="title" Text="{Binding Title}" VerticalAlignment="Center" MaxLines="3" TextTrimming="CharacterEllipsis" />
         </Grid>
         <Border Classes="card" Padding="16,12" Margin="0,2,0,12" IsVisible="{Binding !!Changes.Count}">

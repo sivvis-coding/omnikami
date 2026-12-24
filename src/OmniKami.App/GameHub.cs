@@ -282,7 +282,7 @@ public sealed class GameHub : IDisposable
                 Tell(none ? $"Esta versión de {name} no tiene los ajustes que íbamos a cambiar."
                     : saved.Later is null ? $"Los gráficos de {name} vuelven a estar como antes." : $"Ya he cambiado los gráficos de {name}. Lo verás la próxima vez que lo abras.");
             }
-            catch (Exception e) when (Trouble.Expected(e)) { Tell($"No he podido cambiar los gráficos de {name}. {Trouble.Text(e)}"); }
+            catch (Exception e) when (Trouble.Expected(e)) { Tell($"No he podido cambiar los gráficos de {name}. {Trouble.Text(e)} Lo intentaré otra vez al cerrar el próximo juego."); }
         }
     }
 

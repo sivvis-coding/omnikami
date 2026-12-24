@@ -46,7 +46,7 @@ public class AssistantTests
     {
         using var s = There(on: false);
         ToTerms(s);
-        foreach (var what in new[] { "A Anthropic le llega", "gasta de tu plan", "lo que habláis", "gráficos, mods", "con su correo" }) Assert.Contains(what, It(s).Text);
+        foreach (var what in new[] { "A Anthropic le llega", "Gasta de tu plan", "lo que habláis", "gráficos, driver, mods", "tu correo" }) Assert.Contains(what, It(s).Text);
         Assert.Equal((0, 0), (s.Handheld.Claudes, s.Handheld.Voice.TimesOpened));
         s.Shot("assistant-off");
         TurnOn(s);

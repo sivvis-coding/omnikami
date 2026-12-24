@@ -15,7 +15,7 @@ public class OrdersTests
 
     [Theory]
     [InlineData("Sin límite.")] [InlineData("Quítale el límite.")] [InlineData("Sinlímite.")] [InlineData("Sin límites.")] [InlineData("Quita límite.")] [InlineData("Déjalo sin límite.")]
-    public void There_may_be_none(string heard) => Assert.Equal(new Order.Cap(null), Orders.Understand(heard));
+    public void A_limit_can_be_taken_off(string heard) => Assert.Equal(new Order.Cap(null), Orders.Understand(heard));
 
     [Theory]
     [InlineData("Déjalo como estaba.")] [InlineData("Deshazlo todo.")] [InlineData("Dehaz")] [InlineData("Vuelve atrás.")] [InlineData("Déjalo como estava.")]
@@ -36,11 +36,12 @@ public class OrdersTests
     [InlineData("No va mal.")] [InlineData("Ya no va a tirones.")] [InlineData("No lo pongas a 40.")] [InlineData("No quites el límite.")] [InlineData("No se ve borroso.")]
     [InlineData("No va a tirones.")] [InlineData("El juego no va a tirones.")] [InlineData("El juego no va mal.")] [InlineData("El juego no se ve borroso.")] [InlineData("Ni va a tirones.")]
     [InlineData("Quiero que vaya menos fluido.")] [InlineData("Quiero que vaya peor.")] [InlineData("Va fluido.")] [InlineData("No deshaz los cambios.")] [InlineData("Un límite de FPS.")]
+    [InlineData("No quiero más FPS.")] [InlineData("No quiero que se vea mejor.")] [InlineData("No me va a tirones.")]
     [InlineData("No quite el límite de FPS.")] [InlineData("Ponlo con límite.")] [InlineData("Con límite de FPS.")] [InlineData("Déjalo como está.")] [InlineData("Ponlo como está.")]
     // How much, or of what, and not up to where.
     [InlineData("Pon el límite a 20 más.")] [InlineData("Súbelo 20.")] [InlineData("Bájalo 20 FPS.")] [InlineData("Ponlo en 25 W.")] [InlineData("Ponlo a 40 %.")] [InlineData("Ponlo a 40 y algo.")]
     // Cut short.
-    [InlineData("Ponlo a.")] [InlineData("Límite.")] [InlineData("Quiero.")] [InlineData("Pon el límite a.")]
+    [InlineData("Ponlo a.")] [InlineData("Ponlo a...")] [InlineData("Límite.")] [InlineData("Quiero.")] [InlineData("Pon el límite a.")]
     // Nothing to do with it, or not clear enough.
     [InlineData("Apunta un fallo.")] [InlineData("El panel no se cierra.")] [InlineData("Aplícalo.")] [InlineData("Sí.")] [InlineData("No")] [InlineData("Otra vez.")]
     [InlineData("Desad.")] [InlineData("De suf.")] [InlineData("Ponlo a 10.")] [InlineData("Ponlo a 500.")] [InlineData("Entre 40 y 60.")] [InlineData("")] [InlineData("...")]

@@ -124,7 +124,7 @@ public static class Advisor
     }
 
     /// <summary>"60", "60.0" and "FrameLimit_60" are 60. Without a number, or with 0, the game has no limit.</summary>
-    private static int FpsOf(string value) => int.TryParse(Regex.Match(value, "[0-9]+").Value, out var fps) && fps > 0 ? fps : int.MaxValue;
+    internal static int FpsOf(string value) => int.TryParse(Regex.Match(value, "[0-9]+").Value, out var fps) && fps > 0 ? fps : int.MaxValue;
 
     // --- the game's own recipe ---
 

@@ -50,6 +50,7 @@ public class AdvisorTests
     {
         Assert.Equal("Apaga AFMF", Titles(At(50, Limit.Gpu, driver: Off with { Afmf = new(true, 0) }, settings: new(Usual) { [Option.FrameGeneration] = "FSR" }))[0]);
         Assert.Equal("Apaga AFMF", Titles(At(50, Limit.Gpu, Plain, Off with { Afmf = new(true, 0) }, helpers: [Helper.LosslessScaling]))[0]);
+        Assert.DoesNotContain("Prueba AFMF", Titles(At(50, Limit.Gpu, Plain, helpers: [Helper.LosslessScaling])));
     }
 
     [Fact]

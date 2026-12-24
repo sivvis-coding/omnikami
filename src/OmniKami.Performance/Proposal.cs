@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using OmniKami.Games;
 
 namespace OmniKami.Performance;
@@ -52,11 +53,11 @@ public static class Proposals
         [Option.ChromaticAberration] = "bordes de color", [Option.FilmGrain] = "grano",
     };
 
-    private static readonly (string Name, string What, Func<DriverState, Setting?> Of, Func<Setting, DriverState> With)[] Driver =
+    private static readonly (string Name, string Called, string What, bool Percent, Func<DriverState, Setting?> Of, Func<Setting, DriverState> With)[] Driver =
     [
-        ("ris", "nitidez del driver de AMD, en %", d => d.Ris, s => new(Ris: s)),
-        ("rsr", "escalador del driver de AMD, para juegos a menos de 1080p", d => d.Rsr, s => new(Rsr: s)),
-        ("afmf", "fotogramas generados por el driver de AMD", d => d.Afmf, s => new(Afmf: s)),
+        ("ris", "Nitidez del driver (RIS)", "nitidez del driver de AMD, en %", true, d => d.Ris, s => new(Ris: s)),
+        ("rsr", "Escalador del driver (RSR)", "escalador del driver de AMD, para juegos a menos de 1080p", false, d => d.Rsr, s => new(Rsr: s)),
+        ("afmf", "Fotogramas del driver (AFMF)", "fotogramas generados por el driver de AMD", false, d => d.Afmf, s => new(Afmf: s)),
     ];
 
     /// <summary>What can be chosen, a line each: its name, what it is, what it admits and how it is now. Also what cannot be turned on, and why.</summary>
@@ -68,7 +69,7 @@ public static class Proposals
                 + (generating ? $" De {GamePlan.LowestTarget} a {Advisor.RealFpsForGeneration - 1}, solo si a la vez se quita lo que genera fotogramas." : "")];
         foreach (var d in Driver)
             if (d.Of(now.Driver) is { } s)
-                Add(d.Name, d.What, d.Name == "ris" ? "un número de 0 a 100, no" : "sí, no", Say(d.Name, s), s.On ? null : now with { Driver = d.With(s with { On = true }).Or(now.Driver) });
+                Add(d.Name, d.What, d.Percent ? "un número de 0 a 100, no" : "sí, no", Say(d.Percent, s), s.On ? null : now with { Driver = d.With(s with { On = true }).Or(now.Driver) });
         if (Own(now).Any()) all.Add("Al cerrar el juego:");
         foreach (var (option, map) in Own(now))
         {
@@ -106,11 +107,11 @@ public static class Proposals
             int? number = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
             if (name == "para") goal = value switch { "fluidez" => Goal.Smoothness, "imagen" => Goal.Image, _ => Goal.Other };
             else if (name == "limite" && (no || number is >= GamePlan.LowestTarget and <= GamePlan.HighestTarget)) after = after with { Target = no ? null : number };
-            else if (Driver.FirstOrDefault(d => d.Name == name) is { Of: { } of, With: { } with } && of(now.Driver) is { } is_ && (no || (name == "ris" ? number is >= 0 and <= 100 : yes)))
-                driver = with(new(!no, name == "ris" && !no ? number!.Value : is_.Value)).Or(driver);
+            else if (Driver.FirstOrDefault(d => d.Name == name) is { Of: { } of } aid && of(now.Driver) is { } current && (no || (aid.Percent ? number is >= 0 and <= 100 : yes)))
+                driver = aid.With(new(!no, number ?? current.Value)).Or(driver);
             else if (Own(now).FirstOrDefault(o => Name(o.Option) == name) is { Map: { } map } own && map.Allows(value)
                      && (Values(own.Option, map)?.Contains(value) != false || Holder(own.Option, now) is not null)) set[own.Option] = Plain(map, value); // whoever holds it has a better reason
-            else throw new ProposalException($"«{(name.Length + value.Length > 60 ? $"{name}: {value}"[..60] + "…" : $"{name}: {value}")}» no es algo que yo pueda poner aquí. Pídelo de otra forma.");
+            else throw new ProposalException($"Pídelo de otra manera. Detalle técnico: «{(name.Length + value.Length > 60 ? $"{name}: {value}"[..60] + "…" : $"{name}: {value}")}».");
         }
 
         driver = driver.Where(of => of(driver) is { } to && of(now.Driver) is { } from && !to.SameEffect(from));
@@ -119,9 +120,10 @@ public static class Proposals
         if (driver != new DriverState()) after = after.And(driver);
 
         var proposal = new Proposal(goal, after, set);
-        if (Advisor.Against(now, proposal.On(now)) is { } why) throw new ProposalException(why);
+        var then = proposal.On(now);
+        if (Advisor.Against(now, then) is { } why) throw new ProposalException(why);
         // A new limit may need the one of the game itself out of the way.
-        if (after.Target != now.Target) foreach (var (option, value) in Advisor.ForLimit(proposal.On(now))) set[option] = value;
+        if (after.Target != now.Target) proposal = proposal with { Set = set.With(Advisor.ForLimit(then)) };
         var (atOnce, later) = Changes(proposal, now);
         return atOnce.Count + later.Count <= AtMost ? proposal : throw new ProposalException("Son demasiados cambios de una vez. Pide menos.");
     }
@@ -132,7 +134,7 @@ public static class Proposals
         List<string> at = [], later = [];
         if (proposal.Plan.Target != now.Target) at.Add($"Límite de FPS: {Fps(now.Target)} → {Fps(proposal.Plan.Target)}");
         foreach (var d in Driver)
-            if (d.Of(now.Driver) is { } from && d.Of(proposal.Plan.Driver ?? new()) is { } to && !to.SameEffect(from)) at.Add($"{d.Name.ToUpperInvariant()}: {Say(d.Name, from, " %")} → {Say(d.Name, to, " %")}");
+            if (d.Of(now.Driver) is { } from && d.Of(proposal.Plan.Driver ?? new()) is { } to && !to.SameEffect(from)) at.Add($"{d.Called}: {Say(d.Percent, from, " %")} → {Say(d.Percent, to, " %")}");
         foreach (var (option, value) in proposal.Set)
             later.Add($"{char.ToUpperInvariant(Names[option][0])}{Names[option][1..]}: {Say(option, now.Settings.GetValueOrDefault(option), now)} → {Say(option, value, now)}");
         return (at, later);
@@ -144,7 +146,7 @@ public static class Proposals
     public static string Mind(Proposal proposal, Situation now)
     {
         List<string> all = [];
-        if (proposal.Set.ContainsKey(Option.DynamicFps)) all.Add("El juego no trae ese límite y necesita un ajuste suyo: hasta que lo cierres puede ir a cámara lenta.");
+        if (proposal.Set.ContainsKey(Option.DynamicFps)) all.Add("El juego no trae ese límite: hasta que lo cierres puede ir a cámara lenta.");
         else if (proposal.Set.ContainsKey(Option.FrameCap)) all.Add("El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.");
         // The driver changes at once, and the game not yet.
         var (then, meanwhile) = (proposal.On(now), now with { Settings = now.Meanwhile ?? now.Settings });
@@ -156,8 +158,8 @@ public static class Proposals
     private static IEnumerable<(Option Option, OptionMap Map)> Own(Situation now) =>
         (now.Game.Settings?.Options ?? new Dictionary<Option, OptionMap>()).Where(o => !NotToChoose.Contains(o.Key) && now.Settings.ContainsKey(o.Key)).Select(o => (o.Key, o.Value));
 
-    private static string Name(Option option) => char.ToLowerInvariant($"{option}"[0]) + $"{option}"[1..]; // as in the game folders
-    private static string Say(string name, Setting s, string unit = "") => !s.On ? "no" : name == "ris" ? $"{s.Value}{unit}" : "sí";
+    private static string Name(Option option) => JsonNamingPolicy.CamelCase.ConvertName($"{option}"); // as in the game folders
+    private static string Say(bool percent, Setting s, string unit = "") => !s.On ? "no" : percent ? $"{s.Value}{unit}" : "sí";
     private static string Admits(OptionMap map, IReadOnlyList<string>? values) => values is not null ? string.Join(", ", values) + (int.TryParse(map.Off, out _) ? $", y {map.Off} es que no" : "")
         : string.Create(CultureInfo.InvariantCulture, $"de {map.Min} a {map.Max}{(map.Step is { } step ? $" de {step} en {step}" : "")}");
 
@@ -173,9 +175,11 @@ public static class Proposals
         var map = now.Game.Settings!.Options[option];
         if (value == map.Off) return "no";
         if (map is { Off: not null, Values.Count: 2 }) return "sí";
-        if (option is Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax) return $"{value} %";
+        if (option == Option.FrameCap) return Advisor.FpsOf(value) is < int.MaxValue and var fps ? $"{fps}" : "sin límite";
+        if (double.TryParse(value, CultureInfo.InvariantCulture, out var number))
+            return number.ToString("0.##", CultureInfo.GetCultureInfo("es-ES")) + (option is Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax ? " %" : "");
         // Some games put the same long word before all of them.
-        int common = map.Values is [var first, .., var last] ? first.Zip(last).TakeWhile(c => c.First == c.Second).Count() : 0;
+        int common = map.Values?.Where(v => v != value).Select(v => v.Zip(value).TakeWhile(c => c.First == c.Second).Count()).DefaultIfEmpty(0).Min() ?? 0;
         var word = value[(value.LastIndexOf('_', Math.Max(0, Math.Min(common, value.Length) - 1)) + 1)..];
         return word.Replace("_", "").ToUpperInvariant() switch
         {

@@ -53,6 +53,7 @@ public class HubTests
         Assert.Equal("[Video]\nBlur=0\nScale=50\n", Read(s));
         Assert.Equal(["Ya he cambiado los gráficos de Full. Lo verás la próxima vez que lo abras."], told);
         Assert.False(s.Handheld.Amd.State.Ris!.Value.On);
+        Assert.Equal(new Setting(true, 50), s.Hub.SituationOf(Full(s.Hub), Assert.Fail).Driver.Ris); // but it will be, so nobody proposes it
         s.StartGame("Full");
         Assert.True(s.Handheld.Amd.State.Ris!.Value.On); // it was for this game
         Close(s);
@@ -120,14 +121,15 @@ public class HubTests
         using var s = Playing();
         var driver = s.Handheld.Amd.State with { Cap = new(true, 60) };
         Assert.False(s.Hub.CanUndo(Full(s.Hub)));
-        Agree(s, ("limite", "40"), ("ris", "50"), ("motionBlur", "0"));
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("limite", "40"), ("ris", "50"), ("motionBlur", "0"));
         Close(s);
         s.StartGame("Full");
-        Agree(s, ("limite", "30"), ("renderScaleMin", "50")); // and this has not even been done
+        Agree(s, ("para", "fluidez"), ("limite", "30"), ("renderScaleMin", "50")); // and this has not even been done
         Assert.True(s.Hub.CanUndo(Full(s.Hub)));
 
         Assert.StartsWith("Hecho. Los gráficos del propio juego vuelven", s.Hub.Undo(Full(s.Hub)));
-        Assert.Equal((driver, new GamePlan(60, Auto: false)), (s.Handheld.Amd.State, s.Hub.Saved("full").Plan));
+        Assert.Equal((driver, new GamePlan(60, Auto: false), null), (s.Handheld.Amd.State, s.Hub.Saved("full").Plan, s.Hub.Saved("full").Trial));
         Assert.Equal("1", s.Hub.SituationOf(Full(s.Hub), Assert.Fail).Settings[Option.MotionBlur]);
         Assert.False(s.Hub.CanUndo(Full(s.Hub)));
         Close(s);
@@ -155,7 +157,7 @@ public class HubTests
         var game = Full(s.Hub);
         s.Handheld.Capable = 45;
         Play(s, 190);
-        Agree(s, ("para", "fluidez"), ("ris", "50"), ("renderScaleMin", "50"));
+        Agree(s, ("para", "fluidez"), ("limite", "40"), ("ris", "50"), ("renderScaleMin", "50"));
         Close(s);
         s.StartGame("Full");
         Play(s, 190);
@@ -170,13 +172,23 @@ public class HubTests
 
         s.Hub.TakeBack(game);
         Assert.Null(s.Hub.Judge(game));
-        Assert.Equal((60, 50), (s.Hub.Saved("full").Plan.Target, s.Handheld.Amd.State.Ris!.Value.Value));
+        Assert.Equal((40, 50), (s.Hub.Saved("full").Plan.Target, s.Handheld.Amd.State.Ris!.Value.Value));
         Close(s);
         Assert.Equal("[Video]\nBlur=1\nScale=50\n", Read(s));
         Assert.True(s.Hub.CanUndo(game)); // what was good can still be undone
         s.Hub.Undo(game);
-        Assert.Equal(Original, Read(s));
+        Assert.Equal((Original, 60), (Read(s), s.Hub.Saved("full").Plan.Target));
         Assert.False(s.Hub.CanUndo(game));
+    }
+
+    [AvaloniaFact]
+    public void Taking_back_the_only_change_leaves_nothing_to_undo()
+    {
+        using var s = Playing();
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("limite", "40"));
+        s.Hub.TakeBack(Full(s.Hub));
+        Assert.False(s.Hub.CanUndo(Full(s.Hub)));
     }
 
     [AvaloniaFact]
@@ -187,6 +199,35 @@ public class HubTests
         Assert.True(s.Hub.CanUndo(Full(s.Hub)));
         Agree(s, ("limite", "60"));
         Assert.False(s.Hub.CanUndo(Full(s.Hub)));
+        Agree(s, ("motionBlur", "0"));
+        Assert.True(s.Hub.CanUndo(Full(s.Hub))); // not even done yet
+    }
+
+    [AvaloniaFact]
+    public void Undoing_a_game_that_is_closed_does_not_touch_the_driver_of_the_one_that_is_open()
+    {
+        using var s = Playing();
+        Agree(s, ("ris", "50"));
+        Close(s);
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Folder?.EndsWith("Plain") == true), new(30, Auto: false));
+        s.StartGame("Plain");
+        s.Hub.Undo(Full(s.Hub));
+        Assert.Equal(new Setting(true, 30), s.Handheld.Amd.State.Cap);
+        Assert.False(s.Hub.CanUndo(Full(s.Hub)));
+    }
+
+    [AvaloniaFact]
+    public void Says_so_when_the_game_no_longer_has_what_was_going_to_change()
+    {
+        using var s = Playing();
+        var told = new List<string>();
+        s.Hub.Message += told.Add;
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("motionBlur", "0"));
+        File.WriteAllText(s.SettingsPath, "[Video]\nScale=25\n"); // it has been updated
+        Close(s);
+        Assert.Equal(["Esta versión de Full no tiene los ajustes que íbamos a cambiar."], told);
+        Assert.Null(s.Hub.Saved("full").Trial);
     }
 
     [AvaloniaFact]
@@ -227,7 +268,7 @@ public class HubTests
         File.SetAttributes(s.SettingsPath, FileAttributes.ReadOnly);
         Close(s);
         s.Hub.Tick();
-        Assert.Equal(["No he podido cambiar los gráficos de Full. El fichero de ajustes está protegido como «solo lectura»."], told); // once
+        Assert.Equal(["No he podido cambiar los gráficos de Full. El fichero de ajustes está protegido como «solo lectura». Lo intentaré otra vez al cerrar el próximo juego."], told); // once
         File.SetAttributes(s.SettingsPath, FileAttributes.Normal);
         s.StartGame("Full");
         Close(s);

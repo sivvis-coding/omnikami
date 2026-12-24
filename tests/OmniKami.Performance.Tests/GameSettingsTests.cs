@@ -56,7 +56,9 @@ public class GameSettingsTests
         var s = Make(format, text);
         s.Apply(Set("LIGHT", "60"));
         File.WriteAllText(File_, File.ReadAllText(File_).Replace("60", "80").Replace("mine", "yours"));
+        var promised = s.Read(restored: true);
         s.Restore();
+        Assert.Equal(promised, s.Read());
         Assert.Equal(("HIGH", "80"), (s.Read()[Option.GlobalIllumination], s.Read()[Option.RenderScaleMin]));
         Assert.Contains("yours", File.ReadAllText(File_));
     }

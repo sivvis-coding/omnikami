@@ -183,11 +183,19 @@ public sealed partial class PerformanceModel : ObservableObject
         AskPermission = permission != Permission.Granted;
         CanGrant = permission == Permission.Missing;
         PermissionText = permission == Permission.NeedsSignOut
-            ? "Permiso concedido. Cierra la sesión de Windows y vuelve a entrar para empezar a medir."
+            ? NotAllowed(permission)!
             : "Para medir los FPS, Windows pide un permiso una sola vez. Te añade al grupo «Usuarios del registro de rendimiento», nada más.";
         ShowAdvice();
         OnPropertyChanged(string.Empty); // everything that comes from the plan
     }
+
+    /// <summary>Why it cannot measure, and what to do about it wherever the player is. Null if it can.</summary>
+    public static string? NotAllowed(Permission permission) => permission switch
+    {
+        Permission.Granted => null,
+        Permission.NeedsSignOut => "Permiso concedido. Cierra la sesión de Windows y vuelve a entrar para empezar a medir.",
+        _ => "Me falta el permiso de Windows para medir. Me lo das en la ventana entera, en Rendimiento.",
+    };
 
     private void ShowAdvice()
     {
@@ -206,9 +214,10 @@ public sealed partial class PerformanceModel : ObservableObject
     {
         if (live.Stats.Frames == 0)
         {
+            var why = NotAllowed(_hub.Handheld.Permission());
             HasNumbers = false;
-            Headline = "Midiendo…";
-            Detail = live.Message.Length > 0 ? live.Message : "Vuelve al juego y dame unos segundos de partida.";
+            Headline = why is null ? "Midiendo…" : "Sin medir";
+            Detail = live.Message.Length > 0 ? live.Message : why ?? "Vuelve al juego y dame unos segundos de partida.";
             return;
         }
         Display(live.Stats, live.Cap, live.Plan.Target, Session?.Recent(Views.Bars.Count) ?? []);

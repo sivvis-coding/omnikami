@@ -113,9 +113,9 @@ public sealed partial class AssistantModel : ObservableObject
 
     /// <param name="then">What to do as soon as it is on.</param>
     private Page Terms(Func<Task>? then = null) => new("Pregunta sin soltar el mando", """
-        Preguntas hablando y Claude te contesta en voz alta. Usa el Claude Code que tienes instalado, con tu cuenta, y gasta de tu plan.
+        Claude te contesta en voz alta. No cambia nada sin que lo aceptes. Gasta de tu plan.
 
-        A Anthropic le llega por escrito lo que habláis y cómo va el juego: nombre, FPS, diagnóstico, gráficos, mods, opciones del driver, si usas Lossless Scaling y el trofeo que miras. Claude Code añade tu cuenta, con su correo, un identificador de la consola y qué sistema usa. El sonido no sale de aquí.
+        A Anthropic le llega por escrito lo que habláis, qué juego es y cómo va: FPS, gráficos, driver, mods, si usas Lossless Scaling y el trofeo que miras. Tu Claude Code añade tu cuenta, tu correo, un identificador de la consola y su sistema. El sonido no sale de aquí.
         """, new("Activar", () => TurnOn(then)));
 
     private void Decide(Func<Task>? then = null)
@@ -182,7 +182,7 @@ public sealed partial class AssistantModel : ObservableObject
         try
         {
             if (await Hear(stop) is { } words)
-                await Tell(new($"«{words}»", "Eso no lo entiendo yo solo. Pídeme «ponlo a cuarenta», «va a tirones», «se ve borroso» o «déjalo como estaba». Lo demás se lo puedes preguntar a Claude.",
+                await Tell(new($"«{words}»", "Eso no lo entiendo yo solo. Dime «ponlo a cuarenta», «va a tirones», «se ve borroso» o «déjalo como estaba». Lo demás se lo puedes preguntar a Claude.",
                     _speak, ToClaude(words)));
             else if (!stop.IsCancellationRequested) Rest();
         }

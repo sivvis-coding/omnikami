@@ -17,7 +17,7 @@ public static class Facts
         [
             $"Juego abierto: {game.Name}",
             how.HasNumbers ? $"FPS: {how.Fps}, {how.CapText}. Ha pedido {(how.Wanted is { } wanted ? $"{wanted}" : "todos los que pueda")}{(how.Auto ? ", con ajuste automático" : "")}."
-                : how.AskPermission ? "FPS: sin medir, porque falta el permiso de Windows. Se da en la pestaña FPS." : "FPS: sin medir.",
+                : "FPS: sin medir.",
             $"Cómo va: {how.Headline}. {how.Detail}",
         ];
         facts.AddRange(Waiting(saved));
