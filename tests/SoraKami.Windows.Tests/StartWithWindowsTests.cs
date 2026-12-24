@@ -1,49 +1,47 @@
 using System.Security.Principal;
+using Microsoft.Win32;
 
 namespace SoraKami.Windows.Tests;
 
 public class StartWithWindowsTests
 {
-    private const string Odd = @"C:\Juegos d'Iván ’$(calc)’; ""x""\SoraKami.exe", Mine = "SoraKami, a test";
+    private const string Odd = @"C:\Juegos d'Iván ’$(calc)’\SoraKami.exe";
 
+    /// <summary>In a place of its own: whoever runs the tests may be using theirs.</summary>
     [Fact]
-    public void A_path_never_becomes_part_of_the_command()
+    public void Windows_is_told_once_whatever_it_was_called_before()
     {
-        var command = StartWithWindows.Create(Odd, "S-1-5-21-1", "x");
-        Assert.DoesNotContain("calc", command);
-        Assert.DoesNotContain('"', command); // it would end the command before its time
-        Assert.DoesNotContain('’', command); // PowerShell takes it for an ordinary quote
+        if (!OperatingSystem.IsWindows()) return;
+        const string place = @"Software\SoraKami, a test";
+        try
+        {
+            using var run = Registry.CurrentUser.CreateSubKey(place);
+            run.SetValue("Other", "stays");
+            run.SetValue("OmniKami", $"\"{Odd}\" --background");
+            Assert.True(StartWithWindows.IsIn(run, Odd));
+            StartWithWindows.Put(run, Odd, on: true);
+            Assert.Equal(["Other", "SoraKami"], run.GetValueNames().Order());
+            Assert.Equal($"\"{Odd}\" --background", run.GetValue("SoraKami"));
+            Assert.True(StartWithWindows.IsIn(run, Odd.ToUpperInvariant()));
+            Assert.False(StartWithWindows.IsIn(run, @"C:\Other\SoraKami.exe"));
+            StartWithWindows.Put(run, Odd, on: false);
+            Assert.Equal(["Other"], run.GetValueNames());
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(place, throwOnMissingSubKey: false); }
     }
 
     [Fact]
-    public void The_task_never_runs_as_administrator() => Assert.Contains("-RunLevel Limited", StartWithWindows.Create("x", "S-1-5-21-1", "x"));
-
-    /// <summary>With a task of its own name: whoever runs the tests may be using theirs.</summary>
-    [Fact]
-    public async Task Windows_keeps_the_task_and_lets_it_go()
+    public async Task The_task_of_an_older_version_is_seen_and_taken_out()
     {
         if (!OperatingSystem.IsWindows()) return;
         using var me = WindowsIdentity.GetCurrent();
         if (!new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator)) return; // it would ask
-        var exe = Odd.Replace("\"", "");
-        Assert.Null(StartWithWindows.TaskOpens(Mine));
-        Assert.True(await PowerShell.Run(StartWithWindows.Create(exe, me.User!.Value, Mine), asAdministrator: false));
-        try
-        {
-            Assert.Equal(exe, StartWithWindows.TaskOpens(Mine));
-            dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
-            service.Connect();
-            var task = service.GetFolder("\\").GetTask(Mine).Definition;
-            Assert.Equal("--background", (string)task.Actions[1].Arguments);
-            Assert.Equal(9, (int)task.Triggers[1].Type); // when somebody signs in
-            Assert.Equal(0, (int)task.Principal.RunLevel); // as the player
-            Assert.False((bool)task.Settings.DisallowStartIfOnBatteries);
-            Assert.False((bool)task.Settings.StopIfGoingOnBatteries);
-            Assert.Equal("PT0S", (string)task.Settings.ExecutionTimeLimit); // for ever
-            Assert.Equal(5, (int)task.Settings.Priority);
-        }
-        finally { Assert.True(await PowerShell.Run(StartWithWindows.Remove(Mine), asAdministrator: false)); }
-        Assert.Null(StartWithWindows.TaskOpens(Mine));
+        const string mine = "SoraKami, a test", exe = @"C:\Juegos\SoraKami.exe";
+        Assert.Null(StartWithWindows.TaskOpens(mine));
+        Assert.True(await PowerShell.Run($"Register-ScheduledTask -TaskName '{mine}' -ErrorAction Stop -Action (New-ScheduledTaskAction -Execute '{exe}') -Trigger (New-ScheduledTaskTrigger -AtLogOn -User '{me.User!.Value}')", asAdministrator: false));
+        try { Assert.Equal(exe, StartWithWindows.TaskOpens(mine)); }
+        finally { Assert.True(await PowerShell.Run(StartWithWindows.Remove(mine), asAdministrator: false)); }
+        Assert.Null(StartWithWindows.TaskOpens(mine));
     }
 
     [Fact]
@@ -52,5 +50,6 @@ public class StartWithWindowsTests
         if (!OperatingSystem.IsWindows()) return;
         StartWithWindows.Get();
         XboxMode.IsOn();
+        XboxMode.IsHere();
     }
 }

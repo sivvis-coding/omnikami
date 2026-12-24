@@ -62,10 +62,11 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
     }
 
     /// <summary>Asking Windows takes a moment: not until it is on the screen.</summary>
-    private Startup Startup { get => _startup ??= hub.Handheld.Startup(); }
-    private Startup? _startup;
-    public bool Starts => Startup != Windows.Startup.No;
-    public string StartText => "Arrancar con Windows: " + Startup switch { Windows.Startup.Always => "sí", Windows.Startup.Desktop => "solo en el escritorio", _ => "no" };
+    public bool Starts => _starts ??= hub.Handheld.OpensWithWindows();
+    private bool? _starts;
+    public string StartText => $"Arrancar con Windows: {(Starts ? "sí" : "no")}";
+    /// <summary>There is something else to do, and only the player can.</summary>
+    public bool StartsLate => Starts && hub.Handheld.HasXboxMode;
     [RelayCommand]
     private async Task ToggleStart()
     {
@@ -74,14 +75,27 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
         try
         {
             await hub.Handheld.OpenWithWindows(on);
-            _startup = null;
-            if (on && !Starts) Problems = "Windows no ha dado permiso, así que SoraKami no arrancará solo. Prueba otra vez.";
-            else if (on && Startup != Windows.Startup.Always) Problems = "Windows no ha dado permiso, así que SoraKami solo se abrirá al entrar en el escritorio. Para el modo Xbox, quítalo y vuelve a ponerlo.";
+            _starts = null;
+            if (StartsLate) Problems = "Si tu consola enciende en el modo Xbox, falta un paso: Windows no abre nada hasta que entras en el escritorio. Pulsa «Arrancar también en el modo Xbox».";
             else if (!on && Starts) Problems = "Windows no ha dado permiso, así que SoraKami seguirá arrancando solo. Prueba otra vez.";
         }
-        catch (Exception e) when (Trouble.Expected(e)) { _startup = null; Problems = Trouble.Text(e); }
-        OnPropertyChanged(nameof(StartText));
-        OnPropertyChanged(nameof(Starts));
+        catch (Exception e) when (Trouble.Expected(e)) { _starts = null; Problems = Trouble.Text(e); }
+        SayStart();
+    }
+    private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate) }) OnPropertyChanged(what); }
+
+    [RelayCommand]
+    private async Task StartInXboxMode()
+    {
+        try
+        {
+            await hub.Handheld.OpenWithWindows(true); // one that starts as v0.1.14 did is not on that list
+            hub.Handheld.ShowStartupList();
+            Problems = "En la lista que se ha abierto, busca SoraKami y elige que se abra al iniciar sesión (en inglés, «Start at log in»). Después, reinicia la consola.";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        _starts = null;
+        SayStart();
     }
 
     /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
@@ -98,6 +112,27 @@ public sealed partial class GameModel : ObservableObject
 {
     public KnownGame Game { get; }
     public string Name => Game.Profile.Name;
+    private readonly GameHub _hub;
+    private readonly Action<string> _say;
+    private long _opened = -Opening;
+    private const long Opening = 15_000; // what a game may take to be seen: pressing again meanwhile would open two
+    /// <summary>It is closed, and it is known how to open it.</summary>
+    public bool CanPlay => _hub.IsInstalled(Game) && _hub.SessionOf(Game) is null;
+    internal void Look() => OnPropertyChanged(nameof(CanPlay));
+
+    [RelayCommand]
+    public void Play()
+    {
+        if (!CanPlay || Environment.TickCount64 - _opened < Opening) return;
+        try
+        {
+            _hub.Play(Game);
+            _opened = Environment.TickCount64;
+            _say($"Abriendo {Name}… Para llamar al panel mientras juegas, mantén Vista y Menú.");
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
+    }
+
     public PerformanceModel Performance { get; }
     public ModsModel Mods { get; }
     public TrophiesModel Trophies { get; }
@@ -106,9 +141,9 @@ public sealed partial class GameModel : ObservableObject
 
     public GameModel(GameHub hub, KnownGame game, Action<string> say, Pictures? pictures = null, ListenModel? voice = null)
     {
-        Game = game;
+        (Game, _hub, _say) = (game, hub, say);
         if (pictures is not null) _ = Ask(pictures);
-        Performance = new(hub, game, say, () => Tab = 1);
+        Performance = new(hub, game, say, () => { Mods!.Nexus.Close(); Tab = 1; });
         Mods = new(hub, game, say, Performance.Refresh, voice);
         Trophies = new(hub, game, say);
     }
@@ -134,12 +169,14 @@ public sealed partial class MainModel : ObservableObject
     private ReportsModel? _reports;
 
     public LibraryModel Library { get; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(InLibrary), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
     public bool InGame => Screen is GameModel;
+    public bool InLibrary => Screen == Library;
     /// <summary>What B does now: stops what is going on, closes the message or goes back. Null when there is nowhere to go back to.</summary>
     private Action? Way => Screen is ReportsModel { Doing: not (Doing.Nothing or Doing.Sending) } busy ? busy.Stop : Screen is GameModel { Mods.Hearing: true } ? () => _voice.GiveUp() : Toast.Length > 0 ? CloseToast : Screen switch
     {
+        GameModel { Tab: 1, Mods.Nexus: { IsOpen: true } nexus } => nexus.Back,
         LibraryModel l => l.Choosing ? l.StopChoosing : null,
         _ => ToLibrary,
     };
@@ -185,7 +222,12 @@ public sealed partial class MainModel : ObservableObject
     public void Say(string message) { Toast = message; _hub.Remember(message); }
     [RelayCommand] private void CloseToast() => Toast = "";
 
-    private void Open(KnownGame game) => Screen = new GameModel(_hub, game, Say, _pictures, _voice);
+    private void Open(KnownGame game)
+    {
+        var model = new GameModel(_hub, game, Say, _pictures, _voice);
+        model.Mods.Landed += () => { if (Screen == model) Wanted?.Invoke(); };
+        Screen = model;
+    }
 
     private void ActiveChanged()
     {
@@ -203,7 +245,7 @@ public sealed partial class MainModel : ObservableObject
         if (_hub.Active is null) _ = Library.Update.Look();
         // Opening a game takes you to it; closing it leaves you there, to read how it went.
         if (_hub.Active is { } active && (Screen as GameModel)?.Game.Profile.Id != active.Profile.Id) Open(active);
-        else if (Screen is GameModel g) g.Performance.Refresh();
+        else if (Screen is GameModel g) { g.Performance.Refresh(); g.Look(); }
     }
 
     /// <returns>False if there is nowhere to go back to.</returns>
@@ -215,6 +257,8 @@ public sealed partial class MainModel : ObservableObject
     }
 
     [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }
+    /// <summary>The arrow at the top of a game. Unlike B, it does not stop at the message.</summary>
+    [RelayCommand] private void Leave() { if (Screen is GameModel { Tab: 1, Mods.Nexus: { IsOpen: true } nexus }) nexus.Back(); else ToLibrary(); }
     private void ToReports()
     {
         // A new one would not know what this one is still sending or being told.
@@ -225,7 +269,18 @@ public sealed partial class MainModel : ObservableObject
         }
         Screen = _reports;
     }
-    partial void OnScreenChanging(ObservableObject value) => Away();
+    partial void OnScreenChanging(ObservableObject value)
+    {
+        Away();
+        (Screen as GameModel)?.Mods.StopWaiting();
+    }
+
+    /// <summary>What X does: opens the game of this page, or the one that is chosen in the list.</summary>
+    public void Play(GameTile? chosen)
+    {
+        if (Screen is GameModel { Mods.Hearing: false } here) here.Play();
+        else if (Screen == Library && chosen is not null) { Open(chosen.Game); ((GameModel)Screen).Play(); }
+    }
 
     /// <summary>What Y does.</summary>
     public void Talk() => (Screen switch { ReportsModel r => r.SayAgainCommand, GameModel { Tab: 1 } g => g.Mods.AskCommand, _ => null })?.Execute(null);

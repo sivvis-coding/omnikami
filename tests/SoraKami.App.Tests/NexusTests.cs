@@ -1,93 +1,265 @@
 using System.Net;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using SkiaSharp;
 using SoraKami.App.Models;
 using SoraKami.Games;
 using SoraKami.Windows;
 
 namespace SoraKami.App.Tests;
 
-/// <summary>Looking for mods on Nexus Mods, in the tab with the ones of a game.</summary>
+/// <summary>Looking through the mods of Nexus Mods, in the tab with the ones of a game.</summary>
 public class NexusTests
 {
-    private const string Key = "a-key-of-the-player-0123456789";
+    private const string Saved = "Free camera-1-1-2-1750582212.zip";
 
     private static GameFolder Full(string more = "\"nexusDomain\":\"full\",", string antiCheat = "none") => new("full", file =>
         file == "game.json" ? $$"""{"id":"full","name":"Full","steamAppId":1,{{more}}"exe":"Full.exe","antiCheat":"{{antiCheat}}"}""" : null);
 
-    private static HttpResponseMessage Page(int from, int count, int total) => new(HttpStatusCode.OK)
+    private static HttpResponseMessage Says(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json) };
+    private static HttpResponseMessage List(int from, int count, int total) => Says($$$$"""{"data":{"mods":{"totalCount":{{{{total}}}},"nodes":[{{{{string.Join(",", Enumerable.Range(from, count).Select(i =>
+        $$"""{"modId":{{i}},"gameId":5,"name":"Cámara libre {{i}}","summary":"Mueve la cámara a donde quieras y quita el temblor al correr.","author":"Alguien","version":"v1.{{i}}","updatedAt":"2026-12-06T12:00:00Z","endorsements":14380,"downloads":894584,"adultContent":false,"status":"published","thumbnailLargeUrl":"https://images.nexusmods.com/{{i}}.png"}"""))}}}}]}}}""");
+    private static HttpResponseMessage One(int files = 2)
     {
-        Content = new StringContent($$$$"""{"data":{"mods":{"totalCount":{{{{total}}}},"nodes":[{{{{string.Join(",", Enumerable.Range(from, count).Select(i =>
-            $$"""{"modId":{{i}},"name":"Cámara libre {{i}}","summary":"Mueve la cámara a donde quieras y quita el temblor al correr.","author":"Alguien","version":"v1.{{i}}","updatedAt":"2026-12-06T12:00:00Z","endorsements":14380,"downloads":894584,"adultContent":false,"status":"published"}"""))}}}}]}}}"""),
-    };
+        var about = JsonSerializer.Serialize("[b]Free camera[/b]\n<br />" + string.Concat(Enumerable.Repeat("It moves the camera wherever you want.\n<br />\n<br />", 30)) + "The end.");
+        var all = string.Join(",", Enumerable.Range(1, files).Select(i => $$"""{"fileId":{{i}},"name":"File {{i}}","version":"1.{{i}}","category":"{{(i == files ? "MAIN" : "OPTIONAL")}}","date":1750582212,"sizeInBytes":"22027108","description":"What this one is for.","uri":"{{Saved}}"}"""));
+        return Says($$$$"""{"data":{"mod":{"description":{{{{about}}}},"modRequirements":{"nexusRequirements":{"nodes":[{"modName":"Script loader"}]}}},"modFiles":[{{{{all}}}}]}}""");
+    }
+    private static HttpResponseMessage Picture()
+    {
+        using var drawing = new SKBitmap(622, 349);
+        drawing.Erase(SKColors.SteelBlue);
+        return new(HttpStatusCode.OK) { Content = new ByteArrayContent(drawing.Encode(SKEncodedImageFormat.Webp, 80).ToArray()) };
+    }
 
-    private static (Stage, NexusModel) Open(GameFolder game, Func<string?>? key = null, Func<HttpRequestMessage, HttpResponseMessage>? says = null)
+    /// <summary>What Nexus answers to each question. A list has 45 if nothing else is said.</summary>
+    private static Func<HttpRequestMessage, HttpResponseMessage> Nexus(Func<HttpResponseMessage>? list = null, Func<HttpResponseMessage>? page = null) => asked =>
+        asked.Method == HttpMethod.Get ? Picture() : asked.Content!.ReadAsStringAsync().Result.Contains("modFiles") ? (page ?? (() => One()))() : (list ?? (() => List(1, 20, 45)))();
+
+    private static (Stage, NexusModel) Open(GameFolder game, Func<HttpRequestMessage, HttpResponseMessage>? says = null)
     {
         var s = new Stage([game]);
-        s.Handheld.NexusKey = key ?? (() => Key);
-        if (says is not null) s.Handheld.NexusSays = says;
+        s.Handheld.NexusSays = says ?? Nexus();
         s.Show();
         s.Press(Pad.A, Pad.RB);
         return (s, s.Game.Mods.Nexus);
     }
 
-    private static bool Seen(Stage s) => s.Window!.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "Nexus").IsEffectivelyVisible;
+    private static (Stage, NexusModel) Inside(Func<HttpRequestMessage, HttpResponseMessage>? says = null)
+    {
+        var (s, nexus) = Open(Full(), says);
+        s.Press(Pad.A);
+        s.Until(() => nexus.Found.Count > 0);
+        return (s, nexus);
+    }
+
+    private static string? On(Stage s) => s.Focused is Button b ? b.Content as string ?? (b.DataContext as NexusCard)?.Name : s.Focused?.GetType().Name;
 
     [AvaloniaFact]
-    public async Task Finds_them_and_opens_their_page()
+    public void All_of_it_can_be_done_with_only_the_gamepad()
     {
         var (s, nexus) = Open(Full());
         using var _ = s;
-        s.Handheld.NexusSays = _ => Page(1, 3, 3);
-        Assert.True(Seen(s));
+        s.Game.Mods.Patience = TimeSpan.FromMilliseconds(20);
+        Assert.Equal("Ver mods en Nexus", On(s));
+        s.Press(Pad.A);
+        Assert.Equal("Más valorados", On(s));
+        s.Until(() => nexus.Found.Count == 20);
+        Assert.Equal("Los 20 más valorados, de 45.", nexus.Status);
+        s.Until(() => nexus.Found.All(c => c.Picture.Result is not null));
+        s.Shot("nexus");
+        s.Press(Pad.Down);
+        var from = On(s);
+        Assert.StartsWith("Cámara libre ", from);
+        s.Press(Pad.Down, Pad.Up, Pad.A);
+        s.Until(() => nexus.Files.Count == 2);
+        Assert.Equal((from, "También necesita: Script loader.", "Descargar"), (nexus.Mod?.Name, nexus.Needs, On(s)));
+        Assert.Equal("File 2", (s.Focused!.DataContext as NexusFileCard)?.Name); // the main one goes first
+        s.Shot("nexus-mod");
+        // The end of what the author says can be read too.
+        var page = s.Window!.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "OnePage");
+        for (int i = 0; i < 200; i++) s.Window!.Scroll(18);
+        s.Settle();
+        Assert.True(page.Offset.Y > 0 && page.Offset.Y + page.Viewport.Height >= page.Extent.Height - 1);
+        s.Press(Pad.A);
+        s.Until(() => s.Handheld.Opened.Count > 0);
+        Assert.Equal("https://www.nexusmods.com/full/mods/1?tab=files&file_id=2".Replace("mods/1", $"mods/{nexus.Mod!.Mod.Id}"), s.Handheld.Opened.Single());
+        Assert.StartsWith("Pulsa «Slow download» en la página.", s.Main.Toast);
+        s.Press(Pad.B); // the message
+        s.Press(Pad.B);
+        Assert.Equal((true, from), (nexus.InList, On(s)));
+        s.Press(Pad.B);
+        Assert.Equal((false, "Ver mods en Nexus"), (nexus.IsOpen, On(s)));
+        s.Press(Pad.B);
+        Assert.IsType<LibraryModel>(s.Main.Screen);
+    }
+
+    /// <summary>In the list, on the page of the first one.</summary>
+    private static async Task<NexusFileCard> Read(NexusModel nexus)
+    {
+        await nexus.Found[0].EnterCommand.ExecuteAsync(null);
+        return nexus.Files[0];
+    }
+
+    [AvaloniaFact]
+    public async Task What_they_go_to_download_is_ready_as_soon_as_it_arrives()
+    {
+        var (s, nexus) = Inside();
+        using var _ = s;
+        var mods = s.Game.Mods;
+        mods.Patience = TimeSpan.FromMilliseconds(20);
+        int shown = 0;
+        s.Main.Wanted += () => shown++;
+        var file = await Read(nexus);
+        var fetch = file.FetchCommand.ExecuteAsync(null);
+        s.Until(() => s.Handheld.Opened.Count == 1);
+        s.Download("other-9-1-1750582212.zip", "other.dll");
+        Assert.True(nexus.IsOpen);
+        s.Download(Saved, "camera.dll");
+        s.Until(() => fetch.IsCompleted);
+        Assert.Equal((false, 1, "Ya ha llegado File 2. Pulsa «Instalar» en «Mods» para ponerlo.", "Instalar"), (nexus.IsOpen, shown, s.Main.Toast, On(s)));
+        Assert.Equal(("Free camera", "De la página de este juego en Nexus, listo para instalar."), s.Focused!.DataContext is ModCard card ? (card.Name, card.State) : default);
+        s.Shot("nexus-arrived");
+        // Asked for again, there is no need to go anywhere.
+        await nexus.OpenCommand.ExecuteAsync(null);
+        await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.Equal((1, false), (s.Handheld.Opened.Count, nexus.IsOpen));
+    }
+
+    [AvaloniaFact]
+    public async Task What_arrives_in_the_middle_of_a_game_takes_nobody_out_of_it()
+    {
+        var (s, nexus) = Inside();
+        using var _ = s;
+        s.StartGame("Full");
+        s.Main.Wanted += () => Assert.Fail("It has come out.");
+        s.Download(Saved, "camera.dll");
+        await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.StartsWith("Ya ha llegado", s.Main.Toast);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, "readme.txt", "Ya ha llegado File 2, pero dentro no veo nada que sepa instalar.")]
+    [InlineData(true, "one/dxgi.dll", "Ya ha llegado File 2. Trae 2 versiones: elige una en «Mods».")]
+    public async Task What_comes_inside_is_said(bool two, string inside, string said)
+    {
+        var (s, nexus) = Inside();
+        using var _ = s;
+        s.Download(Saved, two ? [inside, "two/dxgi.dll"] : [inside]);
+        await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.Equal(said, s.Main.Toast);
+    }
+
+    [AvaloniaFact]
+    public async Task Nobody_waits_for_it_once_the_player_has_gone()
+    {
+        var (s, nexus) = Inside();
+        using var _ = s;
+        s.Game.Mods.Patience = TimeSpan.FromMilliseconds(20);
+        var file = await Read(nexus);
+        var first = file.FetchCommand.ExecuteAsync(null);
+        s.Until(() => s.Handheld.Opened.Count == 1);
+        var second = nexus.Files[1].FetchCommand.ExecuteAsync(null); // the last one is the one that counts
+        s.Until(() => first.IsCompleted);
+        Assert.False(second.IsCompleted);
+        s.Main.ToLibraryCommand.Execute(null);
+        s.Until(() => second.IsCompleted);
+    }
+
+    [AvaloniaFact]
+    public async Task The_page_of_the_mod_can_be_opened_for_the_rest()
+    {
+        var (s, nexus) = Inside();
+        using var _ = s;
+        await Read(nexus);
+        nexus.OpenPageCommand.Execute(null);
+        Assert.Equal(["https://www.nexusmods.com/full/mods/1"], s.Handheld.Opened);
+        // What has been downloaded meanwhile comes out by looking again, even though it is not known. What is for other games does not.
+        s.Download("mine.zip", "mine.dll");
+        s.Download("theirs.zip", "Theirs_P.pak", "Theirs_P.ucas", "Theirs_P.utoc");
+        await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(["mine"], s.Game.Mods.Others.Select(c => c.Name));
+    }
+
+    [AvaloniaFact]
+    public async Task A_page_that_does_not_come_is_said_and_can_be_asked_for_again()
+    {
+        bool offline = true;
+        var (s, nexus) = Inside(Nexus(page: () => offline ? throw new HttpRequestException("offline") : One(files: 0)));
+        using var _ = s;
+        await nexus.Found[0].EnterCommand.ExecuteAsync(null);
+        s.Settle();
+        Assert.Equal(("No he podido llegar a Nexus. Mira la conexión y prueba otra vez.", "Ver su página en Nexus"), (nexus.PageStatus, On(s)));
+        s.Press(Pad.B);
+        offline = false;
+        await nexus.Found[0].EnterCommand.ExecuteAsync(null);
+        Assert.Equal("No tiene ningún archivo que descargar.", nexus.PageStatus);
+    }
+
+    [AvaloniaFact]
+    public async Task The_page_that_comes_late_is_not_shown_in_another()
+    {
+        using var go = new ManualResetEventSlim();
+        int asked = 0;
+        var (s, nexus) = Inside(Nexus(page: () => { if (Interlocked.Increment(ref asked) > 1) return One(files: 1); go.Wait(TimeSpan.FromSeconds(20)); return One(files: 5); }));
+        using var _ = s;
+        var first = nexus.Found[0].EnterCommand.ExecuteAsync(null);
+        s.Until(() => Volatile.Read(ref asked) == 1);
+        s.Press(Pad.B);
+        await nexus.Found[1].EnterCommand.ExecuteAsync(null);
+        go.Set();
+        await first;
+        Assert.Equal((1, "Cámara libre 2"), (nexus.Files.Count, nexus.Mod?.Name));
+    }
+
+    [AvaloniaFact]
+    public async Task Looks_for_what_is_written()
+    {
+        var (s, nexus) = Inside(Nexus(() => List(1, 3, 3)));
+        using var _ = s;
+        nexus.Text = "";
+        var hint = s.Window!.GetVisualDescendants().OfType<TextBox>().Single(t => t.IsEffectivelyVisible).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Placeholder");
+        Assert.Equal(1, hint.Opacity); // nothing faint
+        await nexus.SearchCommand.ExecuteAsync(null);
+        Assert.Equal("Escribe parte del nombre, en inglés.", nexus.Status);
         nexus.Text = "camera";
         await nexus.SearchCommand.ExecuteAsync(null);
         Assert.Equal((3, "3 mods con «camera».", false), (nexus.Found.Count, nexus.Status, nexus.HasMore));
         Assert.StartsWith("De Alguien · versión 1.1 · actualizado el ", nexus.Found[0].Details);
-        s.Settle();
-        nexus.Found[1].OpenCommand.Execute(null);
-        Assert.Equal(["https://www.nexusmods.com/full/mods/2?tab=files"], s.Handheld.Opened);
-        // What has been downloaded meanwhile comes out by looking again, even though it is not known.
-        s.Download("camera.zip", "camera.dll");
-        await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
-        Assert.Equal("camera", s.Game.Mods.Others.Single().Name);
+        s.Handheld.NexusSays = _ => throw new HttpRequestException("offline");
+        nexus.Text = "other";
+        await nexus.SearchCommand.ExecuteAsync(null);
+        Assert.Equal((0, "No he podido llegar a Nexus. Mira la conexión y prueba otra vez."), (nexus.Found.Count, nexus.Status));
+        s.Handheld.NexusSays = Nexus(() => List(1, 0, 0));
+        await nexus.SearchCommand.ExecuteAsync(null);
+        Assert.Equal("No hay ninguno con «other». Prueba con otra palabra, en inglés.", nexus.Status);
     }
 
+    /// <summary>The keyboard that Windows puts on the screen deletes with X, and its space is Y.</summary>
     [AvaloniaFact]
-    public void It_can_be_used_with_only_the_gamepad()
+    public void Writing_with_the_gamepad_neither_opens_the_game_nor_the_microphone()
     {
-        var (s, nexus) = Open(Full());
-        using var _ = s;
-        s.Handheld.NexusSays = _ => Page(1, 20, 45);
-        s.Press(Pad.Down);
-        var hint = Assert.IsType<TextBox>(s.Focused).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Placeholder");
-        Assert.Equal(1, hint.Opacity); // nothing faint
-        s.Press(Pad.A);
-        Assert.Equal("Escribe parte del nombre, en inglés.", nexus.Status);
-        s.Press(Pad.Down);
-        Assert.Equal("Más valorados", (s.Focused as Button)?.Content);
-        s.Press(Pad.A);
-        s.Until(() => nexus.Found.Count == 20);
-        Assert.Equal("Los 20 más valorados, de 45.", nexus.Status);
-        s.Shot("nexus");
-        s.Press(Pad.Down);
-        Assert.Equal("Ver en Nexus", (s.Focused as Button)?.Content);
-        s.Shot("nexus-found");
-        s.Press(Pad.A);
-        Assert.Equal("https://www.nexusmods.com/full/mods/1?tab=files", s.Handheld.Opened.Single());
+        var (s, _) = Inside();
+        using var __ = s;
+        s.Window!.GetVisualDescendants().OfType<TextBox>().Single(t => t.IsEffectivelyVisible).Focus();
+        s.Press(Pad.X, Pad.Y);
+        Assert.Empty(s.Handheld.Opened);
+        Assert.False(s.Game.Mods.Hearing);
+        s.Press(Pad.Down, Pad.Y); // now it is the button to talk
+        Assert.True(s.Game.Mods.Hearing);
     }
 
     [AvaloniaFact]
     public async Task There_may_be_more()
     {
-        var (s, nexus) = Open(Full());
+        var (s, nexus) = Inside(Nexus(() => List(1, 20, 23)));
         using var _ = s;
-        s.Handheld.NexusSays = _ => Page(1, 20, 23);
         await nexus.NewestCommand.ExecuteAsync(null);
         Assert.Equal((20, true), (nexus.Found.Count, nexus.HasMore));
-        s.Handheld.NexusSays = _ => Page(20, 3, 23); // a new one has pushed the rest down
+        s.Handheld.NexusSays = Nexus(() => List(20, 3, 23)); // a new one has pushed the rest down
         await nexus.MoreCommand.ExecuteAsync(null);
         Assert.Equal((22, "22 mods más recientes.", false), (nexus.Found.Count, nexus.Status, nexus.HasMore));
     }
@@ -95,42 +267,22 @@ public class NexusTests
     [AvaloniaFact]
     public async Task The_last_thing_that_is_asked_for_wins()
     {
-        var (s, nexus) = Open(Full());
-        using var _ = s;
         using var go = new ManualResetEventSlim();
         int asked = 0;
-        s.Handheld.NexusSays = _ => { if (Interlocked.Increment(ref asked) > 1) return Page(9, 1, 1); go.Wait(TimeSpan.FromSeconds(20)); return Page(1, 5, 5); };
-        var first = nexus.LikedCommand.ExecuteAsync(null);
+        var (s, nexus) = Open(Full(), Nexus(() => { if (Interlocked.Increment(ref asked) > 1) return List(9, 1, 1); go.Wait(TimeSpan.FromSeconds(20)); return List(1, 5, 5); }));
+        using var _ = s;
+        var first = nexus.OpenCommand.ExecuteAsync(null);
         s.Until(() => Volatile.Read(ref asked) == 1);
         await nexus.NewestCommand.ExecuteAsync(null);
         go.Set();
         await first;
-        Assert.Equal((9, "1 mod más recientes."), (nexus.Found.Single().Id, nexus.Status));
-    }
-
-    [AvaloniaFact]
-    public async Task When_Nexus_fails_the_rest_goes_on()
-    {
-        var (s, nexus) = Open(Full());
-        using var _ = s;
-        s.Handheld.NexusSays = _ => Page(1, 3, 3);
-        await nexus.LikedCommand.ExecuteAsync(null);
-        s.Handheld.NexusSays = _ => throw new HttpRequestException("offline");
-        nexus.Text = "camera";
-        await nexus.SearchCommand.ExecuteAsync(null);
-        Assert.Equal((0, "No he podido llegar a Nexus. Mira la conexión y prueba otra vez."), (nexus.Found.Count, nexus.Status));
-        s.Download("other.zip", "other.dll");
-        await s.Game.Mods.MoreCommand.ExecuteAsync(null);
-        Assert.Single(s.Game.Mods.Others);
-        s.Handheld.NexusSays = _ => Page(1, 0, 0);
-        await nexus.SearchCommand.ExecuteAsync(null);
-        Assert.Equal("No hay ninguno con «camera». Prueba con otra palabra, en inglés.", nexus.Status);
+        Assert.Equal((9, "1 mod más recientes."), (nexus.Found.Single().Mod.Id, nexus.Status));
     }
 
     [AvaloniaFact]
     public void Those_who_ask_for_more_see_what_happens_and_go_on_from_there()
     {
-        var (s, nexus) = Open(Full(), says: _ => Page(1, 20, 60));
+        var (s, nexus) = Inside(Nexus(() => List(1, 20, 60)));
         using var _ = s;
         Control Chosen() => (Control)s.Focused!;
         bool InSight(Control c)
@@ -138,9 +290,7 @@ public class NexusTests
             var page = c.GetVisualAncestors().OfType<ScrollViewer>().Last();
             return c.TranslatePoint(new(0, 0), page) is { Y: >= 0 } top && top.Y + c.Bounds.Height <= page.Bounds.Height;
         }
-        nexus.LikedCommand.Execute(null);
-        s.Until(() => nexus.Found.Count == 20);
-        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreOnNexus").Focus();
+        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MoreButton").Focus();
         s.Settle();
         s.Handheld.NexusSays = _ => throw new HttpRequestException("offline");
         s.Press(Pad.A);
@@ -148,64 +298,55 @@ public class NexusTests
         s.Shot("nexus-more-offline");
         var said = s.Window!.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == nexus.MoreStatus);
         Assert.True(said.IsEffectivelyVisible && InSight(said) && InSight(Chosen()));
-        s.Handheld.NexusSays = _ => Page(21, 20, 60);
+        s.Handheld.NexusSays = Nexus(() => List(21, 20, 60));
         s.Press(Pad.A);
         s.Until(() => nexus.Found.Count == 40);
-        Assert.Equal(("", 21), (nexus.MoreStatus, (Chosen().DataContext as NexusCard)?.Id));
+        Assert.Equal(("", 21), (nexus.MoreStatus, (Chosen().DataContext as NexusCard)?.Mod.Id));
         Assert.True(InSight(Chosen()));
     }
 
     [AvaloniaFact]
-    public async Task Opening_a_page_does_not_bring_what_is_for_other_games()
+    public void The_arrow_goes_back_one_step_and_the_advice_to_the_mods_of_the_game()
     {
-        var (s, nexus) = Open(Full(), says: _ => Page(1, 1, 1));
+        var (s, nexus) = Inside();
         using var _ = s;
-        await nexus.LikedCommand.ExecuteAsync(null);
-        nexus.Found[0].OpenCommand.Execute(null);
-        s.Download("mine.zip", "mine.dll");
-        s.Download("theirs.zip", "Theirs_P.pak", "Theirs_P.ucas", "Theirs_P.utoc");
-        await s.Game.Mods.MoreCommand.ExecuteAsync(null);
-        Assert.Equal(["mine"], s.Game.Mods.Others.Select(c => c.Name));
+        s.Main.LeaveCommand.Execute(null);
+        Assert.Equal((false, true), (nexus.IsOpen, s.Main.Screen is GameModel));
+        nexus.OpenCommand.Execute(null);
+        s.Press(Pad.RB);
+        Assert.True(nexus.IsOpen); // it is still there when they come back
+        s.Main.LeaveCommand.Execute(null);
+        Assert.IsType<LibraryModel>(s.Main.Screen);
     }
 
-    [AvaloniaFact]
-    public void A_key_that_cannot_be_used_is_said_and_the_rest_goes_on()
-    {
-        var (s, nexus) = Open(Full(), () => throw new PlayerException("No es una clave."));
-        using var _ = s;
-        Assert.False(Seen(s));
-        Assert.Contains("No es una clave.", s.Game.Mods.Warning);
-        Assert.True(s.Game.Mods.Ready);
-        Assert.Equal("Buscar otro archivo en Descargas", s.Game.Mods.MoreText);
-    }
-
-    public static TheoryData<string, GameFolder, string?> Without => new()
-    {
-        { "a key", Full(), null }, { "knowing what Nexus calls it", Full(""), Key }, { "being safe", Full(antiCheat: "present"), Key },
-    };
+    public static TheoryData<string, GameFolder> Without => new() { { "knowing what Nexus calls it", Full("") }, { "being safe", Full(antiCheat: "present") } };
 
     [AvaloniaTheory, MemberData(nameof(Without), DisableDiscoveryEnumeration = true)]
-    public void Without_all_that_it_needs_it_is_not_there_and_asks_nothing(string what, GameFolder game, string? key)
+    public void Without_all_that_it_needs_it_is_not_there(string what, GameFolder game)
     {
-        bool asked = false;
-        var (s, _) = Open(game, () => key, _ => { asked = true; return Page(1, 1, 1); });
-        using var _1 = s;
-        Assert.False(Seen(s) || asked, $"It is there without {what}.");
+        var (s, nexus) = Open(game);
+        using var _ = s;
+        Assert.False(nexus.Shown || s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ToNexus").IsEffectivelyVisible, $"It is there without {what}.");
     }
 
     [AvaloniaFact]
-    public async Task The_key_and_what_is_looked_for_stay_out_of_the_reports()
+    public void Nothing_is_asked_until_the_player_goes_there()
     {
-        var (s, nexus) = Open(Full());
+        int asked = 0;
+        var (s, _) = Open(Full(), _ => { asked++; return List(1, 1, 1); });
+        using var _1 = s;
+        Assert.Equal(0, asked);
+    }
+
+    [AvaloniaFact]
+    public async Task What_is_looked_for_stays_out_of_the_reports()
+    {
+        var (s, nexus) = Inside();
         using var _ = s;
         s.StartGame("Full");
-        s.Handheld.NexusSays = _ => new(HttpStatusCode.Unauthorized);
         nexus.Text = "camera";
         await nexus.SearchCommand.ExecuteAsync(null);
-        Assert.Equal("Nexus no acepta tu clave. Copia la de tu cuenta otra vez.", nexus.Status);
         nexus.Found.Clear();
-        var facts = string.Join("\n", Facts.Now(s.Hub).Concat(Facts.Of(s.Game, null)));
-        Assert.DoesNotContain(Key, facts);
-        Assert.DoesNotContain("camera", facts);
+        Assert.DoesNotContain("camera", string.Join("\n", Facts.Now(s.Hub).Concat(Facts.Of(s.Game, null))));
     }
 }

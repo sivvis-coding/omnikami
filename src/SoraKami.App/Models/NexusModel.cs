@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoraKami.Mods;
@@ -6,34 +7,127 @@ using SoraKami.Mods;
 namespace SoraKami.App.Models;
 
 /// <summary>A mod that is on Nexus Mods.</summary>
-public sealed partial class NexusCard(NexusMod mod, Action<string> open)
+public sealed partial class NexusCard(NexusMod mod, NexusModel owner)
 {
-    public int Id => mod.Id;
+    public NexusMod Mod => mod;
     public string Name => mod.Name;
+    public string Initial => mod.Name[..1].ToUpperInvariant();
     public string What => mod.What;
+    public string By => mod.Author.Length > 0 ? $"De {mod.Author}" : "Sin autor conocido";
+    public string Likes => $"{mod.Likes:N0} apoyos";
     public string Details => string.Join(" · ", new[]
     {
-        mod.Author.Length > 0 ? $"De {mod.Author}" : null, mod.Version.Length > 0 ? $"versión {mod.Version.TrimStart('v', 'V')}" : null,
-        mod.Updated is { } date ? $"actualizado el {date.ToLocalTime():d}" : null, $"{mod.Likes:N0} apoyos", $"{mod.Downloads:N0} descargas",
+        By, mod.Version.Length > 0 ? $"versión {mod.Version}" : null, mod.Updated is { } date ? $"actualizado el {date.ToLocalTime():d}" : null, Likes, $"{mod.Downloads:N0} descargas",
     }.OfType<string>());
+    /// <summary>Not asked for until it is on the screen. Null if it has none: then the initial stays.</summary>
+    public Task<Bitmap?> Picture => field ??= owner.PictureOf(mod);
+    /// <summary>What its page says, once it has been read.</summary>
+    internal NexusPage? Page { get; set; }
 
-    [RelayCommand] private void Open() => open(mod.Page);
+    [RelayCommand] private Task Enter() => owner.Enter(this);
 }
 
-/// <summary>Looking for the mods of a game on Nexus Mods.</summary>
+/// <summary>Something that can be downloaded from the page of a mod.</summary>
+public sealed partial class NexusFileCard(NexusFile file, Func<Task> fetch)
+{
+    public string Name => file.Name;
+    public string What => file.What;
+    public string Details => string.Join(" · ", new[]
+    {
+        file.Kind switch { NexusKind.Main => "Principal", NexusKind.Update => "Actualización", _ => "Opcional" }, file.Version.Length > 0 ? $"versión {file.Version}" : null,
+        file.Bytes is { } bytes ? bytes < 1_000_000 ? $"{Math.Max(1, bytes / 1000):N0} kB" : bytes < 1_000_000_000 ? $"{bytes / 1e6:N0} MB" : $"{bytes / 1e9:N1} GB" : null,
+        file.Date is { } date ? $"{date.ToLocalTime():d}" : null, file.Saved is null ? "SoraKami no sabe instalarlo" : null,
+    }.OfType<string>());
+
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task Fetch() => fetch();
+}
+
+/// <summary>The mods of a game on Nexus Mods: the list, and the page of one of them.</summary>
 /// <param name="game">What Nexus calls it, or null.</param>
 /// <param name="open">Opens the page of one.</param>
-public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<string> open) : ObservableObject
+/// <param name="fetch">The player wants this file.</param>
+public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<string> open, Func<NexusFile, Task> fetch) : ObservableObject
 {
-    private CancellationTokenSource? _asking;
+    private CancellationTokenSource? _asking, _reading;
     private (string Text, bool Newest) _asked;
     private int? _next;
 
     public ObservableCollection<NexusCard> Found { get; } = [];
-    [ObservableProperty] public partial bool Shown { get; internal set; }
-    /// <summary>It cannot be looked through here, but Nexus has a page for this game, and to open it no key is needed.</summary>
-    [ObservableProperty] public partial bool HasPage { get; internal set; }
-    [RelayCommand] private void OpenAll() => open($"https://www.nexusmods.com/{game}/mods/");
+    /// <summary>There is something to look at for this game.</summary>
+    [ObservableProperty] public partial bool Shown { get; private set; }
+    internal void Allow(bool safe) { Shown = safe && game is not null; if (!Shown) Close(); }
+
+    /// <summary>The player is looking through them.</summary>
+    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    /// <summary>The one whose page is on the screen, or null for the list.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(InList))] public partial NexusCard? Mod { get; private set; }
+    public bool InList => Mod is null;
+    /// <summary>Another thing is on the screen. With the mod that they come back from, if it is that.</summary>
+    public event Action<NexusCard?>? Went;
+
+    [RelayCommand]
+    private Task Open()
+    {
+        IsOpen = true;
+        Went?.Invoke(null);
+        return Found.Count == 0 ? Liked() : Task.CompletedTask;
+    }
+
+    /// <summary>With this written, for the player to look for it.</summary>
+    internal void OpenFor(string wish)
+    {
+        _asking?.Cancel();
+        Found.Clear();
+        (Text, Status, MoreStatus, _next, HasMore, Mod, IsOpen) = (wish, "Pulsa «Buscar». Si no sale, prueba con parte del nombre en inglés.", "", null, false, null, true);
+        Went?.Invoke(null);
+    }
+
+    internal void Close()
+    {
+        _reading?.Cancel();
+        if (!IsOpen) return;
+        (Mod, IsOpen) = (null, false);
+        Went?.Invoke(null);
+    }
+
+    /// <summary>From the page of a mod to the list, and from there out.</summary>
+    internal void Back()
+    {
+        if (Mod is not { } from) { Close(); return; }
+        _reading?.Cancel();
+        Mod = null;
+        Went?.Invoke(from);
+    }
+
+    internal Task<Bitmap?> PictureOf(NexusMod mod) => Task.Run(async () => await nexus.Picture(mod) is { } file ? Pictures.Decode(file, tall: true) : null);
+
+    [ObservableProperty] public partial string PageText { get; private set; } = "";
+    [ObservableProperty] public partial string PageStatus { get; private set; } = "";
+    [ObservableProperty] public partial string Needs { get; private set; } = "";
+    [ObservableProperty] public partial IReadOnlyList<NexusFileCard> Files { get; private set; } = [];
+    /// <summary>For what is only there: its pictures, and what others say of it.</summary>
+    [RelayCommand] private void OpenPage() { if (Mod is { } card) open(card.Mod.Page); }
+
+    internal async Task Enter(NexusCard card)
+    {
+        _reading?.Cancel();
+        var reading = _reading = new();
+        (PageText, Needs, Files, PageStatus, Mod) = ("", "", [], card.Page is null ? "Abriendo…" : "", card);
+        Went?.Invoke(null);
+        try
+        {
+            var page = card.Page ??= await Task.Run(() => nexus.Read(card.Mod, reading.Token), reading.Token);
+            if (reading.IsCancellationRequested) return;
+            Needs = page.Needs.Count > 0 ? $"También necesita: {string.Join(", ", page.Needs)}." : "";
+            Files = [.. page.Files.Select(f => new NexusFileCard(f, () => fetch(f)))];
+            PageText = page.Text;
+            PageStatus = page.Files.Count == 0 ? "No tiene ningún archivo que descargar." : "";
+            Went?.Invoke(null);
+        }
+        catch (OperationCanceledException) when (reading.IsCancellationRequested) { }
+        catch (Exception e) when (Trouble.Expected(e)) { if (!reading.IsCancellationRequested) PageStatus = Trouble.Text(e); }
+    }
+
     [ObservableProperty] public partial string Text { get; set; } = "";
     /// <summary>What it is doing, what it has found or what has gone wrong.</summary>
     [ObservableProperty] public partial string Status { get; private set; } = "";
@@ -42,9 +136,6 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     /// <summary>More have been added, from this one on.</summary>
     public event Action<int>? Added;
     [ObservableProperty] public partial bool HasMore { get; private set; }
-
-    /// <summary>It is known where to look, and the player has a key.</summary>
-    internal bool Ready => game is not null && nexus.Ready;
 
     // Concurrent, or the button would lose the focus while it works. The last one wins.
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -72,7 +163,7 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
             MoreStatus = "";
             if (skip == 0) Found.Clear();
             int before = Found.Count;
-            foreach (var mod in result.Mods.Where(m => Found.All(f => f.Id != m.Id))) Found.Add(new(mod, open));
+            foreach (var mod in result.Mods.Where(m => Found.All(f => f.Mod.Id != m.Id))) Found.Add(new(mod, this));
             (_asked, _next, HasMore) = ((text, newest), result.Next, result.Next is not null);
             var (what, count) = (text.Length > 0 ? $"con «{text}»" : newest ? "más recientes" : "más valorados", Found.Count);
             Status = count == 0 && HasMore ? "Aquí no hay ninguno que enseñar. Pulsa «Ver más»." : count == 0 ? text.Length > 0 ? $"No hay ninguno {what}. Prueba con otra palabra, en inglés." : "No hay ninguno para este juego."

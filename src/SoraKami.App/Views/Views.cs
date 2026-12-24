@@ -37,15 +37,41 @@ public partial class ModsView : UserControl
         if (DataContext is ModsModel mods) mods.Chosen += card =>
         {
             UpdateLayout();
-            var buttons = card is null ? [SearchButton, AllOnNexus] : Cards.ContainerFromItem(card)?.GetVisualDescendants().OfType<Button>() ?? [];
-            buttons.FirstOrDefault(b => b.IsEffectivelyVisible)?.Focus(NavigationMethod.Directional);
+            // One that is not recommended is for looking on Nexus, which has its own place to start.
+            if (card is not null) (Cards.ContainerFromItem(card) ?? OtherCards.ContainerFromItem(card)).GoTo();
+        };
+        if (DataContext is ModsModel { Nexus: var nexus }) nexus.Went += _ =>
+        {
+            if (nexus.IsOpen) return;
+            UpdateLayout();
+            ToNexus.GoTo();
+        };
+    }
+}
+
+public partial class NexusView : UserControl
+{
+    public NexusView() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is not NexusModel nexus) return;
+        nexus.Went += from =>
+        {
+            if (!nexus.IsOpen) return;
+            UpdateLayout();
+            if (nexus.Mod is null) { if (from is null) (nexus.Text.Length > 0 && nexus.Found.Count == 0 ? SearchButton : LikedButton).GoTo(); else List.ContainerFromItem(from).GoTo(); }
+            // What can be downloaded takes a moment to come. By then they may have gone to something else.
+            else if (nexus.Files.Count == 0) { OnePage.Offset = default; PageButton.GoTo(); }
+            else if (PageButton.IsFocused) FileList.ContainerFromIndex(0).GoTo();
         };
         // Whoever has asked for more goes on from the first of them, and not from a button that is now far below.
-        if (DataContext is ModsModel { Nexus: var nexus }) nexus.Added += first =>
+        nexus.Added += first =>
         {
-            if (!MoreOnNexus.IsFocused) return;
+            if (!MoreButton.IsFocused) return;
             UpdateLayout();
-            OnNexus.ContainerFromIndex(first)?.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus(NavigationMethod.Directional);
+            List.ContainerFromIndex(first).GoTo();
         };
     }
 
@@ -112,6 +138,16 @@ public partial class GameView : UserControl
 {
     public GameView() => InitializeComponent();
     private void Go(object? sender, RoutedEventArgs e) => ((GameModel)DataContext!).Tab = int.Parse((string)((Button)sender!).Tag!);
+}
+
+internal static class Going
+{
+    /// <summary>The gamepad goes on from here: the button itself, or the first one inside. If it is not on the screen, it stays where it is.</summary>
+    public static void GoTo(this Control? place)
+    {
+        var button = place as Button ?? place?.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible);
+        if (button is { IsEffectivelyVisible: true }) button.Focus(NavigationMethod.Directional);
+    }
 }
 
 /// <summary>Small questions for the views.</summary>

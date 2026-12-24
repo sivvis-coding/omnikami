@@ -20,13 +20,14 @@ public sealed class Pictures(GameHub hub)
         return picture;
     }
 
-    private static Bitmap? Decode(byte[] file)
+    /// <param name="tall">It may be higher than it is wide.</param>
+    internal static Bitmap? Decode(byte[] file, bool tall = false)
     {
         try
         {
             // A small file can hold a huge image, or a tall one that becomes huge at this width. They are all wide.
             var size = SKBitmap.DecodeBounds(file);
-            return size.IsEmpty || size.Height > size.Width || (long)size.Width * size.Height > 4_000_000 ? null : Bitmap.DecodeToWidth(new MemoryStream(file), 460);
+            return size.IsEmpty || size.Height > (tall ? 4 : 1) * size.Width || (long)size.Width * size.Height > 4_000_000 ? null : Bitmap.DecodeToWidth(new MemoryStream(file), 460);
         }
         catch (Exception) { return null; } // damaged: the initial of the game will do
     }

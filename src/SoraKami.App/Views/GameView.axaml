@@ -2,11 +2,12 @@
              xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.GameView" x:DataType="m:GameModel">
   <Grid RowDefinitions="Auto,*">
     <Panel Classes="tabs" IsEnabled="{Binding !Mods.Hearing}">
-      <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="30,18,30,4">
-        <Button Classes="back" Command="{Binding $parent[Window].((m:MainModel)DataContext).ToLibraryCommand}" />
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="30,18,30,4">
+        <Button Classes="back" Command="{Binding $parent[Window].((m:MainModel)DataContext).LeaveCommand}" />
         <Border Grid.Column="1" Width="118" Height="55" Margin="16,0,0,0" CornerRadius="6" ClipToBounds="True" IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNotNull}}"><Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" /></Border>
         <TextBlock Grid.Column="2" Classes="big" Text="{Binding Name}" Margin="18,0" MaxLines="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <Border Grid.Column="3" Classes="group" VerticalAlignment="Center">
+        <Button Grid.Column="3" x:Name="PlayButton" Classes="main x" Content="Jugar" Command="{Binding PlayCommand}" IsVisible="{Binding CanPlay}" VerticalAlignment="Center" Margin="0,0,16,0" />
+        <Border Grid.Column="4" Classes="group" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <Button Classes.chosen="{Binding Tab, Converter={x:Static v:Is.Zero}}" Click="Go" Tag="0" AutomationProperties.Name="Rendimiento"><v:Named Icon="&#xEC4A;" Text="Rendimiento" /></Button>
             <Button Classes.chosen="{Binding Tab, Converter={x:Static v:Is.One}}" Click="Go" Tag="1" AutomationProperties.Name="Mods"><v:Named Icon="&#xEA86;" Text="Mods" /></Button>

@@ -163,13 +163,11 @@ public class ModsTests
         using var s = new Stage([Known]);
         var mods = Open(s);
         Ask(s, "Ponme un mod de trajes.");
-        Assert.Equal("«trajes» no está entre los recomendados. Pulsa «Ver mods en Nexus» y búscalo allí.", s.Main.Toast);
-        Assert.Empty(s.Handheld.Opened);
-        s.Press(Pad.A);
-        Assert.Equal(["https://www.nexusmods.com/fullgame/mods/"], s.Handheld.Opened);
+        Assert.Equal("«trajes» no está entre los recomendados. Pulsa «Buscar» y lo busco en Nexus.", s.Main.Toast);
+        Assert.True(mods.Browsing);
         Ask(s, "No instales el Better.");
         Assert.StartsWith("He entendido «No instales el Better.».", s.Main.Toast);
-        Assert.Single(s.Handheld.Opened);
+        Assert.Empty(s.Handheld.Opened);
         Assert.False(mods.Busy);
     }
 
@@ -193,7 +191,6 @@ public class ModsTests
     {
         using var s = new Stage([Known]);
         int asked = 0;
-        s.Handheld.NexusKey = () => "a-key-of-the-player-0123456789";
         s.Handheld.NexusSays = _ => { asked++; throw new HttpRequestException("offline"); };
         var mods = Open(s);
         Ask(s, "Ponme un mod de trajes.");
@@ -242,18 +239,17 @@ public class ModsTests
 
     private static GameFolder Known => new("full", f => f == "game.json" ? Stage.Full.Read(f)!.Replace("\"steamAppId\":1", "\"steamAppId\":1,\"nexusDomain\":\"fullgame\"") : Stage.Full.Read(f));
 
-    [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void All_those_of_Nexus_can_be_seen_without_a_key(bool known)
+    [AvaloniaFact]
+    public void Asking_for_a_recommended_one_leaves_Nexus()
     {
-        using var s = new Stage([known ? Known : Stage.Full]);
-        Open(s);
-        var button = s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AllOnNexus");
-        Assert.Equal(known, button.IsEffectivelyVisible);
-        if (!known) return;
-        button.Command!.Execute(null);
-        Assert.Equal(["https://www.nexusmods.com/fullgame/mods/"], s.Handheld.Opened);
+        using var s = new Stage([Known]);
+        s.Download("better-1.zip", "better.dll");
+        var mods = Open(s);
+        Ask(s, "Ponme un mod de trajes.");
+        Assert.True(mods.Browsing);
+        Ask(s, "Instálame el Better.");
+        s.Until(() => mods.Recommended[0].Asked is not null);
+        Assert.Equal((true, "Sí, instalar"), (mods.Listing, (s.Focused as Button)?.Content));
     }
 
     [AvaloniaFact]

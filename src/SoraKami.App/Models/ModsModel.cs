@@ -18,6 +18,8 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public string? Archive { get; init; }
     /// <summary>Why it seems to be for another game.</summary>
     public string? NotFor { get; init; }
+    /// <summary>The player chose it on the page of this game on Nexus.</summary>
+    public bool Fetched { get; init; }
     /// <summary>Which of the versions that the archive brings.</summary>
     public string? Choice { get; init; }
     public ModInfo? Info { get; init; }
@@ -45,6 +47,7 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
         : Found is not null ? (Found.Vortex ? "Lo puso Vortex, que ya no está instalado." : "Puesto a mano.") + (CanInstall ? $" Si instalas el que has descargado ({Path.GetFileName(Archive)}), al quitarlo volverá este." : "")
         : Away is not null ? (Away.Complete ? $"Quitado el {Away.Taken:d} y guardado." : "Se quedó a medias. Pulsa «Devolver».") + (CanInstall ? $" También has descargado {Path.GetFileName(Archive)}." : "")
         : CanBring ? "Lo descargo yo de la página de su autor."
+        : CanInstall && Fetched ? "De la página de este juego en Nexus, listo para instalar."
         : CanInstall && Info is null ? NotFor ?? "No sé para qué juego es."
         : CanInstall ? $"Descargado, listo para instalar: {Path.GetFileName(Archive)}" : "Descárgalo desde su página y vuelve aquí");
     /// <summary>What is being done with it.</summary>
@@ -70,8 +73,9 @@ public sealed partial class ModsModel : ObservableObject
     private readonly Action<string> _say;
     private readonly Action _changed;
     private AntiCheatVerdict _antiCheat = new(false, "");
-    private int _reading, _heard;
+    private int _reading, _heard, _waiting;
     private Wanted _wanted, _shown;
+    private readonly HashSet<string> _fetched = [];
 
     /// <summary>How much of what is in Downloads the player wants to see: what is known to be for this game, also what could be, or all.</summary>
     private enum Wanted { Known, Unknown, All }
@@ -91,7 +95,10 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>What hears the player, or null where there is no place for it.</summary>
     public ListenModel? Voice { get; }
     /// <summary>The page is for listening, until there are words or the player leaves it.</summary>
-    [ObservableProperty] public partial bool Hearing { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Listing), nameof(Browsing))] public partial bool Hearing { get; private set; }
+    /// <summary>What is on the page, if it is not listening: the mods of this game, or the ones on Nexus.</summary>
+    public bool Listing => !Hearing && !Nexus.IsOpen;
+    public bool Browsing => !Hearing && Nexus.IsOpen;
     [ObservableProperty] public partial bool CanAsk { get; private set; }
     /// <summary>This is the one that the player has asked for. Null if it is none of these.</summary>
     public event Action<ModCard?>? Chosen;
@@ -104,8 +111,9 @@ public sealed partial class ModsModel : ObservableObject
         {
             if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // it will not be one of the recommended ones
             hub.Handheld.OpenPage(page);
-            say("Descárgalo en su página con «Manual download». Al volver, pulsa «Volver a mirar en Descargas».");
-        });
+            say("Si lo descargas desde ahí, hazlo con «Manual download» y al volver pulsa «Volver a mirar en Descargas».");
+        }, Fetch);
+        Nexus.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(NexusModel.IsOpen)) { OnPropertyChanged(nameof(Listing)); OnPropertyChanged(nameof(Browsing)); } };
     }
 
     public NexusModel Nexus { get; }
@@ -114,7 +122,7 @@ public sealed partial class ModsModel : ObservableObject
     public bool Reading { get; private set; }
 
     private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> Found, bool Vortex, IReadOnlyList<AwayMod> Away,
-        IReadOnlyList<string?> Downloads, IReadOnlyList<OtherDownload> Archives, bool Nexus, string? Problem);
+        IReadOnlyList<string?> Downloads, IReadOnlyList<OtherDownload> Archives, string? Problem);
 
     // Everything slow, away from the screen: a big game and a full downloads folder take a while.
     private Findings Look(bool others)
@@ -125,7 +133,6 @@ public sealed partial class ModsModel : ObservableObject
         IReadOnlyList<AwayMod> away = [];
         int damaged = 0;
         string? problem = null;
-        bool nexus = false;
         var downloads = new string?[_game.Profile.Mods.Count];
         IReadOnlyList<OtherDownload> archives = [];
         try
@@ -135,10 +142,9 @@ public sealed partial class ModsModel : ObservableObject
             if (_hub.ModsOf(_game) is { } installer) (installed, damaged, away, found) = (installer.Installed(), installer.Damaged, installer.Away(), installer.Found(_game.Profile.Mods));
             downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
             if (others) archives = DownloadFinder.Others(_hub.Handheld.Downloads, _game.Profile, _hub.Games.Select(g => g.Profile), program, _game.Folder);
-            nexus = !antiCheat.Blocked && Nexus.Ready;
         }
         catch (Exception e) { problem = Trouble.Text(e); } // whatever it is, or it would go on looking for ever
-        return new(antiCheat, installed, damaged, found, found.Any(m => m.Vortex) && _hub.Handheld.HasVortex, away, downloads, archives, nexus, problem);
+        return new(antiCheat, installed, damaged, found, found.Any(m => m.Vortex) && _hub.Handheld.HasVortex, away, downloads, archives, problem);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)] // or its button would lose the focus while it works
@@ -156,9 +162,8 @@ public sealed partial class ModsModel : ObservableObject
         _shown = wanted;
 
         _antiCheat = seen.AntiCheat;
-        Nexus.Shown = seen.Nexus;
+        Nexus.Allow(!_antiCheat.Blocked);
         CanAsk = Voice is not null && !_antiCheat.Blocked;
-        Nexus.HasPage = !seen.Nexus && !_antiCheat.Blocked && _game.Profile.NexusDomain is not null;
         Warning = string.Join("\n\n", new[]
         {
             seen.Problem, _antiCheat.Text,
@@ -199,7 +204,7 @@ public sealed partial class ModsModel : ObservableObject
                 Name = DownloadFinder.NameOf(Path.GetFileNameWithoutExtension(a.Path)) + (a.Choice is { Length: > 0 } choice ? $" · {choice}" : ""),
                 What = a.Mod is { } mod ? $"Es {mod.Name}, descargado el {date}. Hay otro más reciente."
                     : $"Descargado el {date}{(a.Choice is null ? "" : $". Trae {versions[a.Path]} versiones: elige solo una.")}",
-                Archive = a.Path, Info = a.Mod, Choice = a.Choice, NotFor = a.NotFor is { } why ? $"Parece de otro juego. {why}" : null,
+                Archive = a.Path, Info = a.Mod, Choice = a.Choice, Fetched = _fetched.Contains(a.Path), NotFor = !_fetched.Contains(a.Path) && a.NotFor is { } why ? $"Parece de otro juego. {why}" : null,
             });
         }
         (more, theirs) = ([.. more.DistinctBy(a => a.Path)], [.. theirs.DistinctBy(a => a.Path)]);
@@ -246,6 +251,7 @@ public sealed partial class ModsModel : ObservableObject
         if (ModWish.Of(words) is not { } wish) _say($"He entendido «{words}». Dime solo el nombre del mod que quieres poner.");
         else if (ModWish.Among(_game.Profile.Mods, wish) is { } mod && Recommended.FirstOrDefault(c => c.Info == mod) is { } card)
         {
+            Nexus.Close();
             Chosen?.Invoke(card);
             if (card.CanGiveBack) _say($"{card.Name} lo quitaste, y está guardado. Pulsa «Devolver».");
             else if (card.Found is not null || card.Installed is { Complete: true, Lost: false }) _say($"{card.Name} ya está en el juego.");
@@ -255,10 +261,9 @@ public sealed partial class ModsModel : ObservableObject
         else
         {
             if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // if they download it, it will not be one of the recommended ones
-            Nexus.Text = wish;
+            if (Nexus.Shown) Nexus.OpenFor(wish);
             Chosen?.Invoke(null);
-            _say($"«{wish}» no está entre los recomendados. " + (Nexus.Shown ? "Pulsa «Buscar» y lo busco en Nexus." : Nexus.HasPage ? "Pulsa «Ver mods en Nexus» y búscalo allí."
-                : "Si lo descargas tú, pulsa después «Volver a mirar en Descargas»."));
+            _say($"«{wish}» no está entre los recomendados. " + (Nexus.Shown ? "Pulsa «Buscar» y lo busco en Nexus." : "Si lo descargas tú, pulsa después «Volver a mirar en Descargas»."));
         }
     }
 
@@ -276,6 +281,55 @@ public sealed partial class ModsModel : ObservableObject
         _hub.Handheld.OpenPage(card.Url!);
         _say("Descarga el archivo y vuelve aquí: lo encontraré en Descargas.");
     }
+
+    /// <summary>How often it looks whether the download is here.</summary>
+    internal TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(3);
+    /// <summary>What the player went to download is here, and nobody is playing: it can be shown.</summary>
+    public event Action? Landed;
+
+    /// <summary>Nexus gives its files only on its own page. The player presses the button there, and it is recognised as soon as it is here.</summary>
+    private async Task Fetch(NexusFile file)
+    {
+        int mine = ++_waiting;
+        async Task<string?> Here()
+        {
+            try { return await Task.Run(() => DownloadFinder.Arrived(_hub.Handheld.Downloads, file)); }
+            catch (Exception e) when (Trouble.Expected(e)) { return null; } // the browser has it now
+        }
+        var archive = await Here();
+        if (archive is null)
+        {
+            if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // in case they come back on their own
+            _hub.Handheld.OpenPage(file.Page);
+            _say(file.Saved is null ? "Pulsa «Slow download» en la página. Este tendrás que ponerlo tú: no sé instalarlo."
+                : "Pulsa «Slow download» en la página. Quizá te pida entrar con tu cuenta de Nexus, que es gratis. En cuanto llegue lo preparo para instalarlo.");
+            if (file.Saved is null) return;
+            while (archive is null)
+            {
+                await Task.Delay(Patience);
+                if (mine != _waiting) return;
+                archive = await Here();
+            }
+        }
+        if (mine != _waiting) return;
+        _fetched.Add(archive);
+        Nexus.Close();
+        ModCard[] Cards() => [.. Recommended.Concat(Others).Where(c => c.Archive == archive)];
+        foreach (var wanted in new[] { Wanted.Unknown, Wanted.All })
+        {
+            _wanted = wanted;
+            await Read();
+            if (Cards().Length > 0) break;
+        }
+        var cards = Cards();
+        if (cards.Length > 0) Chosen?.Invoke(cards[0]);
+        _say(cards.Length == 0 ? $"Ya ha llegado {file.Name}, pero dentro no veo nada que sepa instalar."
+            : cards.Length > 1 ? $"Ya ha llegado {file.Name}. Trae {cards.Length} versiones: elige una en «Mods»." : $"Ya ha llegado {file.Name}. Pulsa «Instalar» en «Mods» para ponerlo.");
+        if (_hub.Active is null) Landed?.Invoke();
+    }
+
+    /// <summary>The player has left the game: whatever arrives now will be found when they look.</summary>
+    internal void StopWaiting() => _waiting++;
 
     /// <param name="spoken">It has been asked for out loud, so it always ends in a question.</param>
     internal Task Install(ModCard card, bool spoken = false) => Change(async mods =>

@@ -25,7 +25,7 @@
   <!-- The initial of a game that has no picture. What is behind is as dark by day as by night: see Cover. -->
   <SolidColorBrush x:Key="OnCover" Color="#FFFFFF" />
   <!-- The buttons of the console: black with a coloured letter, always. -->
-  <SolidColorBrush x:Key="Pad" Color="#15181D" /><SolidColorBrush x:Key="OnPad" Color="#FFFFFF" /><SolidColorBrush x:Key="PadA" Color="#7BE37B" /><SolidColorBrush x:Key="PadB" Color="#FF8278" /><SolidColorBrush x:Key="PadY" Color="#FFD84D" />
+  <SolidColorBrush x:Key="Pad" Color="#15181D" /><SolidColorBrush x:Key="OnPad" Color="#FFFFFF" /><SolidColorBrush x:Key="PadA" Color="#7BE37B" /><SolidColorBrush x:Key="PadB" Color="#FF8278" /><SolidColorBrush x:Key="PadY" Color="#FFD84D" /><SolidColorBrush x:Key="PadX" Color="#7CB8FF" />
   <!-- Those of Windows 11. The one that travels inside is for wherever they are missing. -->
   <FontFamily x:Key="Body">Segoe UI Variable, Segoe UI, avares://SoraKami/Assets#M PLUS 1</FontFamily>
   <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>

@@ -21,16 +21,26 @@
   </UserControl.Resources>
   <Panel>
   <v:ListenView DataContext="{Binding Voice}" IsVisible="{Binding $parent[UserControl].((m:ModsModel)DataContext).Hearing}" />
-  <ScrollViewer IsVisible="{Binding !Hearing}">
+  <v:NexusView DataContext="{Binding Nexus}" IsVisible="{Binding $parent[UserControl].((m:ModsModel)DataContext).Browsing}" />
+  <ScrollViewer IsVisible="{Binding Listing}">
     <StackPanel Spacing="16" Margin="30,18,30,20">
       <Border Classes="card notice" IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Warning}" /></Border>
       <StackPanel Spacing="12" IsVisible="{Binding HasRecommended}">
         <TextBlock Classes="title" Text="Recomendados para este juego" />
         <ItemsControl x:Name="Cards" ItemsSource="{Binding Recommended}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
+      <Border Classes="card" DataContext="{Binding Nexus}" IsVisible="{Binding Shown}" x:DataType="m:NexusModel">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="¿Buscas otros?" />
+            <TextBlock Text="En Nexus Mods hay muchos más, hechos por otros jugadores. Míralos aquí y elige." />
+          </StackPanel>
+          <Button x:Name="ToNexus" Grid.Column="1" Classes="main" Content="Ver mods en Nexus" Command="{Binding OpenCommand}" VerticalAlignment="Center" Margin="20,0,0,0" />
+        </Grid>
+      </Border>
       <StackPanel Spacing="12" IsVisible="{Binding HasOthers}">
         <TextBlock Classes="title" Text="Otros, instalados o en tus Descargas" />
-        <ItemsControl ItemsSource="{Binding Others}" ItemTemplate="{StaticResource Mod}" />
+        <ItemsControl x:Name="OtherCards" ItemsSource="{Binding Others}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
       <TextBlock IsVisible="{Binding Empty}" Text="No hay mods recomendados para este juego. Si has descargado uno en .zip, .7z o .rar, búscalo aquí." />
       <WrapPanel x:Name="Looking" ItemSpacing="12" LineSpacing="12">
@@ -38,42 +48,6 @@
         <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Classes="y" Content="Pedir un mod hablando" Command="{Binding AskCommand}" IsVisible="{Binding CanAsk}" />
       </WrapPanel>
-      <StackPanel Spacing="12" Margin="0,14,0,0" DataContext="{Binding Nexus}" IsVisible="{Binding HasPage}" x:DataType="m:NexusModel">
-        <TextBlock Classes="title" Text="¿Buscas otros?" />
-        <TextBlock Text="En Nexus Mods hay muchos más, hechos por otros jugadores. Descárgalos allí con «Manual download» y los encontraré en Descargas." />
-        <Button x:Name="AllOnNexus" Content="Ver mods en Nexus" Command="{Binding OpenAllCommand}" />
-      </StackPanel>
-      <StackPanel x:Name="Nexus" Spacing="12" Margin="0,14,0,0" DataContext="{Binding Nexus}" IsVisible="{Binding Shown}" x:DataType="m:NexusModel">
-        <TextBlock Classes="title" Text="Buscar en Nexus Mods" />
-        <TextBlock Text="Los hacen otros jugadores y SoraKami no los ha probado. Lee su página antes de descargarlos." />
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-          <TextBox Text="{Binding Text}" MaxLength="60" PlaceholderText="Parte del nombre, en inglés" AutomationProperties.Name="Parte del nombre, en inglés" KeyDown="SearchWithEnter" />
-          <Button x:Name="SearchButton" Grid.Column="1" Content="Buscar" Command="{Binding SearchCommand}" />
-        </Grid>
-        <WrapPanel ItemSpacing="12" LineSpacing="12">
-          <Button Content="Más valorados" Command="{Binding LikedCommand}" />
-          <Button Content="Más recientes" Command="{Binding NewestCommand}" />
-        </WrapPanel>
-        <TextBlock Classes="strong" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <ItemsControl x:Name="OnNexus" ItemsSource="{Binding Found}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="m:NexusCard">
-              <Border Classes="card" Margin="0,0,0,14">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="4">
-                    <TextBlock Classes="title" Text="{Binding Name}" /><TextBlock Text="{Binding What}" /><TextBlock Classes="note" Text="{Binding Details}" />
-                  </StackPanel>
-                  <Button Grid.Column="1" Content="Ver en Nexus" Command="{Binding OpenCommand}" VerticalAlignment="Center" Margin="20,0,0,0" />
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-          <Button x:Name="MoreOnNexus" Content="Ver más" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" />
-          <TextBlock Grid.Column="1" Classes="strong" Text="{Binding MoreStatus}" VerticalAlignment="Center" />
-        </Grid>
-      </StackPanel>
     </StackPanel>
   </ScrollViewer>
   </Panel>

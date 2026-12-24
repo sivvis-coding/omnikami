@@ -38,10 +38,18 @@ public interface IHandheld : IDisposable
     /// <inheritdoc cref="Vortex.IsHere"/>
     bool HasVortex { get; }
     /// <inheritdoc cref="StartWithWindows.Get"/>
-    Startup Startup();
+    bool OpensWithWindows();
     /// <inheritdoc cref="StartWithWindows.Set"/>
     Task OpenWithWindows(bool on);
+    /// <inheritdoc cref="StartWithWindows.ShowList"/>
+    void ShowStartupList();
     bool InXboxMode { get; }
+    /// <inheritdoc cref="XboxMode.IsHere"/>
+    bool HasXboxMode { get; }
+    /// <summary>Opens a game with Steam, which is who has to do it with its own.</summary>
+    void PlayOnSteam(int appId);
+    /// <summary>Opens a game that is not of Steam.</summary>
+    void Play(string exe);
     Updater Updates { get; }
     /// <summary>Has a new version take the place of this one, which must end now.</summary>
     /// <param name="fresh">What <see cref="Updater.Prepare"/> gives.</param>
@@ -80,11 +88,8 @@ public sealed class WindowsHandheld : IHandheld
         DataFolder = Home(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Driver = _amd is null ? null : new(_amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(_http);
-        var key = new NexusKey(DataFolder);
-        Nexus = new(_nexus, Facts.Version, key.Read);
+        Nexus = new(_nexus, Facts.Version);
         Releases = new(_http, Path.Combine(DataFolder, "mod-downloads"));
-        // Now, or the one that has just been put there would stay in sight until it is needed. What is wrong with it is said then.
-        Task.Run(() => { try { key.Read(); } catch (Exception e) when (Trouble.Expected(e)) { } });
         _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
         _permission = new(Path.Combine(DataFolder, "permission-granted"));
         _speech = new(_http, Path.Combine(DataFolder, "voice"));
@@ -135,13 +140,21 @@ public sealed class WindowsHandheld : IHandheld
     {
         // Links come from game folders: only web pages, never something Windows would run.
         if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps)
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            Open(u.AbsoluteUri);
     }
     public bool HasVortex => Vortex.IsHere();
 
-    public Startup Startup() => StartWithWindows.Get();
+    public void PlayOnSteam(int appId) => Open($"steam://rungameid/{appId}");
+    // Many games look for their files in the folder that they are opened from.
+    public void Play(string exe) => Open(exe, Path.GetDirectoryName(exe));
+    private static void Open(string what, string? from = null) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(what) { UseShellExecute = true, WorkingDirectory = from ?? "" })?.Dispose();
+
+    public bool OpensWithWindows() => StartWithWindows.Get();
+    public void ShowStartupList() => StartWithWindows.ShowList();
     public Task OpenWithWindows(bool on) => StartWithWindows.Set(on);
     public bool InXboxMode => XboxMode.IsOn();
+    public bool HasXboxMode => XboxMode.IsHere();
     public Updater Updates { get; }
     private static async Task<bool> Starts(string program)
     {

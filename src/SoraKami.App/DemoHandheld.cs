@@ -58,7 +58,7 @@ public sealed class DemoHandheld : IHandheld
         Directory.CreateDirectory(Downloads);
         Driver = new(Amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(steam is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(15) } : new HttpClient(steam));
-        Nexus = new(new(new Page(asked => NexusSays(asked))), Facts.Version, () => NexusKey());
+        Nexus = new(new(new Page(asked => NexusSays(asked))), Facts.Version);
         Releases = new(new(new Page(asked => AuthorSays(asked))), Path.Combine(DataFolder, "mod-downloads"));
     }
 
@@ -82,8 +82,6 @@ public sealed class DemoHandheld : IHandheld
     public SteamTrophies Steam { get; }
 
     public NexusSearch Nexus { get; }
-    /// <summary>Without one, nothing is asked.</summary>
-    public Func<string?> NexusKey { get; set; } = () => null;
     /// <summary>What Nexus Mods answers. It never goes out to ask the real one.</summary>
     public Func<HttpRequestMessage, HttpResponseMessage> NexusSays { get; set; } = _ => throw new HttpRequestException("offline");
     public ModReleases Releases { get; }
@@ -107,14 +105,17 @@ public sealed class DemoHandheld : IHandheld
     public string? Resolve(string path, string? gameFolder) => Path.Combine(DataFolder, "pretend", path.Replace("%", ""));
     public void OpenPage(string url) => Opened.Add(url);
     public bool HasVortex { get; set; }
-    /// <summary>What Windows lets it have when it asks to start by itself.</summary>
-    public Startup Allows { get; set; } = Windows.Startup.Always;
+    public void PlayOnSteam(int appId) => Opened.Add($"steam {appId}");
+    public Action<string> Plays { get; set; } = _ => { };
+    public void Play(string exe) { Plays(exe); Opened.Add(exe); }
     /// <summary>Windows does not let it be turned off.</summary>
     public bool Stuck { get; set; }
-    private Startup _startup;
-    public Startup Startup() => _startup;
-    public Task OpenWithWindows(bool on) { _startup = on ? Allows : Stuck ? _startup : Windows.Startup.No; return Task.CompletedTask; }
+    private bool _starts;
+    public bool OpensWithWindows() => _starts;
+    public Task OpenWithWindows(bool on) { _starts = on || Stuck; return Task.CompletedTask; }
+    public void ShowStartupList() => Opened.Add("startup list");
     public bool InXboxMode { get; set; }
+    public bool HasXboxMode { get; set; }
     /// <summary>Nothing newer, and nothing to change.</summary>
     public Updater Updates { get; set; } = new(new(), "0.0.0", null, "", _ => Task.FromResult(false));
     public Action<string> GaveWay { get; set; } = _ => { };

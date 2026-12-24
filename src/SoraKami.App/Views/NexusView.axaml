@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.NexusView" x:DataType="m:NexusModel">
+  <Panel>
+  <ScrollViewer IsVisible="{Binding InList}">
+    <StackPanel Spacing="14" Margin="30,18,30,20">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
+        <TextBox Text="{Binding Text}" MaxLength="60" PlaceholderText="Parte del nombre, en inglés" AutomationProperties.Name="Parte del nombre, en inglés" KeyDown="SearchWithEnter" />
+        <Button x:Name="SearchButton" Grid.Column="1" Content="Buscar" Command="{Binding SearchCommand}" />
+        <Button x:Name="LikedButton" Grid.Column="2" Content="Más valorados" Command="{Binding LikedCommand}" />
+        <Button Grid.Column="3" Content="Más recientes" Command="{Binding NewestCommand}" />
+      </Grid>
+      <TextBlock Classes="strong" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <ItemsControl x:Name="List" ItemsSource="{Binding Found}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><v:Tiles Least="228" Gap="18" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="m:NexusCard">
+            <Button Classes="tile" Command="{Binding EnterCommand}" AutomationProperties.Name="{Binding Name}">
+              <Grid RowDefinitions="128,*">
+                <Border Background="{Binding Name, Converter={x:Static v:Cover.Of}}" CornerRadius="7,7,0,0" ClipToBounds="True"><Panel>
+                  <TextBlock Classes="big" Foreground="{StaticResource OnCover}" FontSize="52" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Image Source="{Binding Picture^}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                </Panel></Border>
+                <StackPanel Grid.Row="1" Margin="14,10,14,12" Spacing="2">
+                  <TextBlock Classes="strong" Text="{Binding Name}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="note" Text="{Binding By}" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="note" Text="{Binding Likes}" />
+                </StackPanel>
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+        <Button x:Name="MoreButton" Content="Ver más" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" />
+        <TextBlock Grid.Column="1" Classes="strong" Text="{Binding MoreStatus}" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock Classes="note" Text="Mods, fotos y textos de Nexus Mods y de sus autores. SoraKami no los ha probado." />
+    </StackPanel>
+  </ScrollViewer>
+  <ScrollViewer x:Name="OnePage" IsVisible="{Binding !InList}">
+    <StackPanel Spacing="16" Margin="30,18,30,20">
+      <Grid ColumnDefinitions="Auto,*" DataContext="{Binding Mod}" x:DataType="m:NexusCard">
+        <Border Width="340" Height="191" CornerRadius="8" ClipToBounds="True" VerticalAlignment="Top" Background="{Binding Name, Converter={x:Static v:Cover.Of}}"><Panel>
+          <TextBlock Classes="big" Foreground="{StaticResource OnCover}" FontSize="72" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Image Source="{Binding Picture^}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+        </Panel></Border>
+        <StackPanel Grid.Column="1" Spacing="8" Margin="22,0,0,0">
+          <TextBlock Classes="big" FontSize="24" Text="{Binding Name}" />
+          <TextBlock Classes="note" Text="{Binding Details}" />
+          <TextBlock Text="{Binding What}" />
+          <Button x:Name="PageButton" Content="Ver su página en Nexus" Command="{Binding $parent[UserControl].((m:NexusModel)DataContext).OpenPageCommand}" />
+        </StackPanel>
+      </Grid>
+      <Border Classes="card notice" IsVisible="{Binding Needs, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Needs}" /></Border>
+      <TextBlock Classes="strong" Text="{Binding PageStatus}" IsVisible="{Binding PageStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Spacing="12" IsVisible="{Binding Files.Count}">
+        <TextBlock Classes="title" Text="Archivos" />
+        <ItemsControl x:Name="FileList" ItemsSource="{Binding Files}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="m:NexusFileCard">
+              <Border Classes="card" Margin="0,0,0,12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="strong" Text="{Binding Name}" /><TextBlock Text="{Binding What}" IsVisible="{Binding What, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="note" Text="{Binding Details}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="main" Content="Descargar" Command="{Binding FetchCommand}" VerticalAlignment="Center" Margin="20,0,0,0" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <StackPanel Spacing="12" IsVisible="{Binding PageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Classes="title" Text="Lo que dice su autor" />
+        <TextBlock Text="{Binding PageText}" LineHeight="24" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+  </Panel>
+</UserControl>

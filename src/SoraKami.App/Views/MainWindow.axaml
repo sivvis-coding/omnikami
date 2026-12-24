@@ -10,6 +10,9 @@
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Border Classes="pad"><TextBlock Text="A" Foreground="{StaticResource PadA}" /></Border><TextBlock Classes="hint" Text="elegir" />
           <Border Classes="pad" IsVisible="{Binding CanGoBack}"><TextBlock Text="B" Foreground="{StaticResource PadB}" /></Border><TextBlock Classes="hint" Text="volver" IsVisible="{Binding CanGoBack}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding InLibrary}">
+            <Border Classes="pad"><TextBlock Text="X" Foreground="{StaticResource PadX}" /></Border><TextBlock Classes="hint" Text="jugar" />
+          </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding InGame}">
             <Border Classes="pad wide"><TextBlock Text="LB" /></Border><Border Classes="pad wide"><TextBlock Text="RB" /></Border><TextBlock Classes="hint" Text="pestañas" />
           </StackPanel>

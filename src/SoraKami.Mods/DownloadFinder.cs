@@ -67,6 +67,12 @@ public static partial class DownloadFinder
         })];
     }
 
+    /// <summary>The file of Nexus that the player has gone for, once it is all here. Null while it is not.</summary>
+    public static string? Arrived(string downloads, NexusFile file) =>
+        // The second copy of the same gets another name, but not another size. Some browsers keep the place with an empty one.
+        file.Saved is null ? null : Archives(downloads).FirstOrDefault(p => Path.GetFileName(p) is var name && name.Contains($"-{file.Mod}-")
+            && new FileInfo(p) is { Exists: true, Length: > 0 and var size } && (size == file.Bytes || name.Equals(file.Saved, StringComparison.OrdinalIgnoreCase)));
+
     // Reading an archive can be slow, and the same ones are looked at again and again.
     private static readonly ConcurrentDictionary<(string, long, DateTime), IReadOnlyList<string>?> Seen = [];
 

@@ -91,6 +91,7 @@
     <!-- Its content is only the words: what the button of the gamepad does. -->
     <Style Selector="Button.b"><Setter Property="ContentTemplate"><DataTemplate x:DataType="x:String"><StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="B" Foreground="{StaticResource PadB}" /></Border><TextBlock Text="{Binding}" VerticalAlignment="Center" /></StackPanel></DataTemplate></Setter></Style>
     <Style Selector="Button.y"><Setter Property="ContentTemplate"><DataTemplate x:DataType="x:String"><StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="Y" Foreground="{StaticResource PadY}" /></Border><TextBlock Text="{Binding}" VerticalAlignment="Center" /></StackPanel></DataTemplate></Setter></Style>
+    <Style Selector="Button.x"><Setter Property="ContentTemplate"><DataTemplate x:DataType="x:String"><StackPanel Orientation="Horizontal" Spacing="10"><Border Classes="pad"><TextBlock Text="X" Foreground="{StaticResource PadX}" /></Border><TextBlock Text="{Binding}" VerticalAlignment="Center" /></StackPanel></DataTemplate></Setter></Style>
     <Style Selector="TextBlock.hint"><Setter Property="FontSize" Value="15" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" /></Style>
   </Application.Styles>
 </Application>

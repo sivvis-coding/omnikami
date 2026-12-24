@@ -28,7 +28,12 @@ internal static class EntryPoint
 
         // Two copies would fight over the driver. The second one calls the first and leaves, also when that one is still called OmniKami.
         using var again = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OmniKami.Again", out bool first);
-        if (!first) { FrontWindow.LetOthers(); again.Set(); return 0; }
+        if (!first)
+        {
+            // Unless it was Windows who opened it: nobody has asked to see anything.
+            if (!App.Background) { FrontWindow.LetOthers(); again.Set(); }
+            return 0;
+        }
         App.Again = again;
         return Run(args);
     }

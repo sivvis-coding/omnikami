@@ -113,6 +113,15 @@ public sealed class GameHub : IDisposable
     /// <summary>In Steam, or where it was seen running the last time.</summary>
     public bool IsInstalled(KnownGame game) => game.Folder is not null || Saved(game.Profile.Id).ExePath is { } seen && File.Exists(seen);
 
+    /// <summary>Opens it. That it is open is seen later, as when the player does it.</summary>
+    /// <exception cref="PlayerException">It cannot be found any more.</exception>
+    public void Play(KnownGame game)
+    {
+        if (game is { Folder: not null, Profile.SteamAppId: { } id }) Handheld.PlayOnSteam(id);
+        else if (Saved(game.Profile.Id).ExePath is { } seen && File.Exists(seen)) Handheld.Play(seen);
+        else throw new PlayerException($"No encuentro {game.Profile.Name}. Ábrelo una vez como siempre y ya sabré dónde está.");
+    }
+
     /// <summary>Adds a program that is running as a game.</summary>
     public KnownGame Add(Program program)
     {

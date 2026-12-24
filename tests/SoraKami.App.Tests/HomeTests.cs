@@ -30,13 +30,13 @@ public class HomeTests : InFolder
     [Fact]
     public void What_the_player_has_put_there_does_not_hide_what_was_kept()
     {
-        foreach (var file in new[] { Path.Combine(Before, "games.json"), Path.Combine(Home, "games", "mine", "game.json"), Path.Combine(Home, "nexus-key.txt") })
+        foreach (var file in new[] { Path.Combine(Before, "games.json"), Path.Combine(Home, "games", "mine", "game.json"), Path.Combine(Home, "notes.txt") })
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             File.WriteAllText(file, "x");
         }
         Assert.Equal(Home, WindowsHandheld.Home(_root));
-        foreach (var file in new[] { "games.json", "games/mine/game.json", "nexus-key.txt" }) Assert.True(File.Exists(Path.Combine(Home, file)), file);
+        foreach (var file in new[] { "games.json", "games/mine/game.json", "notes.txt" }) Assert.True(File.Exists(Path.Combine(Home, file)), file);
     }
 
     [Fact]

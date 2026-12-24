@@ -29,6 +29,8 @@ public abstract class PadWindow : Window
     protected abstract bool Back();
     /// <summary>What Y is for: the player wants to say something.</summary>
     protected abstract void Talk();
+    /// <summary>What X is for: the player wants to play.</summary>
+    protected virtual void Play() { }
 
     static PadWindow()
     {
@@ -79,12 +81,14 @@ public abstract class PadWindow : Window
             case Pad.LB: MoveTab(-1); return;
             case Pad.RB: MoveTab(1); return;
             case Pad.B: Back(); return;
-            case Pad.Y: Talk(); return;
+            // On the keyboard that Windows puts on the screen, these two are the space and the one that deletes.
+            case Pad.Y: if (!Writing) Talk(); return;
+            case Pad.X: if (!Writing) Play(); return;
         }
         // On a list the choice is already made by being there: A goes on to what can be done with it.
-        if (button == Pad.A && FocusManager?.GetFocusedElement() is ListBoxItem)
+        if (button == Pad.A && FocusManager?.GetFocusedElement() is ListBoxItem chosen)
         {
-            this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("main") && b.IsEffectivelyVisible)?.Focus(NavigationMethod.Directional);
+            chosen.FindAncestorOfType<UserControl>()?.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("main") && b.IsEffectivelyVisible)?.Focus(NavigationMethod.Directional);
             return;
         }
         // Everything else becomes the same key a keyboard would send, so there is only one way in.
@@ -104,13 +108,16 @@ public abstract class PadWindow : Window
         if (place is not null) place.Offset += new Vector(0, by);
     }
 
+    private bool Writing => FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false };
+
     private void Shortcuts(object? sender, KeyEventArgs e)
     {
-        bool writing = FocusManager?.GetFocusedElement() is TextBox;
+        bool writing = Writing;
         if (e.Key == Key.Escape) e.Handled = Back();
         else if (!writing && e.Key is Key.Q or Key.PageUp) { MoveTab(-1); e.Handled = true; }
         else if (!writing && e.Key is Key.E or Key.PageDown) { MoveTab(1); e.Handled = true; }
         else if (!writing && e.Key is Key.Y) { Talk(); e.Handled = true; }
+        else if (!writing && e.Key is Key.X) { Play(); e.Handled = true; }
     }
 
     private void MoveTab(int by)

@@ -2,7 +2,7 @@
 
 Everything that only exists on Windows: PresentMon, the AMD driver (ADLX), Steam, the gamepad, power.
 
-- **Offers:** `Adlx`, `FrameCapture`, `GameWatcher`, `SteamLibrary`, `SteamPictures`, `Machine`, `Vortex`, `Impostors`, `NexusKey`, `Gamepad`, `StartWithWindows`, `XboxMode`, and `Tool`, which runs a command line program of the player without a window, all at once or line by line.
-- **To try the search on Nexus Mods:** save your own API key, and nothing else, as `%LOCALAPPDATA%\SoraKami\nexus-key.txt`. The easiest is to press Win+R and write `notepad %LOCALAPPDATA%\SoraKami\nexus-key.txt`: Explorer may hide a second `.txt`, and then it is not found. The next time that SoraKami starts, `NexusKey` encrypts it and deletes that file. Other users of Windows cannot read it; the programs that you run could. To forget it, delete `nexus-key.bin` and revoke the key on Nexus.
+- **Offers:** `Adlx`, `FrameCapture`, `GameWatcher`, `SteamLibrary`, `SteamPictures`, `Machine`, `Vortex`, `Impostors`, `Gamepad`, `StartWithWindows`, `XboxMode`, and `Tool`, which runs a command line program of the player without a window, all at once or line by line.
+- **To start with Windows** it is one more on the list of Settings > Apps > Startup. In Xbox mode [those wait](https://support.microsoft.com/en-us/topic/windows-gaming-full-screen-experience-67fb8d12-5467-4a95-8adf-0a10789576ab) until the player goes to the desktop, unless they choose *Start at log in* there. No program can choose it for them, so `StartWithWindows.ShowList` takes them to it.
 - **Knows:** Games and Performance, whose interfaces it implements.
 - **Must not:** decide anything. It reads, writes what it is told, and reports problems. Only a picture that cannot be had is not worth one.

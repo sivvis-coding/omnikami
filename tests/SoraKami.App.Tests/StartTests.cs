@@ -1,12 +1,11 @@
 using Avalonia.Headless.XUnit;
-using SoraKami.Windows;
 
 namespace SoraKami.App.Tests;
 
 public class StartTests
 {
     [AvaloniaFact]
-    public async Task It_says_how_far_Windows_lets_it_start_by_itself()
+    public async Task It_can_start_by_itself()
     {
         using var s = new Stage().Show();
         var library = s.Main.Library;
@@ -18,13 +17,25 @@ public class StartTests
         await library.ToggleStartCommand.ExecuteAsync(null);
         Assert.Equal("Arrancar con Windows: no", library.StartText);
 
-        s.Handheld.Allows = Startup.Desktop;
+        Assert.False(library.StartsLate);
+    }
+
+    [AvaloniaFact]
+    public async Task In_Xbox_mode_the_player_has_to_say_it_to_Windows()
+    {
+        using var s = new Stage();
+        s.Handheld.HasXboxMode = true;
+        s.Show();
+        var library = s.Main.Library;
+        Assert.False(library.StartsLate);
         await library.ToggleStartCommand.ExecuteAsync(null);
-        Assert.Equal("Arrancar con Windows: solo en el escritorio", library.StartText);
-        Assert.StartsWith("Windows no ha dado permiso", library.Problems);
-        await library.ToggleStartCommand.ExecuteAsync(null);
-        Assert.False(library.Starts);
-        Assert.Equal("", library.Problems);
+        Assert.True(library.StartsLate);
+        Assert.EndsWith("Pulsa «Arrancar también en el modo Xbox».", library.Problems);
+        s.Settle();
+        s.Shot("start-xbox");
+        await library.StartInXboxModeCommand.ExecuteAsync(null);
+        Assert.Equal(["startup list"], s.Handheld.Opened);
+        Assert.StartsWith("En la lista que se ha abierto, busca SoraKami", library.Problems);
     }
 
     [AvaloniaFact]
