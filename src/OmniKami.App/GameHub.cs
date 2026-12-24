@@ -29,12 +29,12 @@ public sealed class GameHub : IDisposable
     private readonly IEnumerable<GameFolder> _builtIn;
     private readonly string _savedPath;
     private readonly Dictionary<string, SavedGame> _saved;
-    private readonly Lock _lock = new();
+    private readonly Lock _lock = new(), _reloading = new();
     private readonly Dictionary<string, TrophyProgress> _marks = [];
     private readonly ConcurrentDictionary<string, string> _programs = [];
     private readonly ConcurrentQueue<string> _told = [];
     private IDisposable? _measuring;
-    private int _looks, _measureFailures;
+    private int _looks, _idle, _measureFailures;
     private RunningGame? _running;
     private bool _waiting = true; // for its game to be closed, perhaps since the last time the app was open
 
@@ -50,6 +50,8 @@ public sealed class GameHub : IDisposable
 
     /// <summary>A game was opened or closed. Raised from any thread.</summary>
     public event Action? ActiveChanged;
+    /// <summary>One was installed or removed.</summary>
+    public event Action? GamesChanged;
     /// <summary>New measurements, or something to tell the player. Raised from any thread.</summary>
     public event Action<LiveState>? Live;
     public event Action<string>? Message;
@@ -98,12 +100,18 @@ public sealed class GameHub : IDisposable
     /// <summary>Looks again for installed games and for game folders the player is trying.</summary>
     public void Reload()
     {
+        using var one = _reloading.EnterScope(); // or an older look could hide the game that was just added
         var catalog = GameCatalog.Load(_builtIn, GameFolder.InDirectory(Path.Combine(Handheld.DataFolder, "games")));
         // Of these only the program is known. Its folder is not the one of the game: there may be more of it above.
-        var added = _saved.Where(s => s.Value is { AddedName: not null, ExePath: not null })
-            .Select(s => new KnownGame(GameProfile.Generic(s.Value.AddedName!, GameWatcher.FileName(s.Value.ExePath!), null)));
+        KnownGame[] added;
+        lock (_lock)
+            added = [.. _saved.Where(s => s.Value is { AddedName: not null, ExePath: not null })
+                .Select(s => new KnownGame(GameProfile.Generic(s.Value.AddedName!, GameWatcher.FileName(s.Value.ExePath!), null)))];
         (Games, Errors) = ([.. KnownGame.From(catalog.Games, Handheld.SteamGames()), .. added], catalog.Errors);
     }
+
+    /// <summary>In Steam, or where it was seen running the last time.</summary>
+    public bool IsInstalled(KnownGame game) => game.Folder is not null || Saved(game.Profile.Id).ExePath is { } seen && File.Exists(seen);
 
     /// <summary>Adds a program that is running as a game.</summary>
     public KnownGame Add(Program program)
@@ -408,6 +416,16 @@ public sealed class GameHub : IDisposable
             }
         }
         if (changed) ActiveChanged?.Invoke();
+        // It is open for days, and games come and go. Without this a new one would not even be recognised.
+        else if (Active is null && ++_idle % 30 == 0) LookForGames();
+    }
+
+    private void LookForGames()
+    {
+        var before = Games;
+        try { Reload(); }
+        catch (Exception e) when (Trouble.Expected(e)) { return; } // Steam may be writing its files
+        if (!Games.Select(g => (g.Profile.Id, g.Folder)).SequenceEqual(before.Select(g => (g.Profile.Id, g.Folder)))) GamesChanged?.Invoke();
     }
 
     private void Begin(RunningGame running)

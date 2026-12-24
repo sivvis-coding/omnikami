@@ -21,6 +21,7 @@
             <Button Classes="main" Content="Actualizar" Command="{Binding InstallCommand}" IsVisible="{Binding !Busy}" HorizontalAlignment="Left" />
           </StackPanel>
         </Border>
+        <TextBlock Text="Aquí salen los juegos que tienes instalados. Los de Steam aparecen solos. Si el tuyo es de otra tienda, ábrelo y añádelo aquí abajo." TextWrapping="Wrap" IsVisible="{Binding !Games.Count}" />
         <ItemsControl ItemsSource="{Binding Games}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><v:Tiles Least="228" Gap="20" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>

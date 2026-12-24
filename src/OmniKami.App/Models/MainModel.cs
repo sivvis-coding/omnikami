@@ -5,16 +5,15 @@ using OmniKami.Windows;
 
 namespace OmniKami.App.Models;
 
-public sealed class GameTile(KnownGame game, bool open, bool installed, Pictures pictures)
+public sealed class GameTile(KnownGame game, bool open, Pictures pictures)
 {
     public KnownGame Game => game;
     public bool Open => open;
-    public bool Installed => installed;
     public string Name => Game.Profile.Name;
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
     /// <summary>Not looked for until the tile is on the screen. Null for games that have none: then the initial stays.</summary>
     public Task<Bitmap?> Picture => field ??= pictures.Of(game);
-    public string State => !Installed && !Open ? "No instalado" : Game.Profile.Tailored ? "Con ficha propia" : "";
+    public string State => Game.Profile.Tailored ? "Con ficha propia" : "";
 }
 
 public sealed record ProgramTile(Program Program)
@@ -38,8 +37,8 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
     public void Refresh()
     {
         ReportsText = hub.Reports.Pending().Count is > 0 and var noted ? $"Fallos apuntados: {noted}" : "";
-        Games = [.. hub.Games.Select(g => new GameTile(g, hub.Active?.Profile.Id == g.Profile.Id, g.Folder is not null || hub.Saved(g.Profile.Id).ExePath is not null, pictures))
-            .OrderByDescending(t => t.Open).ThenByDescending(t => t.Installed).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
+        Games = [.. hub.Games.Select(g => (Game: g, Open: hub.Active?.Profile.Id == g.Profile.Id)).Where(g => g.Open || hub.IsInstalled(g.Game)).Select(g => new GameTile(g.Game, g.Open, pictures))
+            .OrderByDescending(t => t.Open).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
         Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
     }
 
@@ -158,6 +157,7 @@ public sealed partial class MainModel : ObservableObject
         Library.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(LibraryModel.Choosing)) OnPropertyChanged(nameof(CanGoBack)); };
         Screen = Library;
         hub.ActiveChanged += () => onScreen(ActiveChanged);
+        hub.GamesChanged += () => onScreen(() => { if (Shown) Library.Refresh(); });
         hub.Live += s => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
         hub.Marked += id => onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
         hub.Message += m => onScreen(() => Say(m));
