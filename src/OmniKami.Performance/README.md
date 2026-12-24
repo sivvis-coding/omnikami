@@ -7,4 +7,4 @@ Turns frames into decisions: how the game runs, what limits it, which cap it can
   - `Proposals` says what can be changed and how it is now, checks what somebody asks for against that and the rules of `Advisor`, and puts it in words for the player. Another option of a game goes in `Option`, in `Names` and in the lists of the schemas, and the tests tell what is missing. Another one of the driver goes in `DriverState`, in the table of `Proposals` and in `Adlx`.
   - `Trial` compares how the game ran before a change and after, minute by minute: a difference counts when it is larger than those from one minute to the next. No verdict is better than a wrong one.
 - **Knows:** Games.
-- **Must not:** call Windows directly, or know about mods and trophies.
+- **Must not:** call Windows directly, or know about trophies or how a mod gets into a game. What a mod needs of its game comes in the game folder.

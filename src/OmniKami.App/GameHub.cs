@@ -34,8 +34,8 @@ public sealed class GameHub : IDisposable
     private readonly ConcurrentDictionary<string, string> _programs = [];
     private readonly ConcurrentQueue<string> _told = [];
     private IDisposable? _measuring;
-    private int _process, _looks, _measureFailures;
-    private string _program = ""; // of that process
+    private int _looks, _measureFailures;
+    private RunningGame? _running;
     private bool _waiting = true; // for its game to be closed, perhaps since the last time the app was open
 
     public IHandheld Handheld { get; }
@@ -45,7 +45,7 @@ public sealed class GameHub : IDisposable
     public IReadOnlyList<GameError> Errors { get; private set; } = [];
 
     /// <summary>The game that is open now.</summary>
-    public KnownGame? Active { get; private set; }
+    public KnownGame? Active => _running?.Game;
     public GameSession? Session { get; private set; }
 
     /// <summary>A game was opened or closed. Raised from any thread.</summary>
@@ -120,6 +120,7 @@ public sealed class GameHub : IDisposable
     {
         lock (_lock)
         {
+            if (Saved(id) == game) return; // a game that has just been opened needs the disk more
             SafeFile.Write(_savedPath, new Dictionary<string, SavedGame>(_saved) { [id] = game }); // if it cannot be, nothing has changed
             _saved[id] = game;
         }
@@ -171,9 +172,7 @@ public sealed class GameHub : IDisposable
         var own = Try(() => SettingsOf(game)?.Read()) ?? new Dictionary<Option, string>();
         var agreed = (saved.Restore ? Try(() => SettingsOf(game)?.Read(restored: true)) ?? own : own)
             .With(saved.Later).With(saved.Later is null ? null : game.Profile.Settings?.WithEveryChange);
-        // What was measured with another plan or another limit says less about this one, but more than a few seconds.
-        var stats = session is null ? Log.Read(game.Profile.Id) is [.., var last] ? last.Stats : FrameStats.Empty
-            : session.WithThis is { Seconds: >= 60 } enough ? enough : session.Overall;
+        var stats = session?.Going ?? (Log.Read(game.Profile.Id) is [.., var last] ? last.Stats : FrameStats.Empty);
         return new(game.Profile, stats, driver, agreed, plan, Handheld.Helpers(), Try(() => ModIds(game)) ?? [], own);
 
         T? Try<T>(Func<T?> read) where T : class
@@ -250,11 +249,8 @@ public sealed class GameHub : IDisposable
     public Outcome? Judge(KnownGame game) =>
         Saved(game.Profile.Id) is { Trial: { } trial, Later: null } && SessionOf(game)?.Lately() is { } lately ? trial.Judge(lately) : null;
 
-    /// <summary>The player is happy with the last change.</summary>
-    public void Keep(KnownGame game)
-    {
-        lock (_lock) if (Saved(game.Profile.Id) is { Trial: not null } saved) Save(game.Profile.Id, saved with { Trial = null });
-    }
+    /// <summary>The last change stays without being judged any more: the player is happy with it, or nobody could tell.</summary>
+    public void Keep(KnownGame game) { lock (_lock) Save(game.Profile.Id, Saved(game.Profile.Id) with { Trial = null }); }
 
     public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null } || SessionOf(game) is { Failed: not null }
         || !Saved(game.Profile.Id).Restore && SettingsOf(game)?.CanRestore == true || Active is null && Handheld.Driver?.Changed == true;
@@ -381,7 +377,7 @@ public sealed class GameHub : IDisposable
         var programs = Active is null ? Handheld.Programs().Where(p => p.HasWindow || p.InFront).ToArray() : [];
         lock (_lock)
         {
-            if (Active is null)
+            if (_running is not { } running)
             {
                 if (GameWatcher.Find(Games, programs) is { } found) Begin(found);
                 else
@@ -392,8 +388,8 @@ public sealed class GameHub : IDisposable
             }
             else
             {
-                var (open, front) = Handheld.Look(_process);
-                bool away = front?.Id != _process;
+                var (open, front) = Handheld.Look(running.ProcessId);
+                bool away = front?.Id != running.ProcessId;
                 // The first one to open may have been a launcher, or a game that is still there while another is played.
                 if (away && front is not null && GameWatcher.Find(Games, [front]) is { } played) { Stop(); Begin(played); }
                 else if (!open) Stop();
@@ -403,7 +399,7 @@ public sealed class GameHub : IDisposable
                     if (away) Session?.Away();
                     else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
                     // Nobody looks at a launcher for a minute, so this is the program that mods go beside.
-                    if (!away && ++_looks == 30 && Saved(Active.Profile.Id) is var saved && saved.ExePath != _program) Save(Active.Profile.Id, saved with { ExePath = _program });
+                    if (!away && ++_looks == 30) Save(running.Game.Profile.Id, Saved(running.Game.Profile.Id) with { ExePath = running.ExePath });
                 }
             }
         }
@@ -426,7 +422,7 @@ public sealed class GameHub : IDisposable
             }
         }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
-        (Active, _process, _program, _looks) = (running.Game, running.ProcessId, running.ExePath, 0);
+        (_running, _looks) = (running, 0);
         var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build) with { ModsByHand = byHand }, Handheld.RefreshHz());
         session.Changed += s => Live?.Invoke(s);
         Session = session;
@@ -438,8 +434,8 @@ public sealed class GameHub : IDisposable
     /// <summary>Starts measuring the open game if Windows allows it.</summary>
     private void StartMeasuring()
     {
-        if (Session is not { } session || _measuring is not null || Handheld.Permission() != Permission.Granted) return;
-        try { _measuring = Handheld.Measure(_process, session.Add, why => MeasuringStopped(session, why)); }
+        if (Session is not { } session || _running is not { } running || _measuring is not null || Handheld.Permission() != Permission.Granted) return;
+        try { _measuring = Handheld.Measure(running.ProcessId, session.Add, why => MeasuringStopped(session, why)); }
         catch (Exception e) when (Trouble.Expected(e))
         {
             _measureFailures++;
@@ -466,7 +462,7 @@ public sealed class GameHub : IDisposable
         _measuring = null;
         try { Session?.End(); }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"No he podido dejar el driver como estaba. {Trouble.Text(e)}"); }
-        (Active, Session, _waiting) = (null, null, true);
+        (_running, Session, _waiting) = (null, null, true);
     }
 
     private void TryRestoreDriver()

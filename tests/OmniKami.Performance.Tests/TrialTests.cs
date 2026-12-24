@@ -97,9 +97,11 @@ public class TrialTests
         var said = Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = now })!;
         Assert.Equal((true, "No puedo compararlo"), (said.Good, said.Title)); // nothing to take back because of this
         Assert.StartsWith($"{why} Eso cuenta más que el cambio.\nAntes: 48 FPS", said.Text);
-        // What makes little difference, or none, does not get in the way.
-        Assert.Equal("No ha mejorado", Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = Usual with { SleptSinceBoot = true, FreeMemoryMb = 900, GameMods = ["Otro", "Mod"], ModsByHand = null } })!.Title);
     }
+
+    [Fact]
+    public void What_makes_little_difference_or_none_does_not_get_in_the_way() => Assert.Equal("No ha mejorado",
+        Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = Usual with { SleptSinceBoot = true, FreeMemoryMb = 900, GameMods = ["Otro", "Mod"], ModsByHand = null } })!.Title);
 
     [Fact]
     public void Plugged_in_again_is_also_another_machine() =>

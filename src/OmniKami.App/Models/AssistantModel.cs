@@ -237,7 +237,7 @@ public sealed partial class AssistantModel : ObservableObject
             _onScreen(() =>
             {
                 if (!Thinking || stop.IsCancellationRequested) return;
-                if (!changes.SequenceEqual(Changes)) Changes = changes;
+                Changes = changes;
                 if (answer.Text.Length > 0) (_last, Text) = (Answered(words, answer.Text), answer.Text);
             });
         }

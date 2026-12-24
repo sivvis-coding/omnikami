@@ -75,10 +75,11 @@ public class AssistantTests
         using var s = There();
         string read = "";
         s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering(Answer); };
-        s.Handheld.Voice.Speed = 5;
+        using var understand = new ManualResetEventSlim();
+        s.Handheld.Voice.Thinking = understand.Wait;
         s.Press(Pad.A);
         s.Until(() => s.Handheld.Claudes == 1 && s.Voice.Title == "Te escucho"); // it wakes up meanwhile
-        s.Handheld.Voice.Speed = 50;
+        understand.Set();
         s.Until(() => It(s).Talking);
         Assert.Equal(("«¿Por qué va a tirones?»", "Callar"), (It(s).Title, It(s).Main.Text));
         s.Until(() => Answered(s));

@@ -37,6 +37,8 @@ public sealed class DemoHandheld : IHandheld
     public Permission Allowed { get; set; } = Windows.Permission.Granted;
     /// <summary>FPS that the pretend game can reach.</summary>
     public double Capable { get; set; } = 48;
+    /// <summary>It plays by itself, a second each second. If not, only what <see cref="Play"/> gives counts, however slow the machine is.</summary>
+    public bool ByItself { get; init; }
     public bool OnBattery { get; set; }
 
     private readonly bool _ownFolder;
@@ -54,7 +56,7 @@ public sealed class DemoHandheld : IHandheld
     /// <summary>With a few games, one of them open.</summary>
     public static DemoHandheld Sample()
     {
-        var d = new DemoHandheld();
+        var d = new DemoHandheld { ByItself = true };
         d.Pictures = new SteamPictures(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, Path.Combine(d.DataFolder, "pictures"), null).Find;
         var games = GameCatalog.Load(GameHub.BuiltInGames()).Games.Where(g => g.SteamAppId is not null).OrderByDescending(g => g.Mods.Count).ToArray();
         foreach (var g in games) d.Library.Add(new(g.SteamAppId!.Value, g.Name, Path.Combine(d.DataFolder, g.Id), null));
@@ -256,8 +258,7 @@ public sealed class DemoHandheld : IHandheld
     {
         TimesMeasured++;
         (Measured, BreakMeasuring) = (process, stopped);
-        var timer = new Timer(_ => { foreach (var f in Play(1)) frame(f); }, null, 1000, 1000);
-        return timer;
+        return new Timer(_ => { foreach (var f in Play(1)) frame(f); }, null, ByItself ? 1000 : Timeout.Infinite, 1000);
     }
 
     public void Dispose()

@@ -105,6 +105,9 @@ public sealed class GameSession
     /// <summary>The player is looking at something else: what was being measured is not play.</summary>
     public void Away() { lock (_lock) _windows.Clear(); }
 
+    /// <summary>How it goes now. What was measured with another plan or another limit says less about this one, but more than a few seconds.</summary>
+    public FrameStats Going => WithThis is { Seconds: >= 60 } enough ? enough : Overall;
+
     /// <summary>Everything measured so far, as one.</summary>
     public FrameStats Overall { get { lock (_lock) return FrameStats.Combine([.. _history.Select(w => w.Stats)]); } }
 
@@ -156,7 +159,7 @@ public sealed class GameSession
     {
         lock (_lock)
         {
-            var all = FrameStats.Combine([.. _history.Select(w => w.Stats)]);
+            var all = Overall;
             return new(_game, _start, all.Seconds / 60, _plan.Target, _keeper.Cap, all, _conditions());
         }
     }

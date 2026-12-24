@@ -69,6 +69,18 @@ public class WatchTests
     }
 
     [AvaloniaFact]
+    public void Opening_a_game_again_writes_nothing()
+    {
+        using var s = new Stage();
+        var saved = Path.Combine(s.Handheld.DataFolder, "games.json");
+        s.StartGame("Full");
+        s.CloseGame();
+        File.Delete(saved);
+        s.StartGame("Full");
+        Assert.False(File.Exists(saved));
+    }
+
+    [AvaloniaFact]
     public void A_launcher_gives_way_to_the_game_that_it_opens()
     {
         using var s = new Stage();

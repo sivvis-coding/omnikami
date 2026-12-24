@@ -621,7 +621,7 @@ public class TuningTests
     }
 
     [AvaloniaFact]
-    public void Nor_because_of_what_is_picked_on_the_other_tab()
+    public void What_somebody_else_has_turned_off_is_not_turned_on_by_what_is_picked_on_the_FPS_tab()
     {
         using var s = Playing(claude: true);
         Proposes(s, """{"para":"imagen","ris":"50"}""");

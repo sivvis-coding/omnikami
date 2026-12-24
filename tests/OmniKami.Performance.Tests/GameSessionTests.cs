@@ -260,7 +260,7 @@ public class GameSessionTests
     }
 
     [Fact]
-    public void Nothing_to_put_back_is_not_a_problem() => new DriverGuard(_amd, Path.Combine(_dir, "nowhere", "undo.json")).Restore();
+    public void Nothing_to_put_back_is_not_a_problem() => Assert.True(new DriverGuard(_amd, Path.Combine(_dir, "nowhere", "undo.json")).Restore());
 
     [Fact]
     public void Without_a_place_for_the_way_back_the_driver_is_left_alone()

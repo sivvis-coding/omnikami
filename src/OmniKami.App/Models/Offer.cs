@@ -15,7 +15,7 @@ public sealed class Offer(GameHub hub, Tuning tuning, Action<string> say, KnownG
     private Proposal? _proposal;
 
     public IReadOnlyList<string> Choices => _now is null ? [] : Proposals.Choices(_now);
-    public IReadOnlyList<Changes> Changes => _proposal is null ? [] : tuning.ChangesOf(game!, _proposal, _now!);
+    public IReadOnlyList<Changes> Changes { get; private set; } = [];
 
     /// <summary>It may propose something else half way: if the connection is lost, it begins again.</summary>
     /// <exception cref="AssistantException">It is something that cannot be.</exception>
@@ -25,6 +25,7 @@ public sealed class Offer(GameHub hub, Tuning tuning, Action<string> say, KnownG
         _asked = answer.Proposed;
         try { _proposal = _asked is null || _now is null ? null : Proposals.Read(_asked, _now); }
         catch (ProposalException e) { throw new AssistantException($"Claude quería un cambio que no puede ser, así que no he tocado nada. {e.Message}"); }
+        Changes = _proposal is null ? [] : tuning.ChangesOf(game!, _proposal, _now!); // here and not for each word: it goes to the disk
     }
 
     /// <param name="left">For whoever wants to say something else instead.</param>
