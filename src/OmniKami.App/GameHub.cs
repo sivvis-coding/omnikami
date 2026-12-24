@@ -191,7 +191,7 @@ public sealed class GameHub : IDisposable
             {
                 Plan = proposal.Plan,
                 Before = SameLimit(before, proposal.Plan) ? null : before,
-                Later = proposal.Set.Count == 0 ? saved.Later : (saved.Later ?? new Dictionary<Option, string>()).With(proposal.Set),
+                Later = proposal.Set.Count == 0 ? saved.Later : saved.Later.With(proposal.Set),
                 Trial = Trial.Of(proposal, now, session?.Lately(), saved.Trial),
             });
             if (proposal.Plan != saved.Plan) session?.SetPlan(proposal.Plan, limit: false);
@@ -209,7 +209,6 @@ public sealed class GameHub : IDisposable
             bool driver = Saved(game.Profile.Id).Plan != before.Plan || session.Failed is not null; // or it did not obey the last time
             Save(game.Profile.Id, before);
             if (driver) session.SetPlan(before.Plan, limit: false, back: true);
-            _waiting = true;
         }
     }
 
@@ -222,8 +221,8 @@ public sealed class GameHub : IDisposable
             if (saved.Trial is not { } trial) return;
             Return(game, saved with
             {
-                Plan = trial.Plan, Before = saved.Before is { } before && !SameLimit(before, trial.Plan) ? before : null,
-                Later = trial.Set.Count > 0 ? trial.Set : null, Trial = null,
+                Plan = trial.OldPlan, Before = saved.Before is { } before && !SameLimit(before, trial.OldPlan) ? before : null,
+                Later = trial.OldSet.Count > 0 ? trial.OldSet : null, Trial = null,
             });
         }
     }
@@ -271,9 +270,9 @@ public sealed class GameHub : IDisposable
         _waiting = false;
         foreach (var game in Games)
         {
-            if (Saved(game.Profile.Id) is not { } saved || saved is { Restore: false, Later: null }) continue;
+            var (id, name, saved) = (game.Profile.Id, game.Profile.Name, Saved(game.Profile.Id));
+            if (saved is { Restore: false, Later: null }) continue;
             if (IsOpen(game)) { _waiting = true; continue; } // out of sight, or nobody would be asking
-            var (id, name) = (game.Profile.Id, game.Profile.Name);
             try
             {
                 if (SettingsOf(game) is not { } settings) throw new SettingsException("No encuentro dónde los guarda.");

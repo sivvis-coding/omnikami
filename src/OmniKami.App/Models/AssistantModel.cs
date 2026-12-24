@@ -197,12 +197,7 @@ public sealed partial class AssistantModel : ObservableObject
         var ready = Channel.CreateUnbounded<string>();
         var sentences = new Sentences();
         var talking = Task.CompletedTask;
-        var words = "";
-        KnownGame? game = null;
-        SavedGame? saved = null;
-        Situation? now = null;
-        Proposal? proposal = null;
-        IReadOnlyDictionary<string, string>? asked = null; // to change, as Claude has written it
+        var (words, offer) = ("", _tuning.Offer(null));
         try
         {
             var answer = await _conversation.Ask(Listen, SoFar, _choice.Apart, stop);
@@ -211,14 +206,11 @@ public sealed partial class AssistantModel : ObservableObject
             {
                 if (_conversation.Extra && !_extra) _say("Has gastado lo de tu plan. Claude sigue porque tienes activado el uso extra, que se paga aparte.");
                 _extra = _conversation.Extra;
-                Check(answer);
-                var mind = answer.Proposed is null ? "" : now is null ? "Para cambiar algo, abre antes el juego." : proposal is null ? "Ya está todo así: no hay nada que cambiar." : Proposals.Mind(proposal, now);
-                if (proposal is not null && !_hub.Stands(game!, saved!)) (proposal, mind) = (null, "Pero el juego ya no está como cuando me lo has pedido, así que no lo cambio. Pídemelo otra vez.");
-                var text = $"{answer.Text}\n\n{mind}".Trim();
+                var (text, agree) = offer.End(answer, $"«{words}»", _speak);
                 foreach (var sentence in sentences.Next(text, whole: true)) ready.Writer.TryWrite(sentence);
                 ready.Writer.Complete();
                 Thinking = false;
-                _last = proposal is null ? Answered(words, text) : _tuning.Agree(game!, $"«{words}»", text, proposal, now!, _speak);
+                _last = agree ?? Answered(words, text);
             }
             Rest();
             await talking;
@@ -229,35 +221,25 @@ public sealed partial class AssistantModel : ObservableObject
         async Task<Question?> Listen()
         {
             if (await hear(stop) is not { } said) return null;
-            (words, game) = (said, _game()?.Game);
-            if (game is not null) (saved, now) = (_hub.Saved(game.Profile.Id), _hub.SituationOf(game, _say));
+            (words, offer) = (said, _tuning.Offer(_game()?.Game));
             (_last, Thinking) = (Answered(words, ""), true);
             Show(new($"«{words}»", "Pensando…", new("Parar", () => GiveUp())));
             talking = Say(ready.Reader.ReadAllAsync(stop), Aloud(stop));
-            var facts = Facts.Of(_game(), saved);
-            return new(words, more is null ? facts : [.. facts, more], now is null ? [] : Proposals.Choices(now));
+            var facts = Facts.Of(_game(), offer.Saved);
+            return new(words, more is null ? facts : [.. facts, more], offer.Choices);
         }
 
         void SoFar(Answer answer)
         {
-            Check(answer); // not a word of it is told before knowing that it can be done
+            offer.Check(answer); // it is asked to propose first, so that not a word is told before knowing that it can be done
             foreach (var sentence in sentences.Next(answer.Text, whole: false)) ready.Writer.TryWrite(sentence);
-            var changes = proposal is null ? [] : _tuning.ChangesOf(game!, proposal, now!);
+            var changes = offer.Changes;
             _onScreen(() =>
             {
                 if (!Thinking || stop.IsCancellationRequested) return;
                 if (!changes.SequenceEqual(Changes)) Changes = changes;
                 if (answer.Text.Length > 0) (_last, Text) = (Answered(words, answer.Text), answer.Text);
             });
-        }
-
-        // It may propose something else half way: if the connection is lost, it begins again.
-        void Check(Answer answer)
-        {
-            if (answer.Proposed is { } it ? asked is not null && it.SequenceEqual(asked) : asked is null) return;
-            asked = answer.Proposed;
-            try { proposal = asked is null || now is null ? null : Proposals.Read(asked, now); }
-            catch (ProposalException e) { throw new AssistantException($"Claude quería un cambio que no puede ser, así que no he tocado nada. {e.Message}"); }
         }
     }
 

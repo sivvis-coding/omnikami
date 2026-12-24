@@ -11,26 +11,26 @@ public sealed record Stretch(IReadOnlyList<FrameStats> Minutes, int? Wanted, int
 /// <summary>A change that has been made to see if it helps, or several that nobody has judged in between.</summary>
 /// <param name="Before">How it ran until then.</param>
 /// <param name="What">What has changed, for the player.</param>
-/// <param name="Plan">To take it back: how the limit and the driver were,</param>
-/// <param name="Set">and the options of the game that have changed.</param>
-public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What, GamePlan Plan, IReadOnlyDictionary<Option, string> Set)
+/// <param name="OldPlan">To take it back: how the limit and the driver were,</param>
+/// <param name="OldSet">and the options of the game that have changed.</param>
+public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What, GamePlan OldPlan, IReadOnlyDictionary<Option, string> OldSet)
 {
     /// <summary>Minutes of play that it takes to tell, before and after.</summary>
     public const int Enough = 3;
     private const int AtMost = 10; // the last ones are the most alike
 
-    /// <summary>
-    /// Null if measuring cannot tell: it is not to go better, there was not enough before, or it is about generated frames, which
-    /// look smoother while the game itself runs a little worse.
-    /// </summary>
+    /// <summary>Whether measuring says anything about it. Generated frames look smoother while the game itself runs a little worse.</summary>
+    public static bool CanTell(Proposal proposal, Situation now) => proposal.Goal != Goal.Other && Advisor.Generates(now) == Advisor.Generates(proposal.On(now));
+
+    /// <summary>Null if there would be no telling whether it has helped, or there was not enough play before.</summary>
     /// <param name="measured">With the plan there is now.</param>
     /// <param name="earlier">A change that nobody has judged yet. From now on they are judged together.</param>
     public static Trial? Of(Proposal proposal, Situation now, Stretch? measured, Trial? earlier = null)
     {
-        if ((earlier?.Before ?? measured) is not { } before || proposal.Goal == Goal.Other || before.Minutes.Count < Enough || Advisor.Generates(now) != Advisor.Generates(proposal.On(now))) return null;
+        if ((earlier?.Before ?? measured) is not { } before || before.Minutes.Count < Enough || !CanTell(proposal, now)) return null;
         var (atOnce, later) = Proposals.Changes(proposal, now);
         var set = proposal.Set.Keys.Where(now.Settings.ContainsKey).ToDictionary(o => o, o => now.Settings[o]);
-        return new(proposal.Goal, before with { Minutes = [.. before.Minutes.TakeLast(AtMost)] }, [.. earlier?.What ?? [], .. atOnce, .. later], earlier?.Plan ?? now.Plan, set.With(earlier?.Set));
+        return new(proposal.Goal, before with { Minutes = [.. before.Minutes.TakeLast(AtMost)] }, [.. earlier?.What ?? [], .. atOnce, .. later], earlier?.OldPlan ?? now.Plan, set.With(earlier?.OldSet));
     }
 
     /// <returns>Null while there is not enough to tell.</returns>

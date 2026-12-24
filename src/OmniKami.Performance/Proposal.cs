@@ -189,9 +189,9 @@ public static class Proposals
 public static class Changing
 {
     /// <summary>The same options with some of them changed.</summary>
-    public static Dictionary<Option, string> With(this IReadOnlyDictionary<Option, string> all, IReadOnlyDictionary<Option, string>? changes)
+    public static Dictionary<Option, string> With(this IReadOnlyDictionary<Option, string>? all, IReadOnlyDictionary<Option, string>? changes)
     {
-        var result = new Dictionary<Option, string>(all);
+        var result = new Dictionary<Option, string>(all ?? new Dictionary<Option, string>());
         foreach (var (option, value) in changes ?? new Dictionary<Option, string>()) result[option] = value;
         return result;
     }

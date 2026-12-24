@@ -135,18 +135,18 @@ public class TrialTests
     public void Knows_what_has_changed_and_how_it_was()
     {
         var one = Trial.Of(Change(new(40), (Option.MotionBlur, "0")), Now, Before)!;
-        Assert.Equal((Goal.Smoothness, Now.Plan), (one.Goal, one.Plan));
+        Assert.Equal((Goal.Smoothness, Now.Plan), (one.Goal, one.OldPlan));
         Assert.Equal(Before.Minutes, one.Before.Minutes);
         Assert.Equal(["Límite de FPS: 60 → 40", "Desenfoque de movimiento: sí → no"], one.What);
-        Assert.Equal("1", Assert.Single(one.Set).Value);
+        Assert.Equal("1", Assert.Single(one.OldSet).Value);
 
         // Another one before anybody has judged it: they go back together, to how it was at the beginning.
         var later = Now.At(40) with { Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.MotionBlur] = "0" }) };
         var both = Trial.Of(Change(new(30), (Option.MotionBlur, "1"), (Option.RenderScaleMin, "50")), later, Ran(40, 38, 0), one)!;
-        Assert.Equal(Now.Plan, both.Plan);
+        Assert.Equal(Now.Plan, both.OldPlan);
         Assert.Equal(Before.Minutes, both.Before.Minutes);
         Assert.Equal(4 + 1, both.What.Count);
-        Assert.Equal([(Option.MotionBlur, "1"), (Option.RenderScaleMin, "25")], both.Set.OrderBy(o => o.Value).Select(o => (o.Key, o.Value)));
+        Assert.Equal([(Option.MotionBlur, "1"), (Option.RenderScaleMin, "25")], both.OldSet.OrderBy(o => o.Value).Select(o => (o.Key, o.Value)));
     }
 
     private static readonly GameProfile Game = GameProfile.Generic("G", "g.exe", null) with

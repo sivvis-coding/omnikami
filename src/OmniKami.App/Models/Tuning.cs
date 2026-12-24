@@ -43,6 +43,10 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
         return [.. new Changes[] { new("Al momento", string.Join('\n', atOnce)), new($"Al cerrar el juego, en {file}", string.Join('\n', later)) }.Where(c => c.What.Length > 0)];
     }
 
+    /// <summary>What Claude is going to propose, for the game as it is now.</summary>
+    /// <param name="game">Null if none is open.</param>
+    public Offer Offer(KnownGame? game) => new(hub, this, say, game);
+
     /// <summary>Whether the last change has helped. Null while it cannot be told.</summary>
     public Page? Verdict(KnownGame game)
     {
@@ -51,7 +55,7 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
         var back = To(game, "Deshacer", () =>
         {
             hub.TakeBack(game);
-            return Back(game, outcome.Title, "Vuelve a estar como antes de ese cambio." + (trial.Set.Count > 0 ? " Los gráficos del juego, en cuanto lo cierres." : ""));
+            return Back(game, outcome.Title, "Vuelve a estar como antes de ese cambio." + (trial.OldSet.Count > 0 ? " Los gráficos del juego, en cuanto lo cierres." : ""));
         });
         return new(outcome.Title, outcome.Text, outcome.Good ? keep : back, outcome.Good ? back : keep, Changes: [new("Lo que cambiaste", string.Join('\n', trial.What))], Stands: Stands(game));
     }

@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../OmniKami.Games/OmniKami.Games.csproj" />
-    <InternalsVisibleTo Include="OmniKami.Performance.Tests" />
   </ItemGroup>
 </Project>
