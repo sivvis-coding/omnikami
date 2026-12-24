@@ -120,6 +120,16 @@ public class TuningTests
     }
 
     [AvaloniaFact]
+    public void No_limit_is_remembered_although_there_was_none_of_ours()
+    {
+        using var s = Playing();
+        var game = s.Hub.Games.First(g => g.Profile.Id == s.Hub.Active!.Profile.Id);
+        s.Hub.SetPlan(game, new());
+        Say(s, "Sin límite");
+        Assert.Equal(("Sin límite de FPS.", true, false), (It(s).Text, s.Hub.Saved(game.Profile.Id).Plan.Free, s.Handheld.Amd.State.Cap!.Value.On));
+    }
+
+    [AvaloniaFact]
     public void Says_so_when_the_driver_does_not_obey()
     {
         using var s = Playing();

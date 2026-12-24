@@ -418,6 +418,16 @@ public class GameSessionTests : InFolder
         Assert.Equal(new Setting(true, 45), _amd.Now.Cap);
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public void Going_back_to_not_having_asked_brings_it_back(bool limit)
+    {
+        _amd.Now = _amd.Now with { Cap = new(true, 60) };
+        var s = Session(new(40));
+        Assert.Equal(new Setting(true, 40), _amd.Now.Cap);
+        s.SetPlan(new(), limit, back: true);
+        Assert.Equal((new Setting(true, 60), 60, false), (_amd.Now.Cap!.Value, s.State.Cap, s.Limits));
+    }
+
     [Fact]
     public void What_was_left_by_a_crash_is_not_taken_for_theirs()
     {
@@ -438,6 +448,15 @@ public class GameSessionTests : InFolder
         Assert.Equal(30, _amd.Now.Cap!.Value.Value);
         s.OnScreen(120);
         Assert.Equal(60, _amd.Now.Cap!.Value.Value);
+    }
+
+    [Fact]
+    public void Another_screen_is_no_reason_to_touch_the_limit_of_somebody_else()
+    {
+        var s = Session(new(40));
+        _amd.Now = _amd.Now with { Cap = new(true, 30) }; // and nothing is being measured
+        s.OnScreen(60);
+        Assert.Equal((new Setting(true, 30), false), (_amd.Now.Cap!.Value, s.Limits));
     }
 
     [Fact]

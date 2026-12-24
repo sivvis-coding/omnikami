@@ -99,6 +99,7 @@ public sealed class GameSession
         lock (_lock)
         {
             if (_ended || refreshHz == _refreshHz) return;
+            NoticeOthers(); // without permission to measure nobody else looks
             (_refreshHz, _keeper) = (refreshHz, new(_plan.Target, refreshHz));
             if (_plan.Target is not null && _limiter == Limiter.Us) Apply(new());
         }
@@ -233,7 +234,7 @@ public sealed class GameSession
         try
         {
             if (back && (_back = _driver?.Restore() == false)) _message = _failed = "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el juego.";
-            if (!_begun && _plan is { Target: null, Free: false } && !_back && _driver?.ReadCap() is { On: true }) _limiter = Limiter.Another; // nobody has asked for it to go
+            if ((back || !_begun) && _plan is { Target: null, Free: false } && !_back && _driver?.ReadCap() is { On: true }) _limiter = Limiter.Another; // nobody has asked for it to go
             _begun = true;
             _driver?.Write(_limiter == Limiter.Us ? options with { Cap = CapFor(_keeper.Cap) } : options);
         }

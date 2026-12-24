@@ -69,7 +69,7 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
         var (ask, done) = fps is { } to ? ($"¿Límite a {to}?", $"Límite a {to}.") : ("¿Sin límite de FPS?", "Sin límite de FPS.");
         if (Proposals.Limit(fps, now) is { } proposal)
             return proposal.Set.Count > 0 ? Agree(game, title, $"{ask} {Proposals.Mind(proposal, now)}", proposal, now) : Carry(game, title, proposal, now, done);
-        hub.SetPlan(game, now.Plan); // that is the one there was, but it may have been lowered since, or changed by somebody else
+        hub.SetPlan(game, now.Plan.At(fps)); // that is the one there was, but it may have been lowered since, or changed by somebody else
         return Done(title, Failed ?? done);
     }
 
