@@ -1,0 +1,76 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "path-of-exile-2",
+  "name": "Path of Exile 2",
+  "exe": "PathOfExileSteam.exe",
+  "steamAppId": 2694490,
+  "antiCheat": "present",
+  "otherVersions": [
+    { "exe": "PathOfExile.exe" },
+    { "exe": "PathOfExile_KG.exe" }
+  ],
+  "alwaysHas": ["upscaler"],
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Elige FSR en los gráficos del juego",
+        "why": "Desde la versión 1.0, el juego trae FSR 4.1 para gráficas AMD, como la de tu consola. Si tienes puesto NIS, cámbialo: en las consolas portátiles se veía muy mal.",
+        "source": "https://pathofexile2.com/community/post/683"
+      },
+      {
+        "title": "Apaga la resolución dinámica",
+        "why": "Cuando faltan FPS baja la resolución de todo, también la de los textos, y cuesta leerlos. Si al apagarla va peor, baja antes otros gráficos.",
+        "source": "https://poe2path.com/guides/poe2-steam-deck-guide/"
+      },
+      {
+        "title": "Juega a 1080p",
+        "why": "Si lo tenías a 720p, ahora te sobran FPS para subirlo. En la primera ROG Ally costaba entre 10 y 15 FPS de media.",
+        "when": {
+          "realFpsAtLeast": 60
+        },
+        "source": "https://www.rpgsite.net/feature/16659-path-exile-2-steam-deck-recommended-settings-asus-rog-ally-gameplay-impressions"
+      },
+      {
+        "title": "No instales OptiScaler ni ReShade",
+        "why": "Este juego es en línea y sus normas prohíben modificarlo. Hay jugadores que cuentan que, al usar OptiScaler, el juego les avisó de que podían perder la cuenta. Para tener FSR 4.1 ya no hace falta.",
+        "source": "https://www.pathofexile.com/forum/view-thread/3786781"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Espera un poco al entrar en una zona nueva",
+        "why": "Los tirones son normales justo después de cargar y luego se calman. Deja que pasen antes de meterte en un combate.",
+        "source": "https://www.rpgsite.net/feature/16659-path-exile-2-steam-deck-recommended-settings-asus-rog-ally-gameplay-impressions"
+      },
+      {
+        "title": "Comprueba dos opciones del juego",
+        "why": "Deja encendidas las que en inglés se llaman Engine Multithreading y Dynamic Culling. Una reparte el trabajo entre los núcleos del procesador y la otra quita efectos cuando hay demasiados.",
+        "source": "https://www.rpgsite.net/feature/16659-path-exile-2-steam-deck-recommended-settings-asus-rog-ally-gameplay-impressions"
+      },
+      {
+        "title": "Prueba con 40 FPS",
+        "why": "Un límite que se cumple siempre se nota más suave que unos FPS que suben y bajan entre 50 y 60.",
+        "when": {
+          "realFpsBelow": 60
+        },
+        "source": "https://poe2path.com/guides/poe2-steam-deck-guide/"
+      },
+      {
+        "title": "Deja la iluminación solo con sombras",
+        "why": "En los gráficos del juego, quita la iluminación global y baja las sombras. Es lo que se recomienda en Steam Deck, junto con casi todo lo demás al mínimo.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://www.rpgsite.net/feature/16659-path-exile-2-steam-deck-recommended-settings-asus-rog-ally-gameplay-impressions"
+      },
+      {
+        "title": "Como último recurso, resolución dinámica",
+        "why": "Los creadores del juego la recomiendan cuando lo que frena es la gráfica. A cambio, la imagen se ve peor en los combates con muchos efectos.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://www.pathofexile.com/forum/view-thread/3883495"
+      }
+    ]
+  }
+}

@@ -1,0 +1,372 @@
+{
+  "$schema": "../../schemas/trophies.schema.json",
+  "trophies": {
+    "001": {
+      "name": "You're More Than a Weapon",
+      "how": "Sigue el prólogo hasta que un desconocido te da el primer receptáculo, Harros, con su arma y su arma auxiliar. Es parte de la historia: sale solo.",
+      "when": "Prólogo",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p1.php"
+    },
+    "002": {
+      "name": "Mid Summer?",
+      "how": "En el pueblo del principio, antes de conseguir tu primer receptáculo, párate a hablar con Caléndula, junto al grupo de la hoguera, y deja que te ponga la corona de flores. Nadie te obliga a hacerlo y es fácil pasar de largo. El prólogo no se repite en Nueva partida +: si se te escapa, tendrás que empezar otra partida.",
+      "when": "Prólogo, nada más empezar",
+      "missable": true,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p1.php"
+    },
+    "003": {
+      "name": "Home at Last",
+      "how": "Termina el prólogo y sigue el camino hasta Fortuétano, tu base. Es parte de la historia: sale solo.",
+      "when": "Historia, después del prólogo",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p2.php"
+    },
+    "004": {
+      "name": "Haunting Times",
+      "how": "El recuerdo que ves al conseguir un receptáculo no cuenta. Habla con Zhirelle en Fortuétano, entra en «Vínculo de receptáculo», gasta vestigios para subir el vínculo y mira el recuerdo que se abre.",
+      "when": "Al tener tus primeros vestigios",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_receptaculos.php"
+    },
+    "005": {
+      "name": "Deep Cuts",
+      "how": "El hacha y la daga están en el Santuario de las pruebas, cerca de la almenara del Pueblo de las setas. La llave cuelga de una estatua que aparece al cruzar el arco norte de la gran pira, mirando al fuego. Dentro, camina de espaldas sin dejar de mirar a la estatua para atravesar la pared falsa.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-weapon-locations/"
+    },
+    "006": {
+      "name": "Big Boi",
+      "how": "Está en la Prisión del Mártir. Desde la almenara Arboleda de Penumbra ve al noroeste y entra por el hueco del muro, en la esquina nordeste del castillo. Dentro, examina el objeto del fondo, rompe el candado de la celda y vence a los enemigos de la sala.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p8.php"
+    },
+    "007": {
+      "name": "Point Taken",
+      "how": "Es el premio por vencer a las Hermanas gemelas, al final de la almenara Puerta de la hermana, en la zona Refugio de la hermana.",
+      "when": "Mammon",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-weapon-locations/"
+    },
+    "008": {
+      "name": "Like Clockwork",
+      "how": "Vence dos veces a Sariel el Infinito: primero en la plaza de Los escalones silenciosos y después en la mazmorra a la que huye. En el segundo combate, rompe las cuatro lápidas para que no pueda revivir.",
+      "when": "Mammon, Los escalones silenciosos",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-weapon-locations/"
+    },
+    "009": {
+      "name": "Stop - Hammer Time",
+      "how": "Baja en el elevador de los Arrabales desiertos hasta las Minas de obsidianita y vence al Profeta de infinidades profanas. El martillo es el premio.",
+      "when": "Mammon, Arrabales desiertos",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p21.php"
+    },
+    "010": {
+      "name": "Dual Wielding",
+      "how": "Sube hasta arriba de la Torre olvidada, al nordeste de Los escalones silenciosos, y cruza el puente. Déjate caer por el bordillo y pulsa el botón que abre el portón: el arma está dentro, con un enemigo delante.",
+      "when": "Mammon, Torre olvidada",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p32.php"
+    },
+    "011": {
+      "name": "Cut You Down to Size",
+      "how": "Está al final de La cripta del rey, una cueva de los Acantilados de Cumbre Negra. El camino es único, pero está lleno de trampas y al fondo te espera un caballero.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p11.php"
+    },
+    "012": {
+      "name": "Spiked",
+      "how": "Está en la Cámara de la realización, la mazmorra donde vences a Sariel por segunda vez. Después del combate sube las escaleras: el arma está junto a la salida.",
+      "when": "Mammon, Los escalones silenciosos",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p31.php"
+    },
+    "013": {
+      "name": "Old Painless",
+      "how": "Está en la Caverna Pozonegro, a la que se entra por la parte baja de la Fortaleza del Castigador. La encuentras en el suelo, en la primera zona con luz.",
+      "when": "Mammon, Fortaleza del Castigador",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-sidearm-locations/"
+    },
+    "014": {
+      "name": "Beautiful Baby",
+      "how": "Está en la Almenara venerada, una mazmorra del Refugio de la hermana. Un foco de luz gira y te hace daño si te ve: espera a cubierto, avanza cuando pase, siempre por la derecha, y rompe el pilar del que sale la luz.",
+      "when": "Mammon, Refugio de la hermana",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p33.php"
+    },
+    "015": {
+      "name": "Speared",
+      "how": "Es el premio por vencer al Guardián esclavizado. Desde la almenara Puerta de Mammon, sube las primeras escaleras hacia el noroeste y rodea el edificio en el sentido de las agujas del reloj hasta la entrada de su mazmorra.",
+      "when": "Mammon, Puerta de Mammon",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-sidearm-locations/"
+    },
+    "016": {
+      "name": "Chop Chop",
+      "how": "Está en el Escondite destruido, la cueva que hay donde peleas contra el Litópodo con maldición de sangre, al sur de la almenara Arboleda de Penumbra. Al fondo, pasa por la grieta hasta la última sala.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p8.php"
+    },
+    "017": {
+      "name": "Old School",
+      "how": "Está en la mazmorra Pueblo inundado, cerca de la almenara Paso de Cumbre Negra. Sube por los tejados hasta la parte de atrás de una casa, coge la Llave húmeda de una caja y abre con ella el edificio del centro.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p9.php"
+    },
+    "018": {
+      "name": "Bring My Ova Back to Me",
+      "how": "Los 196 óvulos se consiguen purificando almenaras; no hay ninguno escondido. En septiembre de 2026 sus autores reconocieron un fallo en este logro: juega con la última versión y no empieces Nueva partida + hasta tenerlo.",
+      "when": "Al purificar todas las almenaras",
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-beacon-locations/"
+    },
+    "019": {
+      "name": "Heavy Metal",
+      "how": "El laúd está en el escenario de la Taberna del Lobo Cojo. Equípalo, apunta, empieza a tocar y ve cambiando de canción hasta pasar por todas; no hace falta escucharlas enteras.",
+      "when": "Al llegar a la Taberna del Lobo Cojo",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_armas-auxiliares.php"
+    },
+    "020": {
+      "name": "Wheelie Good Time",
+      "how": "Es la jefa del Pueblo sumergido. Muévete cerca de los bordes para que choque contra ellos y aprovecha para golpear, y aléjate cuando gire con el lanzallamas. Guarda determinación para rematarla de lejos, porque al final se rodea de criaturas.",
+      "when": "Historia, Pueblo sumergido",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p8.php"
+    },
+    "021": {
+      "name": "Meat's Back on the Menu, Boys! ",
+      "how": "Es el jefe de las Cavernas sanguinas. Cuando se dé la vuelta va a disparar muy lejos: no retrocedas, esquiva varias veces hacia los lados. Antes de entrar puedes invocar a Tiel para que te ayude.",
+      "when": "Historia, Cavernas sanguinas",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p13.php"
+    },
+    "022": {
+      "name": "Headcase",
+      "how": "Es el jefe del Camino del prisionero. Puedes invocar a Eredrim antes del combate. Si te falta el logro «Desvío perfecto de Peter», consíguelo en esta misma pelea antes de rematarlo.",
+      "when": "Historia, Camino del prisionero",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p20.php"
+    },
+    "023": {
+      "name": "Nightmare Fuel",
+      "how": "Es el jefe del Santuario ceniciento. Esquiva cuando vuela y golpéalo justo cuando cae, que se queda parado un momento; en el suelo, desvía sus ataques. Las armas a distancia sirven de poco porque las para con el escudo.",
+      "when": "Historia, Santuario ceniciento",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p32.php"
+    },
+    "024": {
+      "name": "Something in the deep...",
+      "how": "Es el jefe de los Encalladeros marchitos. Solo le haces daño de frente, así que ataca entre golpe y golpe. Cuando empiece a enterrarse, aléjate todo lo que puedas.",
+      "when": "Historia, Encalladeros marchitos",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p26.php"
+    },
+    "025": {
+      "name": "Praise him!",
+      "how": "Es uno de los tres jefes de la zona final. Golpéalo cuando se abre y enseña el centro. Con los rayos, quédate cerca y corre en diagonal hacia su espalda.",
+      "when": "Historia, zona final",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p42.php"
+    },
+    "026": {
+      "name": "It burnssssssssss",
+      "how": "Es el jefe del Valle de los venerados. No intentes parar sus golpes con el hueso: esquívalos. Cuando le ardan la cabeza y el hueso, corre hacia un lado sin parar hasta que deje de lanzar proyectiles.",
+      "when": "Historia, Valle de los venerados",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p40.php"
+    },
+    "027": {
+      "name": "Ultimate Gainz",
+      "how": "Es uno de los tres jefes de la zona final y tiene dos barras de vida. Desvía sus golpes, menos el combo triple, que acaba en un ataque imparable. En la segunda parte, una Esquirla galvánica ayuda contra la electricidad.",
+      "when": "Historia, zona final",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p41.php"
+    },
+    "028": {
+      "name": "Lost Your Head",
+      "how": "Es uno de los tres jefes de la zona final. Al vaciarle la vida se levanta con otra forma: guarda curas para entonces, quédate pegado a él y esquiva en lugar de desviar.",
+      "when": "Historia, zona final",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p43.php"
+    },
+    "029": {
+      "name": "It's over now?",
+      "how": "Es el jefe final, y sale después de vencer a los otros tres de su zona. Lleva equipada la Escritura del portador de semillas, que protege de la enfermedad cósmica: te la da de noche el pájaro de la Torre olvidada a cambio de tres glándulas.",
+      "when": "Historia, jefe final",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p44.php"
+    },
+    "031": {
+      "name": "Sester",
+      "how": "En las Tumbas renacidas, toca el incensario rojo que hay al norte, entre los espíritus, y vence a la Hermana Secundus. Llévale el incensario que suelta a la Hermana Genessa, en Fortuétano.",
+      "when": "Mammon, Tumbas renacidas",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p35.php"
+    },
+    "032": {
+      "name": "Forever Alone?",
+      "how": "Está en una tumba al sudeste de la almenara Mirador de la viuda, marcada en el mapa. Es de los primeros que puedes conseguir.",
+      "when": "Al salir de Fortuétano",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-shell-locations/"
+    },
+    "033": {
+      "name": "Down with the Thickness",
+      "how": "Entra en la Cripta real de Mammon, en la Fortaleza del Gran Lord, y vence a Vellen. El receptáculo está bajando las escaleras que hay detrás del cofre.",
+      "when": "Mammon, Fortaleza del Gran Lord",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p23.php"
+    },
+    "034": {
+      "name": "Vengeance is Mine",
+      "how": "En el nivel más bajo de la Ciudadela de la penitencia, sube en uno de los elevadores hasta el centro. El guardián te tirará abajo: esquiva sus ataques, que casi nunca se pueden parar, y golpéalo por la espalda.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-shell-locations/"
+    },
+    "035": {
+      "name": "The Alchemist",
+      "how": "Vence por segunda vez a Sariel el Infinito en la Cámara de la realización, rompiendo las cuatro lápidas para que no reviva. Después examina su cuerpo.",
+      "when": "Mammon, Los escalones silenciosos",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p31.php"
+    },
+    "036": {
+      "name": "Arrival",
+      "how": "Sube a lo alto de los Acantilados de Cumbre Negra, al nordeste de la almenara Paso de Cumbre Negra, y entra en la mazmorra Almenara destrozada. Ahí está el receptáculo.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p11.php"
+    },
+    "037": {
+      "name": "My Brether",
+      "how": "Al sudoeste de la almenara Afueras de Nochte hay tres círculos en el suelo. Mata a los enemigos encima de ellos para llenarlos de sangre; si te quedas sin enemigos, usa la tuya.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p18.php"
+    },
+    "038": {
+      "name": "Heartless",
+      "how": "Coge el Corazón de Vatra en lo alto del Templo de Vatra y dáselo a Gragu en la Taberna del Lobo Cojo. Abre antes el cofre de las tres velas del templo: cuando salió el juego, coger primero el corazón podía dejarlo cerrado.",
+      "when": "Arboleda Acogedora",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii-p16.php"
+    },
+    "039": {
+      "name": "Peter's Perfect Parry",
+      "how": "En la segunda parte del combate contra el cautivo sin nombre, desvía con el Sello intachable los siete giros de cabeza seguidos, sin fallar ninguno. Si no sale, vuelve al menú principal antes de matarlo y repite la pelea desde la almenara. Si lo vences sin conseguirlo, tendrás que esperar a Nueva partida +.",
+      "when": "Antes de vencer al cautivo sin nombre",
+      "missable": true,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_jefazos-p20.php"
+    },
+    "040": {
+      "name": "Stoned",
+      "how": "Al salir el juego había 75 piedras y el logro pedía 73; desde entonces se han añadido más, así que recógelas todas. Varias se compran: a Merrick, al tabernero del Lobo Cojo y al Coleccionista, que solo aparece de noche al sur del Puesto abandonado. Si el contador se queda en 71, sal al menú principal y vuelve a cargar la partida.",
+      "when": "Antes de empezar Nueva partida +",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-all-tarstone-locations/"
+    },
+    "041": {
+      "name": "Decked Out",
+      "how": "Sube al nivel 4 el vínculo de un receptáculo cualquiera, hablando con Zhirelle en Fortuétano. Cuesta 27 vestigios en total: júntalos en uno solo y no los gastes en marcar receptáculos en el mapa.",
+      "when": "A mitad de partida",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "042": {
+      "name": "Over 9000",
+      "how": "Lleva un arma a +16 en la forja de tar de Fortuétano; vale cualquiera, así que céntrate en tu favorita. En total cuesta 57.000 monedas, 32 de ventrio, 31 de laterita y 31 de dorsalita.",
+      "when": "Hacia el final",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "043": {
+      "name": "Feed Me",
+      "how": "Egon está en la torre del centro del castillo, al sudoeste de la almenara Fortaleza del Castigador. Dale 10.000 de penumbra en total, de una vez o poco a poco: al morir te devuelve 20.000.",
+      "when": "Antes de empezar Nueva partida +",
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "044": {
+      "name": "So Fresh, So Clean",
+      "how": "Purifica todas las almenaras: al salir el juego eran 46, más tres que ya venían limpias. Explora bien la zona final, que tiene ocho.",
+      "when": "Antes de empezar Nueva partida +",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_almenaras.php"
+    },
+    "045": {
+      "name": "No, You Still Can't Win",
+      "how": "En el prólogo, déjale la vida a cero al gólem de tar antes de que te derrote, atacando sin parar mucho porque la pelea se corta sola. Desvía sus golpes normales para contraatacar y esquiva siempre el salto, que te mata de una. Si va mal, sal al menú principal antes de perder: este jefe no vuelve a salir, ni en Nueva partida +.",
+      "when": "Prólogo, primer jefe",
+      "missable": true,
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "046": {
+      "name": "Sat Nav",
+      "how": "Son 11 fragmentos y desde el principio salen marcados en el mapa con un cuervo. Ve a cada marca y recoge el mapa que hay delante de Ruk.",
+      "when": "Mientras exploras",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "047": {
+      "name": "Seeking the Past",
+      "how": "Son 40 recuerdos, cinco por receptáculo, y necesitas 216 vestigios. Merrick vende tres objetos que devuelven los vestigios gastados en un receptáculo (mira antes sus cinco recuerdos) y piedras de vestigio, que dan tres al romperse. Los cangrejos de piedra de la zona final sueltan más.",
+      "when": "Después del jefe final",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "048": {
+      "name": "Shell Seeker",
+      "how": "Son ocho: Tiel, Eredrim, Próxima, Gragu, Smert, Lazlo, Sariel y Genessa; Harros no cuenta. Zhirelle puede marcarlos en el mapa, pero cobra en vestigios, que te hacen falta para otros logros.",
+      "when": "Antes de empezar Nueva partida +",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_receptaculos.php"
+    },
+    "049": {
+      "name": "Guns. Lots of Guns",
+      "how": "Son ocho, contando la que te dan en el prólogo y el laúd de la Taberna del Lobo Cojo. Si te falta alguna, Merrick vende mapas en Fortuétano que marcan más o menos dónde están.",
+      "when": "Antes de empezar Nueva partida +",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_armas-auxiliares.php"
+    },
+    "050": {
+      "name": "Lord of War",
+      "how": "Son ocho y las otras siete tienen su propio logro; la primera te la dan en el prólogo. Si te falta alguna, Merrick vende mapas en Fortuétano que marcan más o menos dónde están.",
+      "when": "Antes de empezar Nueva partida +",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_armas.php"
+    },
+    "051": {
+      "name": "Ascension",
+      "how": "En las Cavernas sanguinas, tírate por el agujero de la almenara Cuevas pulsantes y busca abajo, junto a un cofre y unos cuerpos que explotan, la Carne de la madre. Dásela al pez enorme de la cueva que hay cerca de la almenara Afueras de Nochte. En el santuario al que te lleva, toca el mango gigante.",
+      "when": "Antes de empezar Nueva partida +",
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "052": {
+      "name": "This is Not an Achievement",
+      "how": "Vence a Zmey y elige enviar los óvulos en el extractor de penumbra de Fortuétano. Eso cierra la partida y empieza Nueva partida +, así que termina antes todo lo que te falte.",
+      "when": "Al final del todo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    },
+    "053": {
+      "name": "No Lifer",
+      "how": "Consigue todos los demás; basta una partida si no se te escapa ninguno. No te equipes nunca el Sello del asesino, el del trono de piedra de Fortuétano: desactiva los logros en esa partida guardada.",
+      "when": "Al final",
+      "source": "https://www.eliteguias.com/guias/m/ms2/mortal-shell-ii_sellos.php"
+    },
+    "054": {
+      "name": "Baghead",
+      "how": "Busca a Testasaco en el Pico desolado, al sudoeste de la Arboleda de Penumbra. Siéntate con los demás, habla con él y responde que sí, repitiendo hasta que salga el final de broma. No le des ningún objeto o tendrás que esperar a Nueva partida +; después, carga y sigues donde estabas.",
+      "when": "En tu primera visita al Pico desolado",
+      "missable": true,
+      "source": "https://www.powerpyx.com/mortal-shell-2-trophy-guide-roadmap/"
+    }
+  }
+}
