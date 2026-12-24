@@ -45,6 +45,15 @@ public class DiagnosisTests
     public void A_normal_day_is_not_a_problem() =>
         Assert.StartsWith("Va como siempre", Diagnosis.Explain(Play(9, 47, Good with { OnBattery = true }), GoodDays).Summary);
 
+    [Fact]
+    public void Held_at_less_than_it_was_asked_for_it_says_what_stops_it()
+    {
+        var held = Play(9, 47) with { ChosenFps = 60 };
+        held = held with { Stats = held.Stats with { Limit = Limit.Cap, GpuShare = .9 } };
+        Assert.Equal("Va como siempre: 40 FPS. Lo que frena es la gráfica: bajar resolución o calidad sí ayuda.", Diagnosis.Explain(held, GoodDays).Summary);
+        Assert.Equal("Va a 40 FPS. Lo que frena es la gráfica: bajar resolución o calidad sí ayuda. Con otra partida podré comparar.", Diagnosis.Explain(held, []).Summary);
+    }
+
     [Theory]
     [InlineData(40, 60, .8, .5, "gráfica")] [InlineData(40, 60, .5, .8, "procesador")] [InlineData(40, null, .8, .5, "gráfica")]
     [InlineData(40, 40, .8, .5, "Mantiene el objetivo")] [InlineData(57.5, 60, .8, .5, "Mantiene el objetivo")]

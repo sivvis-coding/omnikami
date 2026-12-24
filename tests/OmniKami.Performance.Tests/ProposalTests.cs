@@ -82,6 +82,7 @@ public class ProposalTests
     [InlineData(Option.Shadows, "Q_VERY_LOW", "Q_VERY_HIGH", "Sombras: bajo → alto", "Q_VERY_LOW", "Q_VERY_HIGH")] // the word that they all share says nothing
     [InlineData(Option.Shadows, "Q_VERY_HIGH", "Q_LOW", "Sombras: muy alto → bajo", "Q_LOW", "Q_VERY_LOW", "Q_VERY_HIGH")]
     [InlineData(Option.FilmGrain, "GAME_SETTINGS_LOW", "GAME_SETTINGS_OFF", "Grano: bajo → no", "GAME_SETTINGS_OFF")] // it can only be turned off
+    [InlineData(Option.Shadows, "LOW", "VERY_HIGH", "Sombras: bajo → muy alto", "VERY_HIGH")]
     [InlineData(Option.Sharpness, "1.000000", "0.5", "Nitidez del juego: 1 → 0,5")]
     [InlineData(Option.Sharpness, "0.0", "0.5", "Nitidez del juego: 0 → 0,5", "0.0", "0.5", "1.0")]
     [InlineData(Option.RenderScale, "66.666667", "50", "Resolución interna: 66,67 % → 50 %")]
@@ -107,9 +108,14 @@ public class ProposalTests
     [Fact]
     public void Keeps_what_the_player_already_had()
     {
-        var plan = new GamePlan(60, Auto: false, new(Ris: new(true, 30)));
-        var p = Read(Now with { Plan = plan }, ("afmf", "sí"))!;
-        Assert.Equal(plan with { Driver = new(Ris: new(true, 30), Afmf: new(true, 0)) }, p.Plan);
+        var plan = new GamePlan(60, Auto: false, new(Ris: new(true, 30), Rsr: new(true, 80)));
+        var now = Now with { Plan = plan, Driver = plan.Driver!.Or(Off) };
+        var p = Read(now, ("afmf", "sí"))!;
+        Assert.Equal(plan with { Driver = plan.Driver with { Afmf = new(true, 0) } }, p.Plan);
+        Assert.Equal(["Fotogramas del driver (AFMF): no → sí"], Proposals.Changes(p, now).AtOnce); // and nothing else is told
+        Assert.Empty(Proposals.Mind(p, now));
+        // What the limit there was needed from the game was offered then.
+        Assert.Equal([Option.Shadows], Read(Now.At(40), ("shadows", "Q_LOW"))!.Set.Keys);
     }
 
     [Theory]
@@ -133,6 +139,11 @@ public class ProposalTests
         Assert.Contains("Con las dos aparecen bordes", Refused(null, ("ris", "50"), ("upscaler", "FSR")));
         Assert.Contains("Dos a la vez", Refused(null, ("afmf", "sí"), ("frameGeneration", "FSR")));
         Assert.Contains("Dos a la vez", Refused(Now with { Helpers = [Helper.LosslessScaling] }, ("afmf", "sí")));
+        var fsr = Now with { Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.Upscaler] = "FSR" }) };
+        Assert.Contains("Escalarla dos veces", Refused(fsr, ("rsr", "sí")));
+        Assert.Contains("Con las dos aparecen bordes", Refused(fsr, ("ris", "50")));
+        Assert.Contains("Escalarla dos veces", Refused(Now with { Driver = Off with { Rsr = new(true, 80) } }, ("upscaler", "FSR")));
+        Assert.Contains("Con las dos aparecen bordes", Refused(Now with { Driver = Off with { Ris = new(true, 50) } }, ("upscaler", "FSR")));
         // Real frames first.
         Assert.Contains("ahora va a 37", Refused(Now with { Stats = Now.Stats with { AvgFps = 37 } }, ("afmf", "sí")));
         Assert.Contains("aún no lo he medido", Refused(Now with { Stats = FrameStats.Empty }, ("frameGeneration", "FSR")));
@@ -141,6 +152,7 @@ public class ProposalTests
         Assert.Contains("el procesador", Refused(cpu, ("renderScale", "50")));
         Assert.Contains("el procesador", Refused(cpu, ("rsr", "sí")));
         Assert.NotNull(Read(cpu, ("renderScale", "100")));
+        Assert.Contains("el procesador", Refused(Now with { Stats = Now.Stats with { AvgFps = 39.7, Limit = Limit.Cap, GpuShare = .4, CpuShare = .8 } }, ("renderScale", "50"))); // held lower than it was asked for
         // What a mod needs is not to be touched.
         Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("frameGeneration", "FSR"))); // although it was already missing something else
         Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("afmf", "sí")));
@@ -166,8 +178,11 @@ public class ProposalTests
     public void Nobody_argues_with_the_limit_that_the_player_asks_for()
     {
         var generating = Now with { Driver = Off with { Afmf = new(true, 0) } };
-        Assert.Equal((30, "30"), (Proposals.Limit(30, generating)!.Plan.Target, Proposals.Limit(30, generating)!.Set[Option.FrameCap]));
+        var thirty = Proposals.Limit(30, generating)!;
+        Assert.Equal((30, "30"), (thirty.Plan.Target, thirty.Set[Option.FrameCap]));
+        Assert.Equal("El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.", Proposals.Mind(thirty, generating));
         Assert.Equal([Option.DynamicFps], Proposals.Limit(40, Now)!.Set.Keys);
+        Assert.Equal("El juego no trae ese límite: hasta que lo cierres puede ir a cámara lenta.", Proposals.Mind(Proposals.Limit(40, Now)!, Now));
         Assert.Equal((null, "120"), (Proposals.Limit(null, Now)!.Plan.Target, Proposals.Limit(null, Now)!.Set[Option.FrameCap]));
         Assert.Null(Proposals.Limit(60, Now));
     }
@@ -190,13 +205,13 @@ public class ProposalTests
         Assert.Contains("Dos a la vez", Refused(two, ("afmf", "sí")));
         Assert.NotNull(Read(two with { Driver = Off with { Afmf = new(true, 0) } }, ("afmf", "no")));
         Assert.NotNull(Read(two, ("frameGeneration", "OFF")));
-        // Nor can what a mod forbids be changed for something else that it forbids.
-        var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap>(Game.Settings.Options) { [Option.Upscaler] = new("U", ["OFF", "DLSS", "FSR"], Off: "OFF") } },
-            Mods = [new("opti", "Opti", "x", "https://example.com", ["b.dll"], Needs: new Dictionary<Option, string> { [Option.Upscaler] = "FSR" })] };
+        // Nor can what a mod forbids be changed for something else that it forbids, although it is what the folder recommends.
+        var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap>(Game.Settings.Options) { [Option.Upscaler] = new("U", ["OFF", "FSR", "XESS"], On: "FSR", Off: "OFF") } },
+            Mods = [new("opti", "Opti", "x", "https://example.com", ["b.dll"], Needs: new Dictionary<Option, string> { [Option.Upscaler] = "XESS" })] };
         var modded = Now with { Game = game, Mods = ["opti"] };
-        Assert.Contains("Opti", Refused(modded, ("upscaler", "DLSS")));
-        Assert.Equal("FSR", Read(modded, ("upscaler", "FSR"))!.Set[Option.Upscaler]);
-        Assert.Contains("upscaler: escalador del juego. Vale FSR, y con Opti ningún otro. Ahora OFF.", Proposals.Choices(modded));
+        Assert.Contains("Opti", Refused(modded, ("upscaler", "FSR")));
+        Assert.Equal("XESS", Read(modded, ("upscaler", "XESS"))!.Set[Option.Upscaler]);
+        Assert.Contains("upscaler: escalador del juego. Vale XESS, y con Opti ningún otro. Ahora OFF.", Proposals.Choices(modded));
     }
 
     [Fact]

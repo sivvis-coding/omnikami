@@ -4,7 +4,7 @@ namespace OmniKami.Performance.Tests;
 
 public class TrialTests
 {
-    private static readonly Conditions Usual = new(false, "Mejor rendimiento", "26.1", 0, false, 0, new(), [], ["Mod"], "100", []);
+    private static readonly Conditions Usual = new(false, "Mejor rendimiento", "26.1", 0, false, 0, new(), [], ["Mod", "Otro"], "100", []);
     /// <summary>A minute like any other, or with as much difference between them as <paramref name="uneven"/> says.</summary>
     private static Stretch Ran(double fps, double worst, double stutters, int minutes = 4, double uneven = 0) => new([.. Enumerable.Range(0, minutes).Select(i =>
     {
@@ -19,6 +19,7 @@ public class TrialTests
     [InlineData(48, 30, 5, "Va más fluido")]
     [InlineData(55, 31, 9, "Va más fluido")]
     [InlineData(70, 36, 9, "Va más fluido")]      // less even, but better at every moment
+    [InlineData(48, 34, 9, "Va más fluido")]      // only where it was worst
     [InlineData(50, 31, 8, "No noto diferencia")]
     [InlineData(46, 29, 11, "No noto diferencia")]
     [InlineData(52, 32.5, 9, "No noto diferencia")] // less than a tenth of it
@@ -97,7 +98,7 @@ public class TrialTests
         Assert.Equal((true, "No puedo compararlo"), (said.Good, said.Title)); // nothing to take back because of this
         Assert.StartsWith($"{why} Eso cuenta más que el cambio.\nAntes: 48 FPS", said.Text);
         // What makes little difference, or none, does not get in the way.
-        Assert.Equal("No ha mejorado", Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = Usual with { SleptSinceBoot = true, FreeMemoryMb = 900, GameMods = ["Mod"], ModsByHand = null } })!.Title);
+        Assert.Equal("No ha mejorado", Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = Usual with { SleptSinceBoot = true, FreeMemoryMb = 900, GameMods = ["Otro", "Mod"], ModsByHand = null } })!.Title);
     }
 
     [Fact]

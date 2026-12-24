@@ -522,11 +522,25 @@ public class TuningTests
             Assert.Equal((cap, null), Driver(s));
             s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
         }
-        s.Press(Pad.RB);
-        s.Widget.Game!.Performance.Advice.First(a => a.Advice.Driver?.Rsr is not null).ActCommand.Execute(null);
-        Assert.Equal((60, null, true), (Driver(s).Cap, Driver(s).Ris, s.Handheld.Amd.State.Rsr!.Value.On));
-        s.Widget.Game.Performance.PickCommand.Execute("30");
-        Assert.Equal((30, null, true), (Driver(s).Cap, Driver(s).Ris, s.Handheld.Amd.State.Rsr!.Value.On));
+    }
+
+    [AvaloniaFact]
+    public void Nor_because_of_what_is_picked_on_the_other_tab()
+    {
+        using var s = Playing(claude: true);
+        Proposes(s, """{"para":"imagen","ris":"50"}""");
+        foreach (int cap in new[] { 60, 30 })
+        {
+            Say(s, "Haz algo con esto");
+            Press(s, "Aplicar");
+            Assert.Equal((60, 50), Driver(s));
+            s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
+            s.Press(Pad.RB);
+            var how = s.Widget.Game!.Performance;
+            if (cap == 60) how.Advice.First(a => a.Advice.Driver?.Rsr is not null).ActCommand.Execute(null); else how.PickCommand.Execute("30");
+            Assert.Equal((cap, null, true), (Driver(s).Cap, Driver(s).Ris, s.Handheld.Amd.State.Rsr!.Value.On));
+            s.Press(Pad.LB);
+        }
     }
 
     [AvaloniaTheory, InlineData(false), InlineData(true)]

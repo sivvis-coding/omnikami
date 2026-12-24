@@ -141,7 +141,7 @@ public sealed class GameSession
     }
 
     /// <summary>The limit is ours, and it is not about to go up.</summary>
-    public bool Settled { get { lock (_lock) return _limiter == Limiter.Us && !(_plan.Auto && _keeper.Rising); } }
+    public bool Settled { get { lock (_lock) return _limiter == Limiter.Us && !_keeper.Rising; } }
 
     /// <summary>Why the driver is not as the plan says, or null.</summary>
     public string? Failed { get { lock (_lock) return _failed; } }

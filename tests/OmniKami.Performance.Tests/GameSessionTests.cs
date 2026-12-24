@@ -56,16 +56,22 @@ public class GameSessionTests
         Play(s, 47, 21);
         s.SetPlan(Sharp, limit: false);
         Assert.Equal((40, new Setting(true, 40), new Setting(true, 50)), (s.State.Cap, _amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
+        Assert.Equal((true, 0), (s.State.Stats.Frames > 0, s.WithThis.Frames)); // the numbers are still there, but say nothing about it
         s.SetPlan(new(60), limit: false, back: true);
         Assert.Equal((40, new Setting(true, 40), new Setting(true, 30)), (s.State.Cap, _amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
+        Assert.True(s.WithThis.Frames > 0);
         s.SetPlan(new(45), limit: false); // unless it is the limit
         Assert.Equal((45, 0), (s.State.Cap, s.State.Stats.Frames));
+        Play(s, 35, 21);
+        s.SetPlan(new(45, Auto: false), limit: false); // or who looks after it
+        Assert.Equal(45, s.State.Cap);
     }
 
     [Fact]
     public void The_limit_of_another_program_is_only_taken_back_when_the_player_asks_for_one()
     {
         var s = Session(new(60));
+        Play(s, 60, 11);
         _amd.Now = _amd.Now with { Cap = new(true, 90) };
         Play(s, 80, 6);
         s.SetPlan(Sharp, limit: false);
@@ -73,6 +79,7 @@ public class GameSessionTests
         Assert.Equal((new Setting(true, 90), false), (_amd.Now.Cap!.Value, s.Settled));
         s.SetPlan(new(60));
         Assert.Equal((new Setting(true, 60), true), (_amd.Now.Cap!.Value, s.Settled));
+        Assert.Equal(60, s.WithThis.AvgFps, 0); // and what was measured with the other one does not count
     }
 
     [Fact]
@@ -243,7 +250,7 @@ public class GameSessionTests
         var s = Session(new(60));
         _amd.Now = _amd.Now with { Cap = new(true, 50) };
         Play(s, 35, 40);
-        Assert.Equal(50, _amd.Now.Cap!.Value.Value);
+        Assert.Equal((50, 60), (_amd.Now.Cap!.Value.Value, s.State.Cap));
         Play(s, 35, 1);
         s.End();
         Assert.Equal(new Setting(true, 50), _amd.Now.Cap); // it was not ours any more

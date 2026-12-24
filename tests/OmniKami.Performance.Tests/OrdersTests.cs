@@ -38,6 +38,7 @@ public class OrdersTests
     [InlineData("Quiero que vaya menos fluido.")] [InlineData("Quiero que vaya peor.")] [InlineData("Va fluido.")] [InlineData("No deshaz los cambios.")] [InlineData("Un límite de FPS.")]
     [InlineData("No quiero más FPS.")] [InlineData("No quiero que se vea mejor.")] [InlineData("No me va a tirones.")]
     [InlineData("No quite el límite de FPS.")] [InlineData("Ponlo con límite.")] [InlineData("Con límite de FPS.")] [InlineData("Déjalo como está.")] [InlineData("Ponlo como está.")]
+    [InlineData("Con 40 FPS.")] [InlineData("Con el límite a 40.")] // that is how something else begins
     // How much, or of what, and not up to where.
     [InlineData("Pon el límite a 20 más.")] [InlineData("Súbelo 20.")] [InlineData("Bájalo 20 FPS.")] [InlineData("Ponlo en 25 W.")] [InlineData("Ponlo a 40 %.")] [InlineData("Ponlo a 40 y algo.")]
     // Cut short.

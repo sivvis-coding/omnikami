@@ -70,6 +70,7 @@ public class GameSettingsTests
         s.Apply(Set("LIGHT", "60"));
         File.WriteAllText(File_, File.ReadAllText(File_).Replace("60", "80").Replace("mine", "yours")); // in the game's own menu
         s.Apply(Set("LIGHT", "50"));
+        s.Apply(Set("LIGHT", "40")); // nor a third one
         s.Restore();
         Assert.Equal(("HIGH", "80", "HIGH_QUALITY"), (s.Read()[Option.GlobalIllumination], s.Read()[Option.RenderScaleMin], s.Read()[Option.Preset]));
         Assert.Contains("yours", File.ReadAllText(File_));
@@ -118,6 +119,15 @@ public class GameSettingsTests
         _open = true;
         Assert.Contains("Cierra el juego", Assert.Throws<SettingsException>(() => s.Apply(Set("LIGHT", "60"))).Message);
         Assert.Equal(Xml, File.ReadAllText(File_));
+    }
+
+    [Fact]
+    public void Refuses_a_file_that_somebody_has_protected()
+    {
+        var s = Make(SettingsFormat.Xml, Xml);
+        File.SetAttributes(File_, FileAttributes.ReadOnly);
+        Assert.Contains("«solo lectura»", Assert.Throws<SettingsException>(() => s.Apply(Set("LIGHT", "60"))).Message);
+        Assert.Equal((Xml, false), (File.ReadAllText(File_), s.CanRestore));
     }
 
     [Fact]
@@ -174,6 +184,12 @@ public class GameSettingsTests
         Assert.Equal([Option.Shadows], s.Apply(new Dictionary<Option, string> { [Option.Shadows] = "LOW" }));
         Assert.Equal(Xml, File.ReadAllText(File_));
         Assert.False(s.CanRestore);
+
+        s.Apply(Set("LIGHT", "60"));
+        var chosen = File.ReadAllText(File_).Replace("CUSTOM", "HIGH_QUALITY"); // by the player, in the game
+        File.WriteAllText(File_, chosen);
+        s.Apply(new Dictionary<Option, string> { [Option.Shadows] = "LOW" });
+        Assert.Equal(chosen, File.ReadAllText(File_));
     }
 
     [Theory]

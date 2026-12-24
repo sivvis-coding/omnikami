@@ -74,6 +74,21 @@ public class AdvisorTests
     }
 
     [Theory]
+    [InlineData(37, "Pocos")] [InlineData(39.6, "Bastantes")] [InlineData(41, "Bastantes")] [InlineData(0, null)]
+    public void Steps_for_some_FPS_wait_until_they_are_measured(double fps, string? its)
+    {
+        var game = Rich with { Recipes = new Dictionary<Symptom, IReadOnlyList<RecipeStep>> { [Symptom.Stutter] = [new("Pocos", "x", When: new(RealFpsBelow: 40)), new("Bastantes", "x", When: new(RealFpsAtLeast: 40))] } };
+        var s = At(fps, Limit.Gpu, game);
+        if (fps == 0) s = s with { Stats = FrameStats.Empty };
+        Assert.Equal(its is null ? [] : [its], Titles(s, Symptom.Stutter).Where(t => t is "Pocos" or "Bastantes"));
+    }
+
+    [Theory]
+    [InlineData(50, 60, true)] [InlineData(59, 60, false)] [InlineData(70, null, true)]
+    public void Less_resolution_is_for_whoever_does_not_get_what_they_want(double fps, int? wanted, bool offered) =>
+        Assert.Equal(offered, Titles(At(fps, Limit.Gpu, Plain, target: wanted)).Any(t => t.Contains("RSR")));
+
+    [Theory]
     [InlineData(37, 60, false)]
     [InlineData(39.6, 60, true)] // held at 40, that is what it measures
     [InlineData(41, 60, true)]
@@ -101,6 +116,11 @@ public class AdvisorTests
         Assert.Equal(new DriverState(Rsr: new(false, 80), Ris: new(false, 50)), advice.Driver);
         Assert.Contains("Escala mejor. Y apaga RSR: el juego ya escala la imagen", advice.Why);
         Assert.Null(Advisor.Advise(s with { Driver = Off }, Symptom.Blurry).Single(a => a.Title == "Pon FSR").Driver);
+        // What it was doing already is told once, and by itself.
+        recipe[Symptom.Blurry] = [new("Más resolución", "Se ve mejor.", new Dictionary<Option, string> { [Option.RenderScale] = "100" })];
+        var twice = Advisor.Advise(s with { Settings = Usual }, Symptom.Blurry);
+        Assert.Equal(["Apaga RSR", "Apaga RIS"], twice.Take(2).Select(a => a.Title));
+        Assert.Equal(("Se ve mejor.", null), (twice.Single(a => a.Title == "Más resolución").Why, twice.Single(a => a.Title == "Más resolución").Driver));
 
         // The same if it is a mod that needs it.
         var opti = Rich with { Mods = [new("opti", "Opti", "x", "https://example.com", ["b.dll"], Needs: new Dictionary<Option, string> { [Option.Upscaler] = "FSR" })] };
@@ -111,13 +131,21 @@ public class AdvisorTests
     [Fact]
     public void A_recipe_does_not_break_the_rules_either()
     {
-        Situation with(string value, Option option, double fps = 50, string[]? helpers = null) => At(fps, Limit.Gpu, helpers: helpers, game: Rich with
+        Situation with(string value, Option option, double fps = 50, string[]? helpers = null, params (Option Option, string Value)[] more) => At(fps, Limit.Gpu, helpers: helpers, game: Rich with
         {
-            Recipes = new Dictionary<Symptom, IReadOnlyList<RecipeStep>> { [Symptom.Stutter] = [new("Receta", "x", new Dictionary<Option, string> { [option] = value })] },
+            Recipes = new Dictionary<Symptom, IReadOnlyList<RecipeStep>> { [Symptom.Stutter] = [new("Receta", "x", more.Append((option, value)).ToDictionary())] },
         });
         Assert.Contains("Receta", Titles(with("FSR", Option.FrameGeneration), Symptom.Stutter));
         Assert.DoesNotContain("Receta", Titles(with("FSR", Option.FrameGeneration, fps: 30), Symptom.Stutter));
         Assert.DoesNotContain("Receta", Titles(with("FSR", Option.FrameGeneration, helpers: [Helper.LosslessScaling]), Symptom.Stutter));
+
+        // Of a step with several things, what a mod needs in another way is left out, and so is what the driver does already.
+        var several = with("50", Option.RenderScale, more: [(Option.FrameGeneration, "FSR"), (Option.Sharpness, "0.5")]);
+        several = several with { Settings = several.Settings.With(new Dictionary<Option, string> { [Option.Sharpness] = "0.0" }) };
+        Assert.Equal(3, Advisor.Advise(several, Symptom.Stutter).Single(a => a.Title == "Receta").Set!.Count);
+        var left = Advisor.Advise(several with { Mods = ["smooth"], Driver = Off with { Ris = new(true, 50) } }, Symptom.Stutter).Single(a => a.Title == "Receta");
+        Assert.Equal([Option.RenderScale], left.Set!.Keys);
+        Assert.Null(left.Driver);
     }
 
     [Theory]

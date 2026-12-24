@@ -44,7 +44,7 @@ public class HubTests
         Assert.Equal(Original, Read(s));
         // Meanwhile it counts as done, so nobody proposes it again.
         var now = s.Hub.SituationOf(Full(s.Hub), Assert.Fail);
-        Assert.Equal(("0", 40), (now.Settings[Option.MotionBlur], now.Target));
+        Assert.Equal(("0", "1", 40), (now.Settings[Option.MotionBlur], now.Meanwhile![Option.MotionBlur], now.Target));
         Agree(s, ("renderScaleMin", "50"));
         s.Hub.Tick();
         Assert.Equal(Original, Read(s));
@@ -99,6 +99,18 @@ public class HubTests
         Close(s);
         Assert.Equal(Original.Replace("Blur=1", "Blur=0"), Read(s));
         Assert.StartsWith("Ya he cambiado", Assert.Single(told));
+    }
+
+    [AvaloniaFact]
+    public void What_only_changes_the_game_leaves_the_driver_alone()
+    {
+        using var s = Playing();
+        Play(s, 60);
+        s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
+        var before = Agree(s, ("motionBlur", "0"));
+        s.Hub.Return(Full(s.Hub), before);
+        Assert.Null(s.Hub.Session!.Failed);
+        Assert.Equal(48, s.Hub.Session.WithThis.AvgFps, 1); // and what has been measured goes on counting
     }
 
     [AvaloniaFact]
@@ -204,6 +216,19 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void Undoing_is_not_said_to_be_done_when_the_driver_does_not_obey()
+    {
+        using var s = Playing();
+        var before = s.Handheld.Amd.State;
+        Agree(s, ("ris", "50"));
+        s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
+        Assert.Equal("El driver de AMD no contesta.", s.Hub.Undo(Full(s.Hub)));
+        s.Handheld.Amd.Changing = () => { };
+        Close(s);
+        Assert.Equal(before with { Cap = null }, s.Handheld.Amd.State with { Cap = null });
+    }
+
+    [AvaloniaFact]
     public void Undoing_a_game_that_is_closed_does_not_touch_the_driver_of_the_one_that_is_open()
     {
         using var s = Playing();
@@ -238,9 +263,12 @@ public class HubTests
         Close(s);
         s.StartGame("Full");
         s.Hub.Undo(Full(s.Hub));
-        Agree(s, ("motionBlur", "0"));
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("motionBlur", "0"));
+        Assert.NotNull(s.Hub.Saved("full").Trial);
         Close(s);
         Assert.Equal(Original.Replace("Blur=1", "Blur=0"), Read(s));
+        Assert.Null(s.Hub.Saved("full").Trial); // with both at once nobody could tell which one has helped
         Assert.Equal("Todo vuelve a estar como antes.", s.Hub.Undo(Full(s.Hub)));
         Assert.Equal(Original, Read(s));
     }
@@ -303,6 +331,21 @@ public class HubTests
         Play(s, 190);
         Assert.Equal("Antes: 45 FPS, 45 en los peores momentos y 0 tirones por minuto.\nAhora: 70 FPS, 70 en los peores momentos y 0 tirones por minuto.", s.Hub.Judge(game)!.Text);
         s.Hub.Keep(game);
+        Assert.Null(s.Hub.Judge(game));
+    }
+
+    [AvaloniaFact]
+    public void Nobody_judges_while_the_limit_is_about_to_go_up()
+    {
+        using var s = Playing();
+        var game = Full(s.Hub);
+        s.Hub.SetPlan(game, new(60));
+        Play(s, 210); // it comes down to 40
+        Agree(s, ("para", "fluidez"), ("ris", "50"));
+        Play(s, 190);
+        Assert.Equal("No noto diferencia", s.Hub.Judge(game)?.Title);
+        s.Handheld.Capable = 90;
+        Play(s, 20);
         Assert.Null(s.Hub.Judge(game));
     }
 
