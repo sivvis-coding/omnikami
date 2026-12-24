@@ -14,8 +14,12 @@ public sealed record OtherDownload(string Path, ModInfo? Mod = null, string? Not
 public static partial class DownloadFinder
 {
     /// <summary>What the player would call it. Those of Nexus carry after the name their number, their version and when they were uploaded.</summary>
-    /// <param name="download">Without its extension.</param>
-    public static string NameOf(string download) => Tail().Replace(download, "") is { Length: > 0 } name ? name[..Math.Min(name.Length, 100)] : download;
+    /// <param name="download">Without its extension. It may come from a list of Vortex, which can say anything.</param>
+    public static string NameOf(string download)
+    {
+        var all = download[..Math.Min(download.Length, 255)]; // no file has a longer name, and going through one could take hours
+        return SafePath.Shown(Tail().Replace(all, "") is { Length: > 0 } name ? name : all, 100);
+    }
     [GeneratedRegex(@"-\d+(?:-v?\d\w*)*-\d{9,}")] private static partial Regex Tail();
 
     /// <summary>How many are looked into, the newest ones.</summary>

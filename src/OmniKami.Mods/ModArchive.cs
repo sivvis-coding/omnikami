@@ -11,6 +11,7 @@ public static class ModArchive
     private const long MaxBytes = 4L << 30; // more than any graphics mod, less than what would fill the disk
     private const int MaxFiles = 20_000;
     private const int LongestName = 260; // what most programs can open, with the folder of the game and all
+    private const int MostFolders = 50; // one inside another. That long there can be 129, and going through all of them takes more than a gigabyte
 
     public static bool IsArchive(string path) => Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
@@ -27,7 +28,8 @@ public static class ModArchive
         var file = Path.GetFileNameWithoutExtension(name);
         bool Has(params string[] words) => words.Any(w => file.Contains(w, StringComparison.OrdinalIgnoreCase));
         bool Starts(params string[] words) => words.Any(w => file.StartsWith(w, StringComparison.OrdinalIgnoreCase));
-        return Path.GetExtension(name).ToLowerInvariant() switch
+        // What Vortex leaves in a game would speak here for the mods that are already there.
+        return VortexLists.IsOwn(name) || Path.GetExtension(name).ToLowerInvariant() switch
         {
             ".md" or ".pdf" or ".rtf" or ".doc" or ".docx" or ".nfo" or ".url" => true,
             ".txt" or "" => Has("readme", "read me", "read_me", "leeme", "léeme", "license", "licence") || Starts("copying", "changelog", "change log", "credits", "install", "instruc", "how to", "extract"),
@@ -47,8 +49,8 @@ public static class ModArchive
         if (some.Length > MaxFiles) throw new ModException(TooBig);
         IArchiveEntry[] files = [.. some.Where(e => !e.IsDirectory)];
         string[] names = [.. files.Select(e => Clean(e.Key ?? ""))];
-        var folders = names.SelectMany(n => Folders.Steps(Folders.Of(n)).Skip(1)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return names.FirstOrDefault(folders.Contains) is { } both ? throw new ModException($"El archivo trae «{both}» como fichero y como carpeta a la vez. No lo instalo.") : files;
+        var all = names.ToHashSet(StringComparer.OrdinalIgnoreCase); // and not the folders, which can be a million
+        return names.SelectMany(n => Folders.Steps(Folders.Of(n)).Skip(1)).FirstOrDefault(all.Contains) is { } both ? throw new ModException($"El archivo trae «{both}» como fichero y como carpeta a la vez. No lo instalo.") : files;
     }
 
     /// <summary>Unpacks into an empty folder what is for the game. Refuses links, encrypted files and anything that would land outside.</summary>
@@ -104,12 +106,18 @@ public static class ModArchive
         return left;
     }
 
-    // Empty and "." steps mean nothing, and Windows changes some names ("a.exe::$DATA" is "a.exe"): what is checked must be what ends up on the disk.
+    // Empty and "." steps mean nothing, ".." takes back the one before, and Windows changes some names ("a.exe::$DATA" is "a.exe"): what is checked must be what ends up on the disk.
     private static string Clean(string key)
     {
-        if (key.Length > LongestName) throw new ModException($"El archivo trae un nombre demasiado largo ({key[..40]}…). No lo instalo.");
-        var steps = key.Replace('\\', '/').Split('/').Where(s => s is not ("" or ".")).ToArray();
-        return steps.All(s => s == ".." || (SafePath.IsOrdinary(s) && !s.Contains(':'))) ? string.Join('/', steps) : throw new ModException($"El archivo trae un nombre no permitido ({key}). No lo instalo.");
+        if (key.Length > LongestName || key.Count(c => c is '/' or '\\') > MostFolders) throw new ModException($"El archivo trae un nombre demasiado largo ({SafePath.Shown(key, 40)}). No lo instalo.");
+        var steps = new List<string>();
+        foreach (var s in key.Replace('\\', '/').Split('/').Where(s => s is not ("" or ".")))
+        {
+            if (s == ".." && steps.Count > 0 && steps[^1] != "..") steps.RemoveAt(steps.Count - 1);
+            else if (s == ".." || SafePath.IsOrdinary(s) && !s.Contains(':')) steps.Add(s);
+            else throw new ModException($"El archivo trae un nombre no permitido ({SafePath.Shown(key, 100)}). No lo instalo.");
+        }
+        return string.Join('/', steps);
     }
 
     private static T Guard<T>(string archive, Func<IArchive, T> use)

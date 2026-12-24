@@ -80,6 +80,17 @@ public class ModArchiveTests : InFolder
         Assert.Contains("nombre no permitido", Assert.Throws<ModException>(() => ModArchive.List(Zip("a.zip", (name, "x")))).Message);
 
     [Theory]
+    [InlineData("skin\u202Egpj.dll")] // reads as "skinlld.jpg"
+    [InlineData("skin\u2066.dll")]
+    [InlineData("skin.dll\u2028Es seguro")]
+    public void A_name_that_reads_as_something_else_is_refused_without_repeating_it(string name)
+    {
+        var said = Assert.Throws<ModException>(() => ModArchive.List(Zip("a.zip", (name, "x")))).Message;
+        Assert.Contains("nombre no permitido (skin", said);
+        Assert.DoesNotContain(said, c => c is >= '\u2028' and <= '\u202E' or >= '\u2066' and <= '\u2069');
+    }
+
+    [Theory]
     [InlineData("data", "Data/x.dll")]
     [InlineData("a/b/x.dll", "a/b")]
     public void A_file_that_is_also_a_folder_is_refused_before_copying_anything(string one, string other)
@@ -96,6 +107,9 @@ public class ModArchiveTests : InFolder
         var path = Zip("a.zip", [.. Enumerable.Range(0, 5).Select(i => ($"{i}/" + string.Concat(Enumerable.Repeat("a/", 30_000)) + "x_P.pak", "x"))]);
         Assert.Contains("demasiado largo", Assert.Throws<ModException>(() => ModArchive.List(path)).Message);
         Assert.Single(ModArchive.List(Zip("b.zip", (new string('a', 200) + "/x.dll", "x"))));
+        string Deep(int folders) => string.Concat(Enumerable.Repeat("a/", folders)) + "x.dll";
+        Assert.Contains("demasiado largo", Assert.Throws<ModException>(() => ModArchive.List(Zip("c.zip", (Deep(51), "x")))).Message);
+        Assert.Single(ModArchive.List(Zip("d.zip", (Deep(50), "x"))));
     }
 
     [Fact]

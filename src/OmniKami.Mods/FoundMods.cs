@@ -35,7 +35,8 @@ internal sealed class FoundMods(string program, string top)
         var loose = others.Concat(known.SelectMany(m => m.Files).Where(ModInstaller.IsDoor)).Where(f => !named.Contains(f)).ToHashSet(Paths);
         // Their settings are next to them, with the same name.
         var settings = loose.Where(IsPlugin).Select(f => Path.ChangeExtension(f, ".ini")).Where(File.Exists);
-        string[] all = [.. loose.Concat(settings).Concat(Folders.Below(_ue4ss)).Concat(_folders.SelectMany(Folders.Below)).Distinct(Paths).Where(f => !named.Contains(f) && !taken(f) && SafePath.Inside(top, f) is not null)];
+        // What looks half written stays: it would not come back.
+        string[] all = [.. loose.Concat(settings).Concat(Folders.Below(_ue4ss)).Concat(_folders.SelectMany(Folders.Below)).Distinct(Paths).Where(f => !named.Contains(f) && !taken(f) && !SafeFile.IsDraft(f) && SafePath.Inside(top, f) is not null)];
 
         var vortex = new VortexLists([top, program, _paks, _ue4ss, .. _folders]);
         vortex.Mark(all, shared: _folders);
@@ -60,7 +61,7 @@ internal sealed class FoundMods(string program, string top)
             files.Where(f => ModInstaller.IsDoor(f) && !mod.Files.Any(own => Path.GetFileName(own).Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase))).ToArray() is { Length: > 1 } several ? several : [];
 
         FoundMod Unknown(string? source, string[] files) => new(null,
-            source is not null ? DownloadFinder.NameOf(source) : files.Any(IsUe4ss) ? "UE4SS" : files.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Path.GetFileName(door) : Path.GetFileNameWithoutExtension(files[0]),
+            source is not null ? DownloadFinder.NameOf(source) : files.Any(IsUe4ss) ? "UE4SS" : files.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Path.GetFileName(door) : SafePath.Shown(Path.GetFileNameWithoutExtension(files[0]), 100),
             files, Place(files), files.Any(vortex.HasPut), source is null ? [] : [.. files.Where(f => vortex.SourceOf(f) is null)],
             vortex.FilesOf(source).Count(f => !files.Contains(f, Paths) && !named.Contains(f) && !taken(f) && SafePath.Inside(top, f) is not null && File.Exists(f)));
     }
@@ -68,7 +69,8 @@ internal sealed class FoundMods(string program, string top)
     private bool IsUe4ss(string file) => Folders.Has(_ue4ss, file) || Path.GetFileName(file).Equals("dwmapi.dll", StringComparison.OrdinalIgnoreCase) && Directory.Exists(_ue4ss);
 
     /// <summary>From where the game has its packed files, from the program, or from the top for what is in neither.</summary>
-    private string Place(string[] files) => Path.GetDirectoryName(files[0])![new[] { _paks, program, top }.First(d => Folders.Has(d, files[0])).Length..].TrimStart(Path.DirectorySeparatorChar);
+    private string Place(string[] files) =>
+        SafePath.Shown(Path.GetDirectoryName(files[0])![new[] { _paks, program, top }.First(d => Folders.Has(d, files[0])).Length..].TrimStart(Path.DirectorySeparatorChar), 100);
 
     // Windows does not tell capitals apart.
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
@@ -121,5 +123,5 @@ internal sealed class VortexLists
     public bool HasPut(string file) => SourceOf(file) is not null || _folders.Any(d => Folders.Has(d, file));
 
     /// <summary>Its lists and its marks are not part of any mod.</summary>
-    public static bool IsOwn(string file) => Path.GetFileName(file) is var name && (Marks.Contains(name) || name.StartsWith("vortex.deployment", StringComparison.OrdinalIgnoreCase));
+    public static bool IsOwn(string file) => Path.GetFileName(file) is var name && (Marks.Contains(name, StringComparer.OrdinalIgnoreCase) || name.StartsWith("vortex.deployment", StringComparison.OrdinalIgnoreCase));
 }

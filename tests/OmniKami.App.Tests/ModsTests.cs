@@ -186,6 +186,20 @@ public class ModsTests
     }
 
     [AvaloniaFact]
+    public async Task Whatever_a_list_of_Vortex_says_the_tab_opens()
+    {
+        using var s = new Stage();
+        Downloads(s, ("better-1.zip", ["better.dll"]));
+        var mods = Open(s);
+        await mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        Beside(s, "dxgi.dll");
+        Beside(s, "vortex.deployment.json", """{ "files": [{ "relPath": "a\u0000.dll", "source": "x" }, { "relPath": "dxgi.dll", "source": "x" }] }""");
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(("Instalado", true, "", false), (mods.Recommended.Single().State, mods.Recommended.Single().CanRemove, mods.Warning, mods.Reading));
+        Assert.Equal("x", mods.Others.Single().Name);
+    }
+
+    [AvaloniaFact]
     public async Task Says_so_when_an_older_version_put_one_where_the_game_does_not_look()
     {
         using var s = new Stage();

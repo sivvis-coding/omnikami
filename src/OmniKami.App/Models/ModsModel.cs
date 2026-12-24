@@ -109,7 +109,7 @@ public sealed partial class ModsModel : ObservableObject
             downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
             if (others) archives = DownloadFinder.Others(_hub.Handheld.Downloads, _game.Profile, _hub.Games.Select(g => g.Profile), program, _game.Folder);
         }
-        catch (Exception e) when (Trouble.Expected(e)) { problem = Trouble.Text(e); }
+        catch (Exception e) { problem = Trouble.Text(e); } // whatever it is, or it would go on looking for ever
         return new(antiCheat, installed, damaged, found, found.Any(m => m.Vortex) && _hub.Handheld.HasVortex, away, downloads, archives, problem);
     }
 
