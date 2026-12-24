@@ -73,7 +73,8 @@ public class AdvisorTests
     }
 
     [Theory]
-    [InlineData(39, 60, false)]
+    [InlineData(37, 60, false)]
+    [InlineData(39.6, 60, true)] // held at 40, that is what it measures
     [InlineData(41, 60, true)]
     [InlineData(41, 40, false)] // already has what was asked for
     public void Generated_frames_need_enough_real_ones(double fps, int target, bool offered)
@@ -156,6 +157,16 @@ public class AdvisorTests
     public void Without_a_game_folder_only_the_driver_is_touched() =>
         Assert.All(Advisor.Advise(At(45, Limit.Gpu, Plain), Symptom.Blurry), a => Assert.True(a.Set is null && a.ModId is null));
 
+    [Theory]
+    [InlineData(.7, .4, "Solo GPU", "Solo CPU")] [InlineData(.4, .7, "Solo CPU", "Solo GPU")]
+    public void Held_at_fewer_FPS_than_wanted_what_works_the_most_is_what_stops_it(double gpu, double cpu, string its, string other)
+    {
+        var held = At(39.7, Limit.Cap) with { Stats = Stats(39.7, Limit.Cap) with { GpuShare = gpu, CpuShare = cpu } };
+        Assert.Contains(its, Titles(held, Symptom.Stutter));
+        Assert.DoesNotContain(other, Titles(held, Symptom.Stutter));
+        Assert.DoesNotContain(Titles(held with { Target = 40 }, Symptom.Stutter), t => t.StartsWith("Solo")); // it has what was asked for
+    }
+
     [Fact]
     public void Nothing_measured_yet_means_no_guesses_about_speed() =>
         Assert.Empty(Advisor.Advise(new(Plain, FrameStats.Empty, Off, new Dictionary<Option, string>(), 60, [], []), null));
@@ -169,7 +180,7 @@ public class AdvisorTests
         var games = GameCatalog.Load(GameFolder.InDirectory(Path.Combine(root.FullName, "games"))).Games.Append(Rich).Append(Plain);
 
         foreach (var game in games)
-        foreach (var fps in new[] { 25.0, 39, 45, 70 })
+        foreach (var fps in new[] { 25.0, 37, 45, 70 })
         foreach (var limit in Enum.GetValues<Limit>())
         foreach (var symptom in new Symptom?[] { null, Symptom.Blurry, Symptom.Stutter })
         foreach (var target in new int?[] { 30, 40, 60, null })
@@ -178,7 +189,7 @@ public class AdvisorTests
         {
             var advice = Advisor.Advise(new(game, Stats(fps, limit), Off with { Afmf = new(afmf, 0) }, new Dictionary<Option, string>(), target, [], mods), symptom);
             var generators = advice.Where(a => a.Driver?.Afmf is { On: true } || a.Set?.TryGetValue(Option.FrameGeneration, out var v) == true && v != game.Settings!.Options[Option.FrameGeneration].Off).ToArray();
-            Assert.True(generators.Length <= (fps < 40 || afmf ? 0 : 1), $"{game.Name}: frame generation at {fps}");
+            Assert.True(generators.Length <= (fps < 38 || afmf ? 0 : 1), $"{game.Name}: frame generation at {fps}");
             Assert.True(limit != Limit.Cpu || advice.All(a => a.Driver?.Rsr is not { On: true }), $"{game.Name}: scaling when the CPU is the limit");
             Assert.True(advice.Count(a => a.Driver?.Rsr is { On: true } || a.Set?.ContainsKey(Option.Upscaler) == true) <= 1, $"{game.Name}: two upscalers");
             Assert.All(advice.Where(a => a.Set is not null), a => Assert.All(a.Set!, c => Assert.True(game.Settings!.Options[c.Key].Allows(c.Value))));

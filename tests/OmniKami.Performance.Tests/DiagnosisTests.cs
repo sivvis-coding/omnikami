@@ -45,6 +45,12 @@ public class DiagnosisTests
     public void A_normal_day_is_not_a_problem() =>
         Assert.StartsWith("Va como siempre", Diagnosis.Explain(Play(9, 47, Good with { OnBattery = true }), GoodDays).Summary);
 
+    [Theory]
+    [InlineData(40, 60, .8, .5, "gráfica")] [InlineData(40, 60, .5, .8, "procesador")] [InlineData(40, null, .8, .5, "gráfica")]
+    [InlineData(40, 40, .8, .5, "Mantiene el objetivo")] [InlineData(57.5, 60, .8, .5, "Mantiene el objetivo")]
+    public void A_limit_lower_than_what_is_wanted_is_not_what_stops_it(double fps, int? wanted, double gpu, double cpu, string said) =>
+        Assert.Contains(said, Diagnosis.WhatLimits(FrameStats.Empty with { Frames = 500, AvgFps = fps, GpuShare = gpu, CpuShare = cpu, Limit = Limit.Cap }, wanted));
+
     [Fact]
     public void Never_compares_days_with_and_without_frame_generation()
     {

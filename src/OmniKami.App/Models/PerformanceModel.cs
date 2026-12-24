@@ -221,8 +221,8 @@ public sealed partial class PerformanceModel : ObservableObject
         Detail = live switch
         {
             { Message.Length: > 0 } => live.Message,
-            { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"No aguanta {wanted} FPS, así que lo mantengo en {now} para que vaya estable. Subiré cuando pueda.",
-            _ => Diagnosis.WhatLimits(live.Stats),
+            { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"No aguanta {wanted} FPS, así que lo mantengo en {now}. {Diagnosis.WhatLimits(live.Stats, wanted)}",
+            _ => Diagnosis.WhatLimits(live.Stats, live.Plan.Target),
         };
     }
 }

@@ -120,8 +120,8 @@ public class ProposalTests
         Assert.Contains("aún no lo he medido", Refused(Now with { Stats = FrameStats.Empty }, ("frameGeneration", "FSR")));
         // Less resolution is no help to the processor.
         var cpu = Now with { Stats = Now.Stats with { Limit = Limit.Cpu } };
-        Assert.Contains("El procesador", Refused(cpu, ("renderScale", "50")));
-        Assert.Contains("El procesador", Refused(cpu, ("rsr", "sí")));
+        Assert.Contains("el procesador", Refused(cpu, ("renderScale", "50")));
+        Assert.Contains("el procesador", Refused(cpu, ("rsr", "sí")));
         Assert.NotNull(Read(cpu, ("renderScale", "100")));
         // What a mod needs is not to be touched.
         Assert.Contains("Smooth", Refused(Now with { Mods = ["smooth"] }, ("frameGeneration", "FSR"))); // although it was already missing something else
@@ -206,7 +206,7 @@ public class ProposalTests
         Situation with(string dynamic, string min) => Now with { Game = game, Settings = new Dictionary<Option, string> { [Option.DynamicResolution] = dynamic, [Option.RenderScaleMin] = min, [Option.RenderScaleMax] = "80" } };
         var cpu = Now.Stats with { Limit = Limit.Cpu };
         Assert.NotNull(Read(with("OFF", "50"), ("dynamicResolution", "60FPS")));
-        Assert.Contains("El procesador", Refused(with("OFF", "50") with { Stats = cpu }, ("dynamicResolution", "60FPS")));
+        Assert.Contains("el procesador", Refused(with("OFF", "50") with { Stats = cpu }, ("dynamicResolution", "60FPS")));
         Assert.NotNull(Read(with("60FPS", "50") with { Stats = cpu }, ("dynamicResolution", "OFF")));
         Assert.Contains("mínima", Refused(with("60FPS", "50"), ("renderScaleMin", "90")));
         Assert.Contains("mínima", Refused(with("60FPS", "50"), ("renderScaleMax", "40")));

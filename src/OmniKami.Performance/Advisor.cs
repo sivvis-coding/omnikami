@@ -61,14 +61,13 @@ public static class Advisor
         if (starved(then) && !starved(now)) return $"{enough}, y con un límite de {then.Target} no llega.";
         if (Generates(then) && !Generates(now))
         {
-            if (now.Stats.Frames == 0) return "Para generar fotogramas tengo que saber a cuántos FPS va de verdad, y aún no lo he medido.";
-            // Held at 40, a game measures a little less.
-            if (now.Stats.AvgFps < RealFpsForGeneration * .95) return $"{enough}, y ahora va a {now.Stats.AvgFps:0}.";
+            if (now.Stats.Frames == 0) return "Para generar fotogramas tengo que saber a cuántos FPS va de verdad, y aún no lo he medido. Juega un minuto y pídemelo otra vez.";
+            if (!now.Stats.Reaches(RealFpsForGeneration)) return $"{enough}, y ahora va a {now.Stats.AvgFps:0}.";
         }
         static bool starved(Situation s) => Generates(s) && s.Target < RealFpsForGeneration;
         if (on(s => Number(s, Option.RenderScaleMin) > Number(s, Option.RenderScaleMax))) return "La resolución mínima no puede pasar de la máxima.";
         bool less = then.Settings.Any(o => LowersResolution(o.Key, o.Value, now)) || on(s => s.Driver.Rsr is { On: true });
-        return less && now.Stats.Limit == Performance.Limit.Cpu ? "El procesador va al máximo, así que bajar la resolución solo haría que se viera peor." : null;
+        return less && Slowest(now) == Performance.Limit.Cpu ? "Lo que frena es el procesador, así que bajar la resolución solo haría que se viera peor." : null;
     }
 
     /// <summary>What the game itself needs to let the chosen limit through.</summary>
@@ -126,7 +125,7 @@ public static class Advisor
     {
         foreach (var step in s.Game.Recipes.GetValueOrDefault(symptom) ?? [])
         {
-            if (!Applies(step.When, s.Stats)) continue;
+            if (!Applies(step.When, s)) continue;
             if (step.Mod is { } mod)
             {
                 if (s.Mods.Contains(mod)) continue;
@@ -155,10 +154,10 @@ public static class Advisor
         static string Small(string text) => char.ToLowerInvariant(text[0]) + text[1..];
     }
 
-    private static bool Applies(When? w, FrameStats stats) => w is null
-        || (w.LimitedBy is not { } by || stats.Limit == (by == LimitedBy.Gpu ? Performance.Limit.Gpu : Performance.Limit.Cpu))
-        && (w.RealFpsAtLeast is not { } min || stats.AvgFps >= min)
-        && (w.RealFpsBelow is not { } max || stats.Frames > 0 && stats.AvgFps < max);
+    private static bool Applies(When? w, Situation s) => w is null
+        || (w.LimitedBy is not { } by || Slowest(s) == (by == LimitedBy.Gpu ? Performance.Limit.Gpu : Performance.Limit.Cpu))
+        && (w.RealFpsAtLeast is not { } min || s.Stats.Reaches(min))
+        && (w.RealFpsBelow is not { } max || s.Stats.Frames > 0 && !s.Stats.Reaches(max));
 
     // --- what the driver and other programs can add to any game ---
 
@@ -172,12 +171,11 @@ public static class Advisor
     private static IEnumerable<Advice> MoreFps(Situation s)
     {
         if (s.Stats.Frames == 0) yield break;
-        double want = s.Target ?? 120;
         bool lossless = s.Helpers.Contains(Helper.LosslessScaling);
 
         // Scaling only helps when the GPU is the problem.
         bool ownUpscaler = Has(s, Option.Upscaler);
-        if (s.Stats.Limit == Performance.Limit.Gpu && s.Stats.AvgFps < want * .95 && !ownUpscaler)
+        if (Slowest(s) == Performance.Limit.Gpu && !s.Stats.Reaches(s.Target ?? 120) && !ownUpscaler)
         {
             if (s.Driver.Rsr is { On: false } rsr)
                 yield return new("Prueba RSR con menos resolución", "Actívalo y pon el juego a 900p o 720p en pantalla completa: la consola lo amplía a 1080p. Si el juego tiene FSR, úsalo en su lugar, que se ve mejor.",
@@ -187,7 +185,7 @@ public static class Advisor
         }
 
         bool forbidden = s.Game.Mods.Any(m => s.Mods.Contains(m.Id) && NoGeneration(m));
-        if (Generates(s) || forbidden || s.Stats.AvgFps < RealFpsForGeneration || s.Target is { } t && t <= RealFpsForGeneration) yield break;
+        if (Generates(s) || forbidden || !s.Stats.Reaches(RealFpsForGeneration) || s.Target is { } t && t <= RealFpsForGeneration) yield break;
         const string feel = "Se ve más fluido, pero no responde más rápido. Va bien si ya mantienes 40 FPS reales; en juegos de reflejos, prueba si te compensa.";
         if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration)?.On is { } on && s.Settings.ContainsKey(Option.FrameGeneration))
             yield return new("Prueba la generación de fotogramas del juego", feel, Set: new Dictionary<Option, string> { [Option.FrameGeneration] = on });
@@ -198,6 +196,8 @@ public static class Advisor
     }
 
     // --- helpers ---
+
+    private static Performance.Limit Slowest(Situation s) => s.Stats.LimitFor(s.Target);
 
     private static bool Has(Situation s, Option option) => s.Game.AlwaysHas.Contains(option) || s.Game.Settings?.Options.ContainsKey(option) == true;
 

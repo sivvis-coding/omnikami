@@ -431,7 +431,7 @@ public class TuningTests
         using var s = Playing();
         s.Hub.SetPlan(s.Widget.Game!.Game, new(40, Auto: false));
         Say(s, "Va a tirones");
-        Assert.Equal(("No me queda nada que cambiar desde aquí. La gráfica va al máximo: bajar resolución o calidad sí ayuda.", "Hablar · Preguntar a Claude"), (It(s).Text, Buttons(s)));
+        Assert.Equal(("No me queda nada que cambiar desde aquí. Lo que frena es la gráfica: bajar resolución o calidad sí ayuda.", "Hablar · Preguntar a Claude"), (It(s).Text, Buttons(s)));
     }
 
     [AvaloniaFact]

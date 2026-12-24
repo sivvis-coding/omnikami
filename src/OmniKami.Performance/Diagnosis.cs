@@ -19,12 +19,12 @@ public static class Diagnosis
             .OrderByDescending(s => s.Stats.CapableFps)
             .ToArray();
         if (good.Length == 0)
-            return new($"Va a {today.Stats.AvgFps:0} FPS. {WhatLimits(today.Stats)} Con otra partida podré comparar.", []);
+            return new($"Va a {today.Stats.AvgFps:0} FPS. {WhatLimits(today.Stats, today.ChosenFps)} Con otra partida podré comparar.", []);
 
         // The median good day, not the best one: a light area would make every other day look broken.
         var usual = good[good.Length / 2];
         if (today.Stats.CapableFps >= usual.Stats.CapableFps * WorseRatio)
-            return new($"Va como siempre: {today.Stats.AvgFps:0} FPS. {WhatLimits(today.Stats)}", []);
+            return new($"Va como siempre: {today.Stats.AvgFps:0} FPS. {WhatLimits(today.Stats, today.ChosenFps)}", []);
 
         var changes = Changes(today.Conditions, usual.Conditions);
         string worse = $"Hoy da para unos {today.Stats.CapableFps:0} FPS y otros días para {usual.Stats.CapableFps:0}.";
@@ -33,10 +33,10 @@ public static class Diagnosis
             : new($"{worse} Lo que ha cambiado: {changes[0]}", changes);
     }
 
-    public static string WhatLimits(FrameStats s) => s.Limit switch
+    public static string WhatLimits(FrameStats s, int? wanted) => s.LimitFor(wanted) switch
     {
-        Limit.Gpu => "La gráfica va al máximo: bajar resolución o calidad sí ayuda.",
-        Limit.Cpu => "El procesador va al máximo: bajar la resolución no ayudará.",
+        Limit.Gpu => "Lo que frena es la gráfica: bajar resolución o calidad sí ayuda.",
+        Limit.Cpu => "Lo que frena es el procesador: bajar la resolución no ayudará.",
         Limit.Cap => "Mantiene el objetivo.",
         _ => "No hay un único culpable claro.",
     };

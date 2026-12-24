@@ -52,6 +52,16 @@ public sealed record FrameStats(
             w.GroupBy(s => s.Limit).MaxBy(g => g.Count())!.Key);
     }
 
+    /// <summary>
+    /// What stops it from reaching the FPS that are wanted. Held at fewer than those, as when they are too many for it, nothing is at
+    /// its most: then it is whatever works for longer.
+    /// </summary>
+    /// <param name="wanted">Null for as many as possible.</param>
+    public Limit LimitFor(int? wanted) => Limit != Limit.Cap || Reaches(wanted ?? 120) ? Limit : GpuShare >= CpuShare ? Limit.Gpu : Limit.Cpu;
+
+    /// <summary>Held at 40, a game measures a little less.</summary>
+    public bool Reaches(double fps) => AvgFps >= fps * .95;
+
     private static Limit Classify(double fps, double? cap, double gpu, double cpu)
     {
         if (cap is { } c && fps >= c * .96) return Limit.Cap;

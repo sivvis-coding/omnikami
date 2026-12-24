@@ -76,7 +76,7 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
         var ideas = all.Select(a => (Advice: a, What: Proposal.Of(a, symptom, plan))).Where(i => i.What is not null).ToArray();
         if (ideas.Length > 0) return Idea(0);
         return !alone ? null
-            : new(title, $"No me queda nada que cambiar desde aquí.{(now.Stats.Frames > 0 ? $" {Diagnosis.WhatLimits(now.Stats)}" : "")}{(all.Count > 0 ? " En la pestaña FPS tienes más ideas." : "")}", speak, claude(null));
+            : new(title, $"No me queda nada que cambiar desde aquí.{(now.Stats.Frames > 0 ? $" {Diagnosis.WhatLimits(now.Stats, now.Target)}" : "")}{(all.Count > 0 ? " En la pestaña FPS tienes más ideas." : "")}", speak, claude(null));
 
         Page Idea(int i)
         {
