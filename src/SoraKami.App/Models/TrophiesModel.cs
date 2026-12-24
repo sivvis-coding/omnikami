@@ -21,6 +21,7 @@ public sealed partial class TrophiesModel : ObservableObject
     private readonly TrophyList _list;
     private readonly Action<string> _say;
     private bool _asked;
+    private IReadOnlySet<string> _has = new HashSet<string>();
 
     [ObservableProperty] public partial IReadOnlyList<TrophyRow> Rows { get; private set; } = [];
     [ObservableProperty] public partial TrophyRow? Selected { get; set; }
@@ -104,6 +105,7 @@ public sealed partial class TrophiesModel : ObservableObject
     private void ToggleDone()
     {
         if (Selected is not { } s) return;
+        if (s.Done && _has.Contains(s.Id)) { _say("Steam dice que ya lo tienes, así que lo dejo marcado."); return; }
         Mark(p => p.SetDone(s.View.Trophy, !s.View.Mark.Done));
     }
 
@@ -130,8 +132,26 @@ public sealed partial class TrophiesModel : ObservableObject
         if (Selected is { } s) _hub.Handheld.OpenPage("https://duckduckgo.com/?q=" + Uri.EscapeDataString($"{_game.Profile.Name} trofeo \"{s.View.Trophy.Name}\" guía"));
     }
 
-    /// <summary>Asks Steam for the list, once per visit. Without a connection the saved one stays.</summary>
+    /// <summary>Marks the ones that the player already has, as Steam knows on this machine.</summary>
+    private async Task MarkTheirs()
+    {
+        if (_game.Profile.SteamAppId is not { } app) return;
+        _has = await Task.Run(() => _hub.Handheld.Unlocked(app));
+        int fresh = 0;
+        if (!Write(_ => fresh = _list.Has(_has)) || fresh == 0) return;
+        Show();
+        _hub.TellMarked(_game);
+        _say(fresh == 1 ? "He marcado un trofeo que ya tienes en Steam." : $"He marcado {fresh} trofeos que ya tienes en Steam.");
+    }
+
+    /// <summary>Asks Steam for the list, once per visit, and each time for the ones that the player has. Without a connection the saved list stays.</summary>
     public async Task Load()
+    {
+        await LoadList();
+        await MarkTheirs();
+    }
+
+    private async Task LoadList()
     {
         if (_asked) return;
         _asked = true;

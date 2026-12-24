@@ -265,7 +265,12 @@ public sealed partial class MainModel : ObservableObject
         if (_hub.Active is null) _ = Library.Update.Look();
         // Opening a game takes you to it; closing it leaves you there, to read how it went.
         if (_hub.Active is { } active && (Screen as GameModel)?.Game.Profile.Id != active.Profile.Id) Open(active);
-        else if (Screen is GameModel g) { g.Performance.Refresh(); g.Look(); }
+        else if (Screen is GameModel g) 
+        {
+            g.Performance.Refresh();
+            g.Look();
+            if (g.Tab == 2) _ = g.Trophies.Load(); // there may be new ones
+        }
     }
 
     /// <returns>False if there is nowhere to go back to.</returns>

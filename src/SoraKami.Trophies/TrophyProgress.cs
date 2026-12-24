@@ -27,6 +27,11 @@ public sealed class TrophyProgress
     public void Set(string id, TrophyMark mark)
     {
         _marks[id] = mark;
+        Save();
+    }
+
+    private void Save()
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         // Write aside and swap: running out of battery here must not cost the player their list.
         var draft = _path + ".new";
@@ -43,10 +48,18 @@ public sealed class TrophyProgress
         Set(trophy.Id, mark with { Count = count, Done = count == target });
     }
 
-    public void SetDone(Trophy trophy, bool done)
+    public void SetDone(Trophy trophy, bool done) => Set(trophy.Id, With(trophy, done));
+
+    /// <summary>All at once: each time is a file to write.</summary>
+    public void SetDone(IReadOnlyCollection<Trophy> trophies)
+    {
+        foreach (var t in trophies) _marks[t.Id] = With(t, true);
+        if (trophies.Count > 0) Save();
+    }
+
+    private TrophyMark With(Trophy trophy, bool done)
     {
         var mark = this[trophy.Id];
-        int count = done ? trophy.Target ?? 0 : mark.Count == trophy.Target ? 0 : mark.Count;
-        Set(trophy.Id, mark with { Done = done, Count = count });
+        return mark with { Done = done, Count = done ? trophy.Target ?? 0 : mark.Count == trophy.Target ? 0 : mark.Count };
     }
 }

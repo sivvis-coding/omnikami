@@ -22,6 +22,8 @@ public interface IHandheld : IDisposable
     ModReleases Releases { get; }
 
     IReadOnlyList<InstalledGame> SteamGames();
+    /// <inheritdoc cref="SteamUnlocked.Of(int)"/>
+    IReadOnlySet<string> Unlocked(int appId);
     IReadOnlyList<Program> Programs();
     /// <summary>The picture of a Steam game, or null.</summary>
     Task<byte[]?> Picture(int appId);
@@ -125,6 +127,7 @@ public sealed class WindowsHandheld : IHandheld
     public ModReleases Releases { get; }
 
     public IReadOnlyList<InstalledGame> SteamGames() => SteamLibrary.Installed();
+    public IReadOnlySet<string> Unlocked(int appId) => SteamUnlocked.Of(appId);
     public IReadOnlyList<Program> Programs() => GameWatcher.Programs();
     public Task<byte[]?> Picture(int appId) => _pictures.Find(appId);
     public (bool Open, Program? Front) Look(int process) => GameWatcher.Look(process);

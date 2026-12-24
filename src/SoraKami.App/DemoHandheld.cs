@@ -93,6 +93,8 @@ public sealed class DemoHandheld : IHandheld
     }
 
     public IReadOnlyList<InstalledGame> SteamGames() => Library;
+    public HashSet<string> Has { get; } = [];
+    public IReadOnlySet<string> Unlocked(int appId) => Has.ToHashSet();
     public IReadOnlyList<Program> Programs() => Running;
     public Func<int, Task<byte[]?>> Pictures { get; set; } = _ => Task.FromResult<byte[]?>(null);
     public Task<byte[]?> Picture(int appId) => Pictures(appId);

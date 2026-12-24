@@ -40,6 +40,15 @@ public sealed class TrophyList(GameProfile game, string folder, TrophyProgress? 
         catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !stop.IsCancellationRequested) { return false; }
     }
 
+    /// <summary>Marks the ones that the player has on Steam. It never takes a mark away: Steam may not have been open here for a while.</summary>
+    /// <returns>How many were not marked.</returns>
+    public int Has(IReadOnlySet<string> unlocked)
+    {
+        var fresh = _trophies.Where(t => unlocked.Contains(t.Id) && !Progress[t.Id].Done).ToArray();
+        Progress.SetDone(fresh);
+        return fresh.Length;
+    }
+
     public (int Done, int Total) Score => (_trophies.Count(t => Progress[t.Id].Done), _trophies.Count);
 
     public IReadOnlyList<TrophyView> Show(TrophyFilter filter) => [.. All().Where(v => filter switch
