@@ -573,6 +573,18 @@ public class ModInstallerTests : InFolder
     }
 
     [Fact]
+    public void Says_that_it_brings_code()
+    {
+        var game = Profile(Smooth);
+        Assert.EndsWith("¿Seguro que es para Nioh? Trae código, no solo datos (dxgi.dll, fix.asi y other.dll): instálalo solo si te fías de quien lo hizo.",
+            Assert.Single(_mods.Ask(game, Clean, Archive("dxgi.dll", "fix.asi", "sub/OTHER.dll", "sub/other.dll", "a.bin"), null)), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("(main.lua)", Assert.Single(_mods.Ask(game, Clean, Archive("Mine/scripts/main.lua"), null)));
+        Assert.DoesNotContain("código", Assert.Single(_mods.Ask(game, Clean, Archive("a.pak"), null)));
+        // The one of a recommended one is known. Whatever else came in the download is not, and the game would load it too.
+        Assert.Contains("también código que no esperaba (winmm.dll)", Assert.Single(_mods.Ask(game, Clean, Archive("dinput8.dll", "smooth.ini", "winmm.dll", "helper.dll"), Smooth)));
+    }
+
+    [Fact]
     public void A_rival_put_by_hand_can_be_replaced_or_has_to_go_first()
     {
         var game = Profile(Smooth, Fix, Sharp);

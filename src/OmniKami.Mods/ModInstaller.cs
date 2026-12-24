@@ -87,10 +87,10 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             mod.Files.All(IsDoor) ? "Si el juego deja de abrirse, devuélvelo." : null,
             "No sé qué había antes. Si falta algo, repara el juego desde su tienda: en Steam, «Verificar integridad de los archivos».",
         }.OfType<string>());
-
-        static string Some(IReadOnlyList<string> files) => files.Select(f => Path.GetFileName(f)).ToArray() is var names && names.Length > 6
-            ? $"{string.Join(", ", names.Take(5))} y {names.Length - 5} más" : names.Length > 1 ? $"{string.Join(", ", names[..^1])} y {names[^1]}" : names[0];
     }
+    // Short, or a few long names would push the rest of the question out of the screen.
+    private static string Some(IReadOnlyList<string> files) => files.Select(f => SafePath.Shown(Path.GetFileName(f), 60)).ToArray() is var names && names.Length > 6
+        ? $"{string.Join(", ", names.Take(5))} y {names.Length - 5} más" : names.Length > 1 ? $"{string.Join(", ", names[..^1])} y {names[^1]}" : names[0];
     public const string WithVortex = "abre Vortex, desactívalo y pulsa «Deploy Mods».";
 
     /// <summary>Takes out one that this app did not put there, and keeps it.</summary>
@@ -219,15 +219,26 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         var inTheWay = Installed().Where(m => rivals.Contains(m.ModId)).Select(m => m.Name).Concat(others.Where(m => rivals.Contains(m.Mod?.Id) && !Shut(m.Files)).Select(m => m.Mod!.Name));
         if (inTheWay.FirstOrDefault() is { } rival) throw new ModException($"No se puede usar junto a {rival}. Quita ese primero.");
 
+        var found = Found(game.Mods);
+        if (found.FirstOrDefault(m => m.Vortex && m.Files.Any(f => Has(targets, f))) is { } theirs && hasVortex?.Invoke() == true)
+            throw new ModException($"Ocuparía el sitio de «{theirs.Name}», puesto con Vortex. Para quitarlo, {WithVortex}");
+
+        // Libraries and scripts are code. Those of a recommended one are known, and what else came with it matters if the game loads it by itself.
+        string[] code = [.. plan.Files.Select(f => Path.GetFileName(f.Target)).Where(f => Path.GetExtension(f).ToLowerInvariant() is var e && (e == ".asi" || e is ".dll" or ".lua" && (mod is null || IsDoor(f))))
+            .Except(mod?.Files.Select(f => Path.GetFileName(f)) ?? [], StringComparer.OrdinalIgnoreCase)];
         var ask = new List<string>();
+        var brings = code.Length > 0 ? $"Trae {(mod is null ? "código, no solo datos" : "también código que no esperaba")} ({Some(code)}): instálalo solo si te fías de quien lo hizo." : "";
         bool GoesIn(string folder) => plan.Files.Any(f => Slashed(f.Target).Contains($"/{folder}/", StringComparison.OrdinalIgnoreCase));
-        if (mod is null) ask.Add($"No conozco este mod. ¿Seguro que es para {game.Name}?{(GoesIn("~mods") ? " Lo pondré en su carpeta «~mods»." : "")}");
+        if (mod is null) ask.Add($"No conozco este mod. ¿Seguro que es para {game.Name}?{(GoesIn("~mods") ? " Lo pondré en su carpeta «~mods»." : "")} {brings}".TrimEnd());
+        else if (brings.Length > 0) ask.Add(brings);
         if (GoesIn("LogicMods") && Unreal.Ue4ss(_game) is null && !Unreal.BringsUe4ss(plan.Files.Select(f => f.Name)))
             ask.Add("Los mods de «LogicMods» suelen necesitar UE4SS, y no lo encuentro en este juego.");
         if (antiCheat.Text.Length > 0) ask.Add(antiCheat.Text);
-        var replaced = others.SelectMany(m => m.Files.Where(f => Has(targets, f)), (m, f) => (Mod: m.Mod?.Name ?? "otro mod", File: Path.GetFileName(f))).ToArray();
+        // One that is not known shows itself by its library or its packed file, and has more than that.
+        var replaced = others.Concat(found.Where(m => m.Mod is null).Select(m => (m.Mod, Files: m.Files.ToArray())))
+            .SelectMany(m => m.Files.Where(f => Has(targets, f)), (m, f) => (Mod: m.Mod?.Name ?? "otro mod", File: Path.GetFileName(f))).DistinctBy(r => r.File).ToArray();
         if (replaced.Length > 0)
-            ask.Add($"Ocupará el sitio de {string.Join(" y ", replaced.Select(r => r.Mod).Distinct())}, que pusiste a mano ({string.Join(", ", replaced.Select(r => r.File).Distinct().Take(4))}). Si luego quitas este, volverá el tuyo.");
+            ask.Add($"Ocupará el sitio de {string.Join(" y ", replaced.Select(r => r.Mod).Distinct())}, que pusiste a mano ({Some([.. replaced.Select(r => r.File)])}). Si luego quitas este, volverá el tuyo.");
         return ask;
     }
 
@@ -324,7 +335,11 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         if (at is null && Way(_game) is null && mod.Files.Any(f => f.ReplacedOriginal) && !IsIn(likely, mod))
             throw new ModException("No encuentro ese mod, así que no he tocado nada. Si su juego está en otro disco, conéctalo, abre el juego un momento y vuelve a probar.");
         at ??= likely;
-        if (Directory.Exists(at)) return Undo(mod, at, force: !mod.Complete);
+        if (Directory.Exists(at))
+        {
+            foreach (var f in mod.Files.DistinctBy(f => Path.GetDirectoryName(f.Path))) Folders.NotThroughLinks(Places.Inside(f.Path, at), at);
+            return Undo(mod, at, force: !mod.Complete);
+        }
         if (!Directory.Exists(Path.GetPathRoot(at))) throw new ModException($"Ese mod está en un disco que ahora no veo ({Path.GetPathRoot(at)}). Conéctalo y prueba otra vez.");
         Forget(mod); // the game is no longer there
         return [];

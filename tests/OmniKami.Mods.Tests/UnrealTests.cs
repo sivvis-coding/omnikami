@@ -187,6 +187,26 @@ public class UnrealTests : InFolder
         Assert.Equal(before, Snapshot());
     }
 
+    [Theory]
+    [InlineData("x_P.ucas", $"{Paks}~mods/x_P.ucas")]
+    [InlineData("One/Scripts/main.lua", $"{Program}ue4ss/Mods/One/Scripts/main.lua")]
+    [InlineData("fix.ini", $"{Program}fix.ini")]
+    // However it is written, it is asked about where it lands.
+    [InlineData("LogicMods/../dxgi.dll", $"{Program}dxgi.dll")]
+    [InlineData("~mods/../dxgi.dll", $"{Program}dxgi.dll")]
+    [InlineData("Engine/../fix.asi", $"{Program}fix.asi")]
+    public void Says_so_when_it_takes_the_place_of_any_file_of_another_one(string file, string there)
+    {
+        foreach (var f in new[] { $"{Paks}~mods/x_P.pak", $"{Program}dxgi.dll", $"{Program}fix.asi", $"{Program}ue4ss/UE4SS.dll", there }) Write($"game/{f}", "by hand");
+        var (before, mods) = (Snapshot(), Mods());
+        var ask = mods.Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive(file, "New_P.pak"), null);
+        Assert.Contains($"Ocupará el sitio de otro mod, que pusiste a mano ({Path.GetFileName(there)}).", string.Join(" ", ask));
+        var mod = Put(mods, [file, "New_P.pak"]);
+        Assert.NotEqual("by hand", Snapshot()[there]);
+        mods.Uninstall(mod.Id);
+        Assert.Equal(before, Snapshot());
+    }
+
     [Fact]
     public void In_other_games_everything_goes_next_to_the_program()
     {
@@ -256,6 +276,23 @@ public class UnrealTests : InFolder
         Assert.Contains("«~mods» es un enlace", Assert.Throws<ModException>(() => Put(Mods(), ["x_P.pak"])).Message);
         Assert.Throws<ModException>(() => Mods().Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive("dxgi.dll", "x_P.pak"), null));
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_root, "elsewhere")));
+    }
+
+    [Fact]
+    public void Does_not_take_out_through_a_link_either()
+    {
+        var mods = Mods();
+        var mod = Put(mods, ["~mods/Sub/x_P.pak"]);
+        // The folder went to another disk, or somebody put a link in its place.
+        var (inGame, elsewhere) = (Path.Combine(_root, "game", Paks, "~mods"), Path.Combine(_root, "elsewhere"));
+        Directory.Move(inGame, elsewhere);
+        try { Directory.CreateSymbolicLink(inGame, elsewhere); }
+        catch (IOException) when (OperatingSystem.IsWindows()) { return; }
+        Assert.Contains("«~mods» es un enlace", Assert.Throws<ModException>(() => mods.Uninstall(mod.Id)).Message);
+        Assert.True(File.Exists(Path.Combine(elsewhere, "Sub", "x_P.pak")));
+        Directory.Delete(inGame);
+        Directory.Move(elsewhere, inGame);
+        Assert.Empty(mods.Uninstall(mod.Id));
     }
 
     // --- what is not for the packed files

@@ -145,6 +145,43 @@ public class FoundModsTests : InFolder
         Assert.Equal(before.Where(f => !f.Key.EndsWith("A_P.pak")), Snapshot());
     }
 
+    [Theory]
+    [InlineData("a\0.pak")]
+    [InlineData("long")] // Windows does not take more than 32,767
+    public void A_path_that_is_none_does_not_hide_the_rest(string path)
+    {
+        Write($"{Paks}/~mods/A_P.pak");
+        List($"{Paks}/~mods", ("A_P.pak", "Cool-1-1700000000"), (path == "long" ? new('a', 40_000) : path, "Cool-1-1700000000"));
+        Assert.Equal(["V Cool [~mods]: A_P.pak"], All());
+    }
+
+    [Theory]
+    [InlineData("{}")] // it would be all of Vortex
+    [InlineData("""{ "files": [{ "relPath": "A_P.pak", "source": "Official patch" }, { "relPath": "B_P.pak", "source": "Official patch" }] }""")]
+    public void A_download_does_not_speak_for_Vortex(string list)
+    {
+        Write($"{Paks}/~mods/A_P.pak", $"{Paks}/~mods/B_P.pak");
+        var zip = Path.Combine(_root, "x.zip");
+        using (var a = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+            foreach (var (name, text) in new[] { ("~mods/New_P.pak", "x"), ("~mods/vortex.deployment.json", list), ("~mods/VORTEX.Deployment.x.JSON", list), ("~mods/Sub/vortex.deployment.x.json", list), ("~mods/__FOLDER_managed_by_vortex", "") })
+                using (var to = new StreamWriter(a.CreateEntry(name).Open())) to.Write(text);
+        ModArchive.Extract(zip, Path.Combine(_root, "unpack"));
+        _mods.Install("New", Path.Combine(_root, "unpack"));
+        Assert.Equal(["A_P [~mods]: A_P.pak", "B_P [~mods]: B_P.pak"], All());
+        Assert.DoesNotContain(Directory.GetFiles(_root, "*", SearchOption.AllDirectories), f => f.Contains("vortex", StringComparison.OrdinalIgnoreCase) && !f.Contains("unpack")); // Windows does not tell capitals apart
+    }
+
+    [Theory] // the program is in P/Binaries/Win64
+    [InlineData("Content/x.bin", "P/Content")]
+    [InlineData("Content/Movies/x.mp4", "P/Content/Movies")]
+    [InlineData("Engine/x.bin", "Engine")]
+    [InlineData("x.bin", "")]
+    public void A_recommended_one_can_be_anywhere_in_the_game(string file, string place)
+    {
+        Write(Path.Combine(place.Length > 0 ? place : Program, Path.GetFileName(file)));
+        Assert.Equal([$"any [{place}]: {Path.GetFileName(file)}"], All(Known("any", file)));
+    }
+
     [Fact]
     public void Its_marks_say_which_folders_are_of_Vortex()
     {
@@ -161,7 +198,40 @@ public class FoundModsTests : InFolder
     [InlineData("ClairObscurFix_0.0.9", "ClairObscurFix_0.0.9")]
     [InlineData("Version 2-1", "Version 2-1")]
     [InlineData("-1234-1700000000", "-1234-1700000000")]
+    [InlineData("Cool\nSuit\u202E!-1234-1700000000", "Cool Suit !")] // whoever wrote the list could make it look like something that we say
     public void Names_come_without_the_numbers_of_the_download(string source, string name) => Assert.Equal(name, DownloadFinder.NameOf(source));
+
+    [Fact]
+    public void However_long_a_name_is_it_is_read_at_once_and_told_short()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var numbers = string.Concat(Enumerable.Repeat("-1", 10_000));
+        Assert.Equal((100, 100), (DownloadFinder.NameOf(numbers + "x").Length, DownloadFinder.NameOf(numbers + "-1700000000").Length));
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"{clock.Elapsed}");
+    }
+
+    [Fact]
+    public void Names_do_not_push_the_question_out_of_the_screen_or_turn_it_around()
+    {
+        var stem = $"sk\u202Ein{new string('a', 150)}_P"; // what comes after that one is read backwards
+        foreach (var extension in new[] { "pak", "ucas", "utoc", "a", "b", "c", "d", "e" }) Write($"{Paks}/~mods/su\u202Eit/{stem}.{extension}");
+        var mod = Assert.Single(_mods.Found([]));
+        Assert.DoesNotContain('\u202E', $"{mod.Name} {mod.Place} {_mods.AskOut(mod)}");
+        List($"{Paks}/~mods", ($"su\u202Eit/{stem}.pak", "Cool-1-1700000000")); // and the others may be of another
+        var ask = _mods.AskOut(Get("Cool"));
+        Assert.Contains("_P.a, ", ask);
+        Assert.True(ask.Length < 1_200, $"{ask.Length}");
+    }
+
+    [Fact]
+    public void Nothing_of_what_is_taken_out_is_lost()
+    {
+        Write($"{Program}/ue4ss/UE4SS.dll", $"{Program}/ue4ss/Mods/One/notes.omnikami"); // as the files that are half written
+        var before = Snapshot();
+        _mods.TakeOut(Get("UE4SS"));
+        _mods.GiveBack(_mods.Away().Single().Id);
+        Assert.Equal(before, Snapshot());
+    }
 
     [Fact]
     public void One_that_is_taken_out_can_come_back()
@@ -215,6 +285,19 @@ public class FoundModsTests : InFolder
         Write($"{Paks}/~mods/A_P.pak");
         _mods.TakeOut(theirs);
         Assert.Equal(["Cool", "version.dll"], _mods.Away().Select(m => m.Name));
+    }
+
+    [Fact]
+    public void Nothing_goes_in_over_what_Vortex_has_put()
+    {
+        Write($"{Paks}/~mods/A_P.pak", $"{Paks}/~mods/A_P.ucas");
+        List($"{Paks}/~mods", ("A_P.pak", "Cool-1-1700000000"), ("A_P.ucas", "Cool-1-1700000000"));
+        var zip = Path.Combine(_root, "x.zip");
+        using (var a = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create)) a.CreateEntry("A_P.ucas").Open().Dispose();
+        string Ask() => string.Join(" ", _mods.Ask(GameProfile.Generic("G", "P.exe", 1), new(false, ""), zip, null));
+        Assert.Contains("Ocupará el sitio de otro mod", Ask()); // it is not here any more
+        _vortex = true;
+        Assert.Contains("el sitio de «Cool», puesto con Vortex. Para quitarlo, abre Vortex", Assert.Throws<ModException>(Ask).Message);
     }
 
     [Fact]
