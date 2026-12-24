@@ -52,6 +52,11 @@ public class ProposalTests
         var sharp = Now with { Game = Game with { AlwaysHas = [Option.Sharpness] } };
         Assert.Contains("El juego ya añade nitidez", Of("ris", sharp));
         Assert.EndsWith("Vale un número de 0 a 100, no. Ahora 50.", Of("ris", sharp with { Driver = Off with { Ris = new(true, 50) } })); // it can still be turned off
+
+        Assert.EndsWith("Vale un número de 20 a 120, no. Ahora 60.", Of("limite", Now));
+        var generating = Now with { Helpers = [Helper.LosslessScaling] };
+        Assert.EndsWith("Vale un número de 40 a 120, no. Ahora 60. De 20 a 39, solo si a la vez se quita lo que genera fotogramas.", Of("limite", generating));
+        Assert.EndsWith("Vale un número de 20 a 120, no. Ahora 30.", Of("limite", generating with { Target = 30 })); // the player wanted it so
     }
 
     [Fact]

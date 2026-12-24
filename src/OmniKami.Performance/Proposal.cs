@@ -58,8 +58,10 @@ public static class Proposals
     /// <summary>What can be chosen, a line each: its name, what it is, what it admits and how it is now. Also what cannot be turned on, and why.</summary>
     public static IReadOnlyList<string> Choices(Situation now)
     {
+        bool generating = Advisor.Against(now, now with { Target = GamePlan.LowestTarget }) is not null;
         List<string> all = ["para: lo que mejora. Vale fluidez, imagen, otra.", "Al momento:",
-            $"limite: límite de FPS. Vale un número de {GamePlan.LowestTarget} a {GamePlan.HighestTarget}, no. Ahora {(now.Target is { } t ? $"{t}" : "no")}."];
+            $"limite: límite de FPS. Vale un número de {(generating ? Advisor.RealFpsForGeneration : GamePlan.LowestTarget)} a {GamePlan.HighestTarget}, no. Ahora {(now.Target is { } t ? $"{t}" : "no")}."
+                + (generating ? $" De {GamePlan.LowestTarget} a {Advisor.RealFpsForGeneration - 1}, solo si a la vez se quita lo que genera fotogramas." : "")];
         foreach (var d in Driver)
             if (d.Of(now.Driver) is { } s)
                 Add(d.Name, d.What, d.Name == "ris" ? "un número de 0 a 100, no" : "sí, no", Say(d.Name, s), s.On ? null : now with { Driver = d.With(s with { On = true }).Or(now.Driver) });
