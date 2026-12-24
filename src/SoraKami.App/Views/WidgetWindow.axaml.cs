@@ -30,9 +30,17 @@ public partial class WidgetWindow : PadWindow
     protected override void Talk() => Model?.NoteCommand.Execute(null);
 
     /// <summary>What the buttons do: the panel over a game, the whole window without one, and away with whichever is there. Never one over the other.</summary>
-    public void Call(Window whole, bool playing, Action openWhole)
+    public void Call(CallFor what, Window whole, bool playing, Action openWhole)
     {
-        if (!IsVisible && whole is { IsVisible: true, IsActive: true }) whole.Hide();
+        bool onWhole = !IsVisible && whole is { IsVisible: true, IsActive: true };
+        if (what == CallFor.Talk)
+        {
+            if (onWhole) whole.Hide();
+            if (!IsVisible) Come(); else if (!IsActive) TakeControls();
+            if (onWhole && !playing) _next = openWhole; // back to where they were
+            Model?.TalkNow();
+        }
+        else if (onWhole) whole.Hide();
         else if (IsVisible || playing) Toggle();
         else openWhole();
     }
@@ -51,7 +59,9 @@ public partial class WidgetWindow : PadWindow
         if (OperatingSystem.IsWindows()) _game = FrontWindow.Current();
         Model?.Appear();
         LastFocus = null;
-        if ((Screens.ScreenFromVisual(this) ?? Screens.Primary) is { } screen)
+        // Where the game is, which may be a television.
+        var over = OperatingSystem.IsWindows() && FrontWindow.Middle(_game) is var (x, y) ? Screens.ScreenFromPoint(new(x, y)) : null;
+        if ((over ?? Screens.ScreenFromVisual(this) ?? Screens.Primary) is { } screen)
         {
             Height = screen.Bounds.Height / screen.Scaling;
             Position = new PixelPoint(screen.Bounds.Right - (int)Math.Ceiling(Width * screen.Scaling), screen.Bounds.Y);

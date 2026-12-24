@@ -58,8 +58,8 @@ public sealed class DemoHandheld : IHandheld
         Directory.CreateDirectory(Downloads);
         Driver = new(Amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(steam is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(15) } : new HttpClient(steam));
-        Nexus = new(new(new Page(asked => NexusSays(asked))), Facts.Version);
-        Releases = new(new(new Page(asked => AuthorSays(asked))), Path.Combine(DataFolder, "mod-downloads"));
+        Nexus = new(new(new Page(asked => NexusSays(asked), () => Task.CompletedTask)), Facts.Version);
+        Releases = new(new(new Page(asked => AuthorSays(asked), () => AuthorWaits)), Path.Combine(DataFolder, "mod-downloads"));
     }
 
     /// <summary>With a few games, one of them open.</summary>
@@ -87,9 +87,10 @@ public sealed class DemoHandheld : IHandheld
     public ModReleases Releases { get; }
     /// <summary>What the pages of the authors of the mods answer.</summary>
     public Func<HttpRequestMessage, HttpResponseMessage> AuthorSays { get; set; } = _ => throw new HttpRequestException("offline");
-    private sealed class Page(Func<HttpRequestMessage, HttpResponseMessage> says) : HttpMessageHandler
+    public Task AuthorWaits { get; set; } = Task.CompletedTask;
+    private sealed class Page(Func<HttpRequestMessage, HttpResponseMessage> says, Func<Task> waits) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage asked, CancellationToken stop) => Task.FromResult(says(asked));
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage asked, CancellationToken stop) { await waits(); return says(asked); }
     }
 
     public IReadOnlyList<InstalledGame> SteamGames() => Library;

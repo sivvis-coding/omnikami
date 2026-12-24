@@ -3,21 +3,23 @@ using System.Runtime.InteropServices;
 namespace SoraKami.Windows;
 
 /// <summary>
-/// Calls SoraKami from inside a game with the <see cref="Call"/> of the player, or with Ctrl+Alt+Shift+O, which is always there.
+/// Calls SoraKami from inside a game with the <see cref="Calls"/> of the player, or with <see cref="Call.Always"/>.
 /// </summary>
-/// <param name="with">Asked all the time: the player may change it.</param>
-public sealed unsafe partial class Summon(Func<Call> with) : IDisposable
+/// <param name="with">Asked all the time: the player may change them.</param>
+public sealed unsafe partial class Summon(Func<Calls> with) : IDisposable
 {
-    private const int HoldMs = 500;
-    private static readonly Call AlwaysThere = new(0, 'O', Call.Ctrl | Call.Alt | Call.Shift);
+    private const int HoldMs = 500, RetryMs = 5000;
+    private const uint NoRepeat = 0x4000;
+    private static readonly CallFor[] Both = [CallFor.Open, CallFor.Talk];
     private readonly CancellationTokenSource _stop = new();
     private Thread? _thread;
-    private long _since, _sinceKept;
+    private readonly long[] _since = new long[2];
+    private long _sinceKept;
     private ushort _kept;
     private volatile Action<Call, Chosen>? _learn;
 
     /// <summary>Raised from another thread.</summary>
-    public event Action? Called;
+    public event Action<CallFor>? Called;
 
     public void Start() => (_thread = new(Watch) { IsBackground = true, Name = "Summon", Priority = ThreadPriority.BelowNormal }).Start();
 
@@ -27,46 +29,56 @@ public sealed unsafe partial class Summon(Func<Call> with) : IDisposable
 
     private void Watch()
     {
-        const int Always = 1, Theirs = 2;
-        const uint NoRepeat = 0x4000, HotKeyMessage = 0x0312;
+        const int Always = 10, Trial = 11;
+        const uint HotKeyMessage = 0x0312;
         // If another program has the keys already, the rest still works.
-        bool keys = RegisterHotKey(0, Always, NoRepeat | (uint)AlwaysThere.With, (uint)AlwaysThere.Key);
+        bool keys = Register(Always, Call.Always);
         var pad = new Gamepad();
-        Call? on = null; // whose key has been asked for
+        var on = new (Call? Call, bool Ours, long Tried)[Both.Length]; // whose key has been asked for
         bool learning = false;
+        int? resting = null; // the key just chosen, or 0: nothing calls until it has been let go
         while (!_stop.IsCancellationRequested)
         {
-            var call = with();
-            // Not while it is down, or choosing it would already call.
-            if (call != on && !IsDown(call.Key))
+            var (calls, held, now) = (with(), pad.Buttons(), Environment.TickCount64);
+            foreach (var what in Both)
             {
-                UnregisterHotKey(0, Theirs);
-                if (call.Key != 0) RegisterHotKey(0, Theirs, NoRepeat | (uint)call.With, (uint)call.Key);
-                on = call;
+                ref var mine = ref on[(int)what];
+                var call = calls[what];
+                bool retry = call is { Key: not 0 } && !mine.Ours && now - mine.Tried > RetryMs; // the other program may have ended
+                if (call == mine.Call && !retry || IsDown(call?.Key ?? 0)) continue; // while it is down, choosing it would already call
+                if (mine.Ours) UnregisterHotKey(0, (int)what);
+                mine = (call, call is { Key: not 0 } && Register((int)what, call), now);
             }
-            bool pressed = false;
-            while (PeekMessageW(out var m, 0, HotKeyMessage, HotKeyMessage, 1)) pressed |= m.Id == HotKeyMessage;
-            var (held, now) = (pad.Buttons(), Environment.TickCount64);
+            CallFor? pressed = null;
+            while (PeekMessageW(out var m, 0, HotKeyMessage, HotKeyMessage, 1))
+                if (m.Id == HotKeyMessage) pressed = (int)m.W == (int)CallFor.Talk ? CallFor.Talk : CallFor.Open;
             if (_learn is { } learn)
             {
                 if (!learning) foreach (int key in Call.Keys) GetAsyncKeyState(key); // the ones pressed before are forgotten
                 (learning, var chosen) = (true, learning ? KeyPressed() ?? Kept(held, now) : null);
                 if (chosen is not null)
                 {
-                    (_learn, learning, _since) = (null, false, -1);
-                    learn(chosen, !chosen.IsFine ? Chosen.OfTheGames : chosen.Key != 0 && chosen != on && chosen != AlwaysThere && !IsFree(chosen) ? Chosen.Taken : Chosen.Fine);
+                    (_learn, learning, resting) = (null, false, chosen.Key);
+                    bool ours = chosen == Call.Always || on.Any(o => o.Ours && o.Call == chosen);
+                    learn(chosen, !chosen.IsFine ? Chosen.OfTheGames : chosen.Key != 0 && !ours && !IsFree(chosen) ? Chosen.Taken : Chosen.Fine);
                 }
+            }
+            else if (resting is { } key)
+            {
+                if (held == 0 && !IsDown(key)) resting = null;
             }
             else
             {
-                learning = false;
-                if (Held(held, now) || pressed) Called?.Invoke();
+                if (learning) (learning, resting) = (false, 0); // they gave up, maybe with something still held
+                else if ((Held(held, now) ?? pressed) is { } what) Called?.Invoke(what);
             }
             _stop.Token.WaitHandle.WaitOne(50);
         }
         if (keys) UnregisterHotKey(0, Always);
-        UnregisterHotKey(0, Theirs);
+        foreach (var what in Both) if (on[(int)what].Ours) UnregisterHotKey(0, (int)what);
 
+        static bool Register(int id, Call call) => RegisterHotKey(0, id, NoRepeat | (uint)call.With, (uint)call.Key);
+        static bool IsFree(Call call) => Register(Trial, call) && UnregisterHotKey(0, Trial);
         static bool IsDown(int key) => key != 0 && GetAsyncKeyState(key) < 0;
         static Call? KeyPressed()
         {
@@ -74,22 +86,23 @@ public sealed unsafe partial class Summon(Func<Call> with) : IDisposable
             int key = Call.Keys.FirstOrDefault(k => (GetAsyncKeyState(k) & 0x8001) != 0);
             return key == 0 ? null : new(0, key, (IsDown(0x12) ? Call.Alt : 0) | (IsDown(0x11) ? Call.Ctrl : 0) | (IsDown(0x10) ? Call.Shift : 0));
         }
-        static bool IsFree(Call call)
-        {
-            const int Trial = 3;
-            return RegisterHotKey(0, Trial, NoRepeat | (uint)call.With, (uint)call.Key) && UnregisterHotKey(0, Trial);
-        }
     }
 
-    /// <summary>True once each time all of its buttons have been held long enough.</summary>
-    internal bool Held(ushort buttons, long now)
+    /// <summary>What has been called, once each time that all of its buttons have been held long enough.</summary>
+    internal CallFor? Held(ushort buttons, long now)
     {
-        ushort all = with().Buttons;
-        if (all == 0 || (buttons & all) != all) { _since = 0; return false; }
-        if (_since == 0) _since = now;
-        if (_since < 0 || now - _since < HoldMs) return false;
-        _since = -1;
-        return true;
+        CallFor? called = null;
+        var calls = with();
+        foreach (var what in Both)
+        {
+            ref long since = ref _since[(int)what];
+            ushort all = calls[what]?.Buttons ?? 0;
+            if (all == 0 || (buttons & all) != all) { since = 0; continue; }
+            if (since == 0) since = now;
+            if (since < 0 || now - since < HoldMs) continue;
+            (since, called) = (-1, what);
+        }
+        return called;
     }
 
     /// <summary>The buttons that have been held long enough without changing, if there is more than one: they are never pressed all at the same time.</summary>
@@ -116,6 +129,7 @@ public sealed unsafe partial class Summon(Func<Call> with) : IDisposable
 public static unsafe partial class FrontWindow
 {
     public static nint Current() => GetForegroundWindow();
+    public static (int X, int Y)? Middle(nint window) => window != 0 && GetWindowRect(window, out var r) ? ((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2) : null;
 
     /// <summary>
     /// Windows only lets a program come to the front if it received the last input. A mouse event that
@@ -147,6 +161,8 @@ public static unsafe partial class FrontWindow
     }
 
     [LibraryImport("dwmapi.dll")] private static partial int DwmSetWindowAttribute(nint window, uint what, in uint value, uint size);
+    private struct Rect { public int Left, Top, Right, Bottom; }
+    [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetWindowRect(nint window, out Rect at);
     [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint window);
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool AllowSetForegroundWindow(uint process);

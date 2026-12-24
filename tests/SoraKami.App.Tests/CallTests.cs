@@ -11,11 +11,11 @@ namespace SoraKami.App.Tests;
 public class CallTests
 {
     /// <summary>Goes to the button and presses it, and gives what tells what the player has pressed. Null when nobody is listening.</summary>
-    private static Func<Action<Call, Chosen>?> Ask(Stage s)
+    private static Func<Action<Call, Chosen>?> Ask(Stage s, string button = "Llamarme jugando")
     {
         Action<Call, Chosen>? told = null;
         s.Main.Library.Learn = to => told = to;
-        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => (b.Content as string)?.StartsWith("Llamarme jugando") == true).Focus();
+        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => (b.Content as string)?.StartsWith(button) == true).Focus();
         s.Press(Pad.A);
         return () => told;
     }
@@ -27,20 +27,20 @@ public class CallTests
         var library = s.Main.Library;
         Assert.Equal("Llamarme jugando: Menú + LB", library.CallText);
         var told = Ask(s);
-        Assert.Equal((true, "Escuchando…"), (library.Learning, library.CallText));
+        Assert.Equal((CallFor.Open, "Escuchando…"), (library.Learning, library.CallText));
         s.Shot("learning");
         s.Press(Pad.X, Pad.B, Pad.Y, Pad.A, Pad.LB); // they are being chosen, so they do nothing else
-        Assert.True(library.Learning);
+        Assert.NotNull(library.Learning);
         Assert.Empty(s.Handheld.Opened);
         told()!(new(0x0220), Chosen.Fine);
         s.Settle();
-        Assert.Equal((false, "Llamarme jugando: Vista + RB", "Guardado: mantén Vista + RB y vendré."), (library.Learning, library.CallText, library.Problems));
+        Assert.Equal((null, "Llamarme jugando: Vista + RB", "Guardado: mantén Vista + RB y vendré."), (library.Learning, library.CallText, library.Problems));
         Ask(s)()!(new(0, 0x78), Chosen.Fine);
         s.Settle();
         Assert.Equal(("Llamarme jugando: F9", "Guardado: pulsa F9 y vendré."), (library.CallText, library.Problems));
         s.Shot("learned");
         using var later = new GameHub(s.Handheld, [Stage.Full]);
-        Assert.Equal(new Call(0, 0x78), later.CallWith);
+        Assert.Equal(new Call(0, 0x78), later.Calls.Open);
     }
 
     [AvaloniaFact]
@@ -52,7 +52,7 @@ public class CallTests
         var library = s.Main.Library;
         Ask(s)()!(new(0, 'W'), Chosen.OfTheGames);
         s.Settle();
-        Assert.StartsWith("La tecla W sola la usan los juegos.", library.Problems);
+        Assert.StartsWith("W es de los juegos.", library.Problems);
         Ask(s)()!(new(0, 'K', Call.Ctrl | Call.Shift), Chosen.Taken);
         s.Settle();
         Assert.StartsWith("Ctrl + Mayús + K ya lo usa otro programa.", library.Problems);
@@ -69,25 +69,49 @@ public class CallTests
         var library = s.Main.Library;
         library.LearnFor = TimeSpan.FromMilliseconds(30);
         var told = Ask(s);
-        s.Until(() => !library.Learning);
+        s.Until(() => library.Learning is null);
         Assert.Null(told());
         Assert.Equal("", library.Problems);
         library.LearnFor = TimeSpan.FromMinutes(1);
         told = Ask(s);
         var late = told()!;
         s.Main.Away(); // to another window
-        Assert.False(library.Learning);
+        Assert.Null(library.Learning);
         late(new(0x0220), Chosen.Fine);
         s.Settle();
         Assert.Equal("Llamarme jugando: Menú + LB", library.CallText);
     }
 
-    [AvaloniaTheory, InlineData("""{"Buttons":16}"""), InlineData("""{"Buttons":0,"Key":87}"""), InlineData("nothing"), InlineData("""{"CallWith":3}""")]
+    [AvaloniaFact]
+    public void There_is_another_one_to_talk_and_it_can_be_taken_out()
+    {
+        using var s = new Stage().Show();
+        var library = s.Main.Library;
+        Assert.Equal(("Hablarme jugando: sin botón", false), (library.TalkText, library.CanForgetTalk));
+        var told = Ask(s, "Hablarme jugando");
+        Assert.Equal((CallFor.Talk, "Escuchando…", "Llamarme jugando: Menú + LB"), (library.Learning, library.TalkText, library.CallText));
+        told()!(new(0x0310), Chosen.Fine);
+        s.Settle();
+        Assert.Equal("Menú + LB + RB se pisa con Menú + LB, que es para abrirme. Elige otra cosa.", library.Problems);
+        Assert.False(library.CanForgetTalk);
+        Ask(s, "Hablarme jugando")()!(new(0, 0x79), Chosen.Fine);
+        s.Settle();
+        Assert.Equal(("Hablarme jugando: F10", "Guardado: pulsa F10 y te escucho."), (library.TalkText, library.Problems));
+        s.Shot("calls");
+        Ask(s)()!(new(0, 0x79), Chosen.Fine);
+        s.Settle();
+        Assert.Equal("F10 se pisa con F10, que es para hablarme. Elige otra cosa.", library.Problems);
+        library.ForgetTalkCommand.Execute(null);
+        using var later = new GameHub(s.Handheld, [Stage.Full]);
+        Assert.Equal(Calls.Default, later.Calls);
+    }
+
+    [AvaloniaTheory, InlineData("""{"Open":{"Buttons":16}}"""), InlineData("""{"Open":{"Buttons":0,"Key":87}}"""), InlineData("""{"Open":null}"""), InlineData("""{"Open":{"Buttons":272},"Talk":{"Buttons":784}}"""), InlineData("nothing"), InlineData("""{"CallWith":3}""")]
     public void What_somebody_else_wrote_there_does_no_harm(string saved)
     {
         using var s = new Stage();
         File.WriteAllText(Path.Combine(s.Handheld.DataFolder, "call.json"), saved);
-        Assert.Equal(Call.Default, s.Hub.CallWith);
+        Assert.Equal(Calls.Default, s.Hub.Calls);
     }
 
     [AvaloniaFact]
@@ -99,7 +123,7 @@ public class CallTests
         var panel = (WidgetWindow)s.Window!;
         panel.Leave();
         int opened = 0;
-        void Call(bool playing) { panel.Call(whole, playing, () => { opened++; whole.Show(); whole.Activate(); }); s.Settle(); }
+        void Call(bool playing) { panel.Call(CallFor.Open, whole, playing, () => { opened++; whole.Show(); whole.Activate(); }); s.Settle(); }
 
         whole.Activate();
         s.Settle();

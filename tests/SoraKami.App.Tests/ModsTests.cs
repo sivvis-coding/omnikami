@@ -167,8 +167,44 @@ public class ModsTests
         Assert.True(mods.Browsing);
         Ask(s, "No instales el Better.");
         Assert.StartsWith("He entendido «No instales el Better.».", s.Main.Toast);
+        Assert.DoesNotContain(Facts.Now(s.Hub), f => f.Contains("Better.»") || f.Contains("trajes")); // what is heard is not for a public report
         Assert.Empty(s.Handheld.Opened);
         Assert.False(mods.Busy);
+    }
+
+    [AvaloniaFact]
+    public void Leaving_the_page_does_not_forget_that_a_mod_is_being_put()
+    {
+        using var s = new Stage([Published]);
+        var goes = new TaskCompletionSource();
+        Publish(s);
+        s.Handheld.AuthorWaits = goes.Task;
+        var mods = Open(s);
+        var page = s.Game;
+        s.Until(() => mods.Recommended.Single().CanInstall);
+        mods.Recommended.Single().InstallCommand.Execute(null);
+        Assert.True(mods.Busy && s.Hub.ChangingMods);
+        s.Press(Pad.B);
+        Assert.True(s.Main.InLibrary);
+        s.Main.Play(s.Main.Library.Games.First(g => g.Game.Profile.Id == page.Game.Profile.Id));
+        Assert.Same(mods, s.Game.Mods);
+        Assert.StartsWith("Espera a que acabe con el mod", s.Main.Toast);
+        goes.SetResult();
+        s.Until(() => !mods.Busy);
+        Assert.False(s.Hub.ChangingMods);
+        s.Main.Back(); s.Main.Back();
+        s.Main.Play(s.Main.Library.Games.First(g => g.Game.Profile.Id == page.Game.Profile.Id));
+        Assert.NotSame(mods, s.Game.Mods);
+    }
+
+    [AvaloniaFact]
+    public void What_was_left_unpacked_is_deleted_when_it_starts()
+    {
+        using var s = new Stage();
+        var left = Directory.CreateDirectory(Path.Combine(s.Hub.Unpacking, "x", "y"));
+        File.WriteAllText(Path.Combine(left.FullName, "a.dll"), "");
+        s.Hub.Tidy();
+        Assert.Empty(Directory.GetDirectories(s.Hub.Unpacking));
     }
 
     [AvaloniaFact]

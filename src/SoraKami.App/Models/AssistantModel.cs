@@ -162,6 +162,17 @@ public sealed partial class AssistantModel : ObservableObject
 
     // --- asking and answering ---
 
+    /// <summary>What the button for talking does from a game. Before the first time, what turning Claude on means has to be read, and then it listens.</summary>
+    public Task TalkNow()
+    {
+        if (_missing is not null) { Leave(); return Task.CompletedTask; }
+        if (_choice.Agreed || _warned && _game() is not null) return Talk();
+        _warned = true;
+        Decide(Talk);
+        return Task.CompletedTask;
+    }
+    private bool _warned;
+
     private Task Talk() => _choice.Agreed ? Ask(Hear) : Alone();
 
     /// <summary>Listens to the player. What is understood without Claude is answered here.</summary>

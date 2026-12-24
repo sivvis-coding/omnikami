@@ -107,10 +107,9 @@ public sealed partial class Updater(HttpClient http, string current, string? exe
     {
         try
         {
-            SafeFile.Remove(Old(program));
-            SafeFile.Move(program, Old(program));
-            try { SafeFile.Move(Next(program), program); }
-            catch { SafeFile.Move(Old(program), program); throw; }
+            if (!File.Exists(Next(program))) return false;
+            SafeFile.Copy(program, Old(program)); // not moved: with the battery dead in between, there would be none
+            SafeFile.Move(Next(program), program);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }

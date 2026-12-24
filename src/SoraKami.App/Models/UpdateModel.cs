@@ -42,6 +42,7 @@ public sealed partial class UpdateModel(GameHub hub, Action<Action> onScreen, Ac
     private async Task Install()
     {
         if (_update is not { } update || Busy) return;
+        if (hub.ChangingMods) { Text = "Espera a que acabe con el mod y vuelve a pulsar."; return; }
         if (hub.Active is not null) { Text = "Cierra antes el juego: SoraKami se cierra un momento para cambiar de versión."; return; }
         if (_ready is null)
         {
@@ -58,6 +59,7 @@ public sealed partial class UpdateModel(GameHub hub, Action<Action> onScreen, Ac
             finally { Busy = false; }
             // One may have been opened meanwhile.
             if (hub.Active is not null) { Text = $"La versión {update.Version} está lista. Pulsa «Actualizar» cuando acabes de jugar."; return; }
+            if (hub.ChangingMods) { Text = $"La versión {update.Version} está lista. Pulsa «Actualizar» cuando acabe con el mod."; return; }
         }
         try { giveWay(_ready); }
         catch (Win32Exception e) { (_ready, Text) = (null, $"No he podido abrir la versión nueva. Prueba otra vez. Detalle técnico: {e.Message}"); }

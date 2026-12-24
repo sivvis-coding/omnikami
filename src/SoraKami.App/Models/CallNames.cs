@@ -3,7 +3,7 @@ using SoraKami.Windows;
 namespace SoraKami.App.Models;
 
 /// <summary>How each button and key is called.</summary>
-public static class Calls
+public static class CallNames
 {
     private static readonly (int Mask, string Name)[] Buttons =
     [
@@ -11,7 +11,7 @@ public static class Calls
         (0x0001, "arriba"), (0x0002, "abajo"), (0x0004, "izquierda"), (0x0008, "derecha"), (0x1000, "A"), (0x2000, "B"), (0x4000, "X"), (0x8000, "Y"),
     ];
 
-    public static string Name(Call call) => string.Join(" + ", call.Key == 0
+    public static string Of(Call call) => string.Join(" + ", call.Key == 0
         ? Buttons.Where(b => (call.Buttons & b.Mask) != 0).Select(b => b.Name)
         : new[] { (Call.Ctrl, "Ctrl"), (Call.Alt, "Alt"), (Call.Shift, "Mayús") }.Where(w => (call.With & w.Item1) != 0).Select(w => w.Item2).Append(Key(call.Key)));
 

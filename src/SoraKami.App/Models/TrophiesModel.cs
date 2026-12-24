@@ -105,14 +105,21 @@ public sealed partial class TrophiesModel : ObservableObject
     private void ToggleDone()
     {
         if (Selected is not { } s) return;
-        if (s.Done && _has.Contains(s.Id)) { _say("Steam dice que ya lo tienes, así que lo dejo marcado."); return; }
+        if (IsTheirs(s)) return;
         Mark(p => p.SetDone(s.View.Trophy, !s.View.Mark.Done));
+    }
+
+    private bool IsTheirs(TrophyRow s)
+    {
+        if (!s.Done || !_has.Contains(s.Id)) return false;
+        _say("Steam dice que ya lo tienes, así que lo dejo marcado.");
+        return true;
     }
 
     [RelayCommand]
     private void Count(string by)
     {
-        if (Selected is not { } s) return;
+        if (Selected is not { } s || by.StartsWith('-') && IsTheirs(s)) return;
         Mark(p => p.Count(s.View.Trophy, int.Parse(by)));
         if (_list.Progress[s.Id].Done) _say($"¡{s.Name} conseguido!");
     }
@@ -147,6 +154,7 @@ public sealed partial class TrophiesModel : ObservableObject
     /// <summary>Asks Steam for the list, once per visit, and each time for the ones that the player has. Without a connection the saved list stays.</summary>
     public async Task Load()
     {
+        if (!_asked) await MarkTheirs(); // the saved list is already there, and the other may take long
         await LoadList();
         await MarkTheirs();
     }

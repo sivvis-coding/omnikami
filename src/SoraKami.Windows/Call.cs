@@ -10,6 +10,8 @@ public sealed record Call(ushort Buttons, int Key = 0, int With = 0)
 {
     public const ushort View = 0x0020, Menu = 0x0010, LB = 0x0100, LT = 0x0400, RT = 0x0800;
     public const int Alt = 1, Ctrl = 2, Shift = 4;
+    /// <summary>This one always opens it, whatever the player has chosen.</summary>
+    public static readonly Call Always = new(0, 'O', Ctrl | Alt | Shift);
     /// <summary>Not <see cref="View"/> and <see cref="Menu"/>: in Xbox mode Windows takes them for the Xbox button and gives that to the game too, so what Steam has for it opens as well.</summary>
     public static readonly Call Default = new(Menu | LB);
 
@@ -22,6 +24,19 @@ public sealed record Call(ushort Buttons, int Key = 0, int With = 0)
     public bool IsFine => Key == 0 ? BitOperations.PopCount(Buttons) >= 2
         : Buttons == 0 && With is >= 0 and <= (Alt | Ctrl | Shift) && (IsFunction(Key) || Apart.Contains(Key) || Keys.Contains(Key) && (With & (Alt | Ctrl)) != 0);
 }
+
+/// <summary>What each one is for.</summary>
+/// <param name="Talk">Nothing until the player chooses it: it opens the microphone.</param>
+public sealed record Calls(Call Open, Call? Talk = null)
+{
+    public static readonly Calls Default = new(Call.Default);
+    public Call? this[CallFor what] => what == CallFor.Open ? Open : Talk;
+    public Calls With(CallFor what, Call? call) => what == CallFor.Open ? this with { Open = call ?? Call.Default } : this with { Talk = call };
+    /// <summary>They have to be told apart: with one inside the other, both would answer.</summary>
+    public bool Clash => Talk is { } t && (t == Open || t == Call.Always || t.Key == 0 && Open.Key == 0 && ((t.Buttons & Open.Buttons) == t.Buttons || (t.Buttons & Open.Buttons) == Open.Buttons));
+}
+
+public enum CallFor { Open, Talk }
 
 /// <summary>What came of choosing one.</summary>
 public enum Chosen { Fine, OfTheGames, Taken }

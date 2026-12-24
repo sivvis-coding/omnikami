@@ -476,4 +476,50 @@ public class AssistantTests
         for (int i = 0; i < 60; i++) { s.Window.Scroll(18); s.Settle(); }
         Assert.True(Y(last, last.Bounds.Height) < buttons);
     }
+
+    private static void Call(Stage s, WidgetWindow panel, bool playing = true) { panel.Call(CallFor.Talk, s.Window!, playing, () => { }); s.Settle(); }
+
+    [AvaloniaFact]
+    public void Its_own_button_opens_the_panel_already_listening()
+    {
+        using var s = There();
+        var panel = (WidgetWindow)s.Window!;
+        panel.Leave();
+        s.Settle();
+        Call(s, panel);
+        Assert.Equal((true, true, true), (panel.IsVisible, s.Widget.OnAssistant, s.Widget.Hearing));
+        s.Until(() => s.Handheld.Voice.TimesOpened == 1);
+        s.Until(() => Answered(s));
+        Assert.Contains("a cuarenta", It(s).Text);
+        Call(s, panel); // and again from there, without looking for anything
+        s.Until(() => s.Handheld.Voice.TimesOpened == 2);
+    }
+
+    [AvaloniaTheory, InlineData(true), InlineData(false)]
+    public void The_first_time_it_says_what_is_sent_and_then_listens(bool game)
+    {
+        using var s = There(on: false, game);
+        var panel = (WidgetWindow)s.Window!;
+        panel.Leave();
+        s.Settle();
+        Call(s, panel, game);
+        Assert.Equal(("Activar", 0), (It(s).Main.Text, s.Handheld.Voice.TimesOpened));
+        s.Press(Pad.A);
+        s.Until(() => s.Handheld.Voice.TimesOpened == 1);
+        s.Until(() => Answered(s));
+    }
+
+    [AvaloniaFact]
+    public void Whoever_does_not_want_Claude_can_still_talk_with_it()
+    {
+        using var s = There(on: false);
+        s.Handheld.Voice.Says = "ponlo a cuarenta";
+        var panel = (WidgetWindow)s.Window!;
+        Call(s, panel);
+        Assert.Equal("Activar", It(s).Main.Text);
+        s.Press(Pad.B);
+        Call(s, panel);
+        s.Until(() => s.Handheld.Voice.TimesOpened == 1 && !s.Widget.Hearing);
+        Assert.Equal(0, s.Handheld.Claudes);
+    }
 }

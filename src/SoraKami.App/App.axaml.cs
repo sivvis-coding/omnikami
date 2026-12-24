@@ -36,6 +36,7 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var hub = new GameHub(Demo ? DemoHandheld.Sample() : new WindowsHandheld());
+            hub.Tidy();
             Action<Action> onScreen = a => Dispatcher.UIThread.Post(a);
             var voice = new ListenModel(hub, onScreen);
             var model = new MainModel(hub, voice, onScreen) { Shown = !Background };
@@ -43,8 +44,8 @@ public sealed class App : Application
             var widget = new WidgetWindow();
             widget.DataContext = new WidgetModel(hub, voice, onScreen, widget.Leave, Open);
             var stop = new CancellationTokenSource();
-            var summon = new Summon(() => hub.CallWith);
-            summon.Called += () => onScreen(() => widget.Call(window, playing: hub.Active is not null, Open));
+            var summon = new Summon(() => hub.Calls);
+            summon.Called += what => onScreen(() => widget.Call(what, window, playing: hub.Active is not null, Open));
             _ = Task.Run(() => hub.Watch(stop.Token));
             model.Library.Learn = summon.Learn;
             if (OperatingSystem.IsWindows()) summon.Start();

@@ -248,7 +248,7 @@ public sealed partial class ModsModel : ObservableObject
             if (mine == _heard) Hearing = false;
         }
         if (words is null || mine != _heard) return;
-        if (ModWish.Of(words) is not { } wish) _say($"He entendido «{words}». Dime solo el nombre del mod que quieres poner.");
+        if (ModWish.Of(words) is not { } wish) Echo?.Invoke($"He entendido «{words}». Dime solo el nombre del mod que quieres poner.");
         else if (ModWish.Among(_game.Profile.Mods, wish) is { } mod && Recommended.FirstOrDefault(c => c.Info == mod) is { } card)
         {
             Nexus.Close();
@@ -263,9 +263,12 @@ public sealed partial class ModsModel : ObservableObject
             if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // if they download it, it will not be one of the recommended ones
             if (Nexus.Shown) Nexus.OpenFor(wish);
             Chosen?.Invoke(null);
-            _say($"«{wish}» no está entre los recomendados. " + (Nexus.Shown ? "Pulsa «Buscar» y lo busco en Nexus." : "Si lo descargas tú, pulsa después «Volver a mirar en Descargas»."));
+            Echo?.Invoke($"«{wish}» no está entre los recomendados. " + (Nexus.Shown ? "Pulsa «Buscar» y lo busco en Nexus." : "Si lo descargas tú, pulsa después «Volver a mirar en Descargas»."));
         }
     }
+
+    /// <summary>To be read, and not kept as the rest: it says what the microphone has heard.</summary>
+    public event Action<string>? Echo;
 
     /// <summary>The player has gone to something else: what was being said is for nobody.</summary>
     /// <returns>False if nobody was being heard.</returns>
@@ -363,7 +366,7 @@ public sealed partial class ModsModel : ObservableObject
             return null;
         }
         _say($"Instalando {card.Name}…");
-        var temp = Path.Combine(_hub.Handheld.DataFolder, "unpack", Guid.NewGuid().ToString("N"));
+        var temp = Path.Combine(_hub.Unpacking, Guid.NewGuid().ToString("N"));
         try
         {
             var done = await Task.Run(() =>
@@ -417,13 +420,14 @@ public sealed partial class ModsModel : ObservableObject
             return;
         }
         Busy = true;
+        _hub.ModsChange(begins: true);
         try
         {
             if (await what(_hub.ModsOf(_game) ?? throw new ModException("Abre el juego una vez para que sepa dónde está.")) is not { } done) return;
             _say(done);
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
-        finally { Busy = false; }
+        finally { Busy = false; _hub.ModsChange(begins: false); }
         await Refresh();
         _changed();
     }

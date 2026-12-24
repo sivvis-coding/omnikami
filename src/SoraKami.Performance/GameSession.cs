@@ -4,8 +4,11 @@ namespace SoraKami.Performance;
 /// <param name="Target">FPS, or null for no limit.</param>
 /// <param name="Auto">Lower the limit when the game cannot hold it, and raise it back when it can.</param>
 /// <param name="Driver">Driver options to use only while this game is open.</param>
-public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState? Driver = null)
+/// <param name="Free">They have asked for no limit. Without it, and without a target, the one that they have elsewhere stays.</param>
+public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState? Driver = null, bool Free = false)
 {
+    public GamePlan At(int? fps) => this with { Target = fps, Free = fps is null };
+
     public const int LowestTarget = 20, HighestTarget = 120;
 
     /// <summary>What is left of it when somebody else has changed these options of the driver.</summary>
@@ -29,7 +32,7 @@ public sealed class GameSession
     private readonly DriverGuard? _driver;
     private readonly SessionLog _log;
     private readonly Func<Conditions> _conditions;
-    private readonly int _refreshHz;
+    private int _refreshHz;
     private readonly DateTimeOffset _start;
     private readonly Lock _lock = new();
     private readonly FrameWindows _windows = new();
@@ -44,7 +47,7 @@ public sealed class GameSession
     private bool _scaled; // by the driver, whoever has asked for it
     private string _message = "";
     private string? _failed;
-    private bool _back, _ended; // what the plan says nothing about has yet to go back
+    private bool _begun, _back, _ended; // what the plan says nothing about has yet to go back
     private GamePlan? _given; // the one whose limit was of another program when a new one was asked for
 
     /// <summary>Who puts the limit. Nobody, when the driver does not obey.</summary>
@@ -79,7 +82,7 @@ public sealed class GameSession
             if (!same) _keeper = new(plan.Target, _refreshHz);
             if (!same && !back) _given = limit ? null : theirs ? _plan : given ? null : _given;
             // Going back is not asking for a limit: it is of whoever had it then, or has put it since.
-            if (!same || _limiter == Limiter.Nobody) _limiter = back && (theirs || given) ? Limiter.Another : Limiter.Us;
+            if (!same || _limiter == Limiter.Nobody) _limiter = (back || !limit && plan.Target is null) && (theirs || given) ? Limiter.Another : Limiter.Us;
             (_plan, _still, _message, _failed) = (plan, plan, "", null);
             _windows.Clear();
             _back |= back;
@@ -87,6 +90,17 @@ public sealed class GameSession
             try { _scaled = _driver?.Read().Rsr?.On ?? _scaled; }
             catch (DriverException) { } // the next look will tell
             Tell(same ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
+        }
+    }
+
+    /// <summary>The game may have gone to another screen, where other limits are the smooth ones.</summary>
+    public void OnScreen(int refreshHz)
+    {
+        lock (_lock)
+        {
+            if (_ended || refreshHz == _refreshHz) return;
+            (_refreshHz, _keeper) = (refreshHz, new(_plan.Target, refreshHz));
+            if (_plan.Target is not null && _limiter == Limiter.Us) Apply(new());
         }
     }
 
@@ -219,6 +233,8 @@ public sealed class GameSession
         try
         {
             if (back && (_back = _driver?.Restore() == false)) _message = _failed = "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el juego.";
+            if (!_begun && _plan is { Target: null, Free: false } && !_back && _driver?.ReadCap() is { On: true }) _limiter = Limiter.Another; // nobody has asked for it to go
+            _begun = true;
             _driver?.Write(_limiter == Limiter.Us ? options with { Cap = CapFor(_keeper.Cap) } : options);
         }
         catch (DriverException e) { GiveUp(e.Message); }
@@ -233,6 +249,7 @@ public sealed class GameSession
         // For as long as the limit is not ours, that is what there is to tell.
         var why = _limiter switch
         {
+            Limiter.Another when _plan is { Target: null, Free: false } => "Ya tenías puesto un límite de FPS fuera de SoraKami y lo respeto. Si quieres otro, o ninguno, elígelo aquí.",
             Limiter.Another => "Otro programa ha cambiado el límite de FPS, quizá Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.",
             Limiter.Nobody => _failed!,
             _ => "",

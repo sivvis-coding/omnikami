@@ -110,7 +110,7 @@ public static class Proposals
             bool no = value is "no" or "false", yes = value is "sí" or "si" or "true";
             int? number = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
             if (name == "para") goal = value switch { "fluidez" => Goal.Smoothness, "imagen" => Goal.Image, _ => Goal.Other };
-            else if (name == "limite" && (no || number is >= GamePlan.LowestTarget and <= GamePlan.HighestTarget)) after = after with { Target = no ? null : number };
+            else if (name == "limite" && (no || number is >= GamePlan.LowestTarget and <= GamePlan.HighestTarget)) after = after.At(no ? null : number);
             else if (Driver.FirstOrDefault(d => d.Name == name) is { Of: { } of } aid && of(now.Driver) is { } current && (no || (aid.Percent ? number is >= 0 and <= 100 : yes)))
                 driver = aid.With(new(!no && number != 0, number is > 0 and var percent ? Math.Max((percent + 5) / 10 * 10, 10) : current.Value)).Or(driver); // the driver has no others
             else if (Own(now).FirstOrDefault(o => Name(o.Option) == name) is { Map: { } map } own && map.Allows(value)

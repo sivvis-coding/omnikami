@@ -56,6 +56,19 @@ public sealed class GameHub : IDisposable
     public event Action<LiveState>? Live;
     public event Action<string>? Message;
     public void Tell(string message) => Message?.Invoke(message);
+    private int _changing;
+    /// <summary>The files of a game are being put or taken out, whatever the screen shows now.</summary>
+    public bool ChangingMods => Volatile.Read(ref _changing) > 0;
+    public void ModsChange(bool begins) => Interlocked.Add(ref _changing, begins ? 1 : -1);
+
+    /// <summary>Where the mods are unpacked. What is there when SoraKami starts was left by one that ended half way.</summary>
+    public string Unpacking => Path.Combine(Handheld.DataFolder, "unpack");
+    public void Tidy()
+    {
+        try { if (Directory.Exists(Unpacking)) foreach (var left in Directory.GetDirectories(Unpacking)) Directory.Delete(left, recursive: true); }
+        catch (Exception e) when (Trouble.Expected(e)) { } // the next time
+    }
+
     /// <summary>The player has marked a trophy of the game with this id. The app and the widget may both be showing it.</summary>
     public event Action<string>? Marked;
     public void TellMarked(KnownGame game) => Marked?.Invoke(game.Profile.Id);
@@ -150,12 +163,12 @@ public sealed class GameHub : IDisposable
 
     private string CallPath => Path.Combine(Handheld.DataFolder, "call.json");
     /// <summary>What calls SoraKami from a game.</summary>
-    public Call CallWith
+    public Calls Calls
     {
-        get => _callWith ??= SafeFile.Read<Call>(CallPath) is { IsFine: true } saved ? saved : Call.Default;
-        set { SafeFile.Write(CallPath, value); _callWith = value; }
+        get => _calls ??= SafeFile.Read<Calls>(CallPath) is { Open.IsFine: true, Talk: null or { IsFine: true }, Clash: false } saved ? saved : Calls.Default;
+        set { SafeFile.Write(CallPath, value); _calls = value; }
     }
-    private Call? _callWith;
+    private Calls? _calls;
 
     /// <summary>Null while that game is closed.</summary>
     public GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
@@ -433,7 +446,8 @@ public sealed class GameHub : IDisposable
                     if (away) Session?.Away();
                     else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
                     // Nobody looks at a launcher for a minute, so this is the program that mods go beside.
-                    if (!away && ++_looks == 30) Save(running.Game.Profile.Id, Saved(running.Game.Profile.Id) with { ExePath = running.ExePath });
+                    if (!away && ++_looks % 15 == 0) Session?.OnScreen(Handheld.RefreshHz());
+                    if (!away && _looks == 30) Save(running.Game.Profile.Id, Saved(running.Game.Profile.Id) with { ExePath = running.ExePath });
                 }
             }
         }

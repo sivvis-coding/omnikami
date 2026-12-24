@@ -84,51 +84,59 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
     }
     private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate) }) OnPropertyChanged(what); }
 
-    public string CallText => Learning ? "Escuchando…" : $"Llamarme jugando: {Calls.Name(hub.CallWith)}";
+    public string CallText => TextOf(CallFor.Open, "Llamarme jugando");
+    public string TalkText => TextOf(CallFor.Talk, "Hablarme jugando");
+    public bool CanForgetTalk => hub.Calls.Talk is not null;
     /// <summary>What the player presses now is to choose it, and does nothing else.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CallText))] public partial bool Learning { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(LearnsOpen), nameof(LearnsTalk), nameof(CallText), nameof(TalkText))] public partial CallFor? Learning { get; private set; }
+    public bool LearnsOpen => Learning == CallFor.Open;
+    public bool LearnsTalk => Learning == CallFor.Talk;
     /// <inheritdoc cref="Summon.Learn"/>
     internal Action<Action<Call, Chosen>?> Learn { get; set; } = _ => { };
     internal TimeSpan LearnFor { get; set; } = TimeSpan.FromSeconds(15);
     private int _lessons;
 
+    private string TextOf(CallFor what, string name) => Learning == what ? "Escuchando…" : $"{name}: {(hub.Calls[what] is { } call ? CallNames.Of(call) : "sin botón")}";
+    private void SayCalls() { foreach (var what in new[] { nameof(CallText), nameof(TalkText), nameof(CanForgetTalk) }) OnPropertyChanged(what); }
+
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ChangeCall()
+    private async Task ChangeCall(CallFor what)
     {
-        if (Learning) { StopLearning(); return; }
+        if (Learning is not null) { StopLearning(); return; }
         int mine = ++_lessons;
-        Learning = true;
-        Problems = "Mantén a la vez los botones del mando que quieras, o pulsa el botón de atrás si en Armoury Crate le has puesto una tecla. Si no pulsas nada, se queda como estaba.";
-        Learn((call, how) => onScreen(() => { if (mine == _lessons && Learning) Learned(call, how); }));
+        Learning = what;
+        Problems = $"{(what == CallFor.Talk ? "Con esto abriré el panel ya escuchándote. " : "")}Mantén a la vez los botones del mando que quieras, o pulsa el botón de atrás si en Armoury Crate le has puesto una tecla. Si no pulsas nada en {LearnFor.TotalSeconds:0} segundos, se queda como estaba.";
+        Learn((call, how) => onScreen(() => { if (mine == _lessons && Learning == what) Learned(what, call, how); }));
         await Task.Delay(LearnFor);
         if (mine == _lessons) StopLearning();
     }
 
     internal void StopLearning()
     {
-        if (!Learning) return;
+        if (Learning is null) return;
         Learn(null);
-        (Learning, Problems) = (false, "");
+        (Learning, Problems) = (null, "");
     }
 
-    private void Learned(Call call, Chosen how)
+    [RelayCommand] private void ForgetTalk() => Keep(hub.Calls.With(CallFor.Talk, null), "Quitado: ya no hay ningún botón que abra el micrófono.");
+
+    private void Learned(CallFor what, Call call, Chosen how)
     {
-        Learning = false;
-        var name = Calls.Name(call);
-        try
-        {
-            if (how == Chosen.Fine) hub.CallWith = call;
-            Problems = how switch
-            {
-                Chosen.OfTheGames => $"La tecla {name} sola la usan los juegos. Elige una de las F, como F9, o una combinación con Ctrl o Alt.",
-                Chosen.Taken => $"{name} ya lo usa otro programa. Prueba con otra tecla.",
-                _ when (call.Buttons & (Call.View | Call.Menu)) == (Call.View | Call.Menu) && hub.Handheld.HasXboxMode =>
-                    $"Guardado: {name}. Pero en el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo.",
-                _ => $"Guardado: {(call.Key == 0 ? "mantén" : "pulsa")} {name} y vendré.",
-            };
-        }
+        Learning = null;
+        var (name, calls) = (CallNames.Of(call), hub.Calls.With(what, call));
+        if (how == Chosen.OfTheGames) Problems = $"{name} es de los juegos. Elige una tecla de las F, como F9, o una combinación con Ctrl o Alt.";
+        else if (how == Chosen.Taken) Problems = $"{name} ya lo usa otro programa. Prueba con otra tecla.";
+        else if (calls.Clash) Problems = $"{name} se pisa con {CallNames.Of(call == Call.Always ? call : hub.Calls[what == CallFor.Open ? CallFor.Talk : CallFor.Open]!)}, que es para {(what == CallFor.Open ? "hablarme" : "abrirme")}. Elige otra cosa.";
+        else Keep(calls, (call.Buttons & (Call.View | Call.Menu)) == (Call.View | Call.Menu) && hub.Handheld.HasXboxMode
+            ? $"Guardado: {name}. Pero en el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo."
+            : $"Guardado: {(call.Key == 0 ? "mantén" : "pulsa")} {name} y {(what == CallFor.Talk ? "te escucho" : "vendré")}.");
+    }
+
+    private void Keep(Calls calls, string said)
+    {
+        try { hub.Calls = calls; Problems = said; }
         catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
-        OnPropertyChanged(nameof(CallText));
+        SayCalls();
     }
 
     [RelayCommand]
@@ -173,7 +181,7 @@ public sealed partial class GameModel : ObservableObject
         try
         {
             _hub.Play(Game);
-            _say($"Abriendo {Name}… Para llamarme mientras juegas, {(_hub.CallWith.Key == 0 ? "mantén" : "pulsa")} {Calls.Name(_hub.CallWith)}.");
+            _say($"Abriendo {Name}… Para llamarme mientras juegas, {(_hub.Calls.Open.Key == 0 ? "mantén" : "pulsa")} {CallNames.Of(_hub.Calls.Open)}.");
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
     }
@@ -212,6 +220,7 @@ public sealed partial class MainModel : ObservableObject
     private readonly Pictures _pictures;
     private bool _played, _noted; // a game has been open since the list came out, and something was noted
     private ReportsModel? _reports;
+    private readonly List<GameModel> _pages = [];
 
     public LibraryModel Library { get; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(InLibrary), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
@@ -269,8 +278,14 @@ public sealed partial class MainModel : ObservableObject
 
     private void Open(KnownGame game)
     {
-        var model = new GameModel(_hub, game, Say, _pictures, _voice);
-        model.Mods.Landed += () => { if (Screen == model) Wanted?.Invoke(); };
+        // The page that is still putting a mod is the one that knows it. Another would offer to play, or to take it out.
+        _pages.RemoveAll(p => !p.Mods.Busy);
+        if (_pages.Find(p => p.Game.Profile.Id == game.Profile.Id) is not { } model)
+        {
+            _pages.Add(model = new GameModel(_hub, game, Say, _pictures, _voice));
+            model.Mods.Landed += () => { if (Screen == model) Wanted?.Invoke(); };
+            model.Mods.Echo += m => Toast = m;
+        }
         Screen = model;
     }
 

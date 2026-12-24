@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using SoraKami.Games;
 using SoraKami.Performance;
@@ -9,7 +10,7 @@ namespace SoraKami.Windows;
 /// Measures a running game with Intel's PresentMon (MIT), which comes inside SoraKami. It listens to
 /// what Windows reports about each frame, so nothing is injected into the game.
 /// </summary>
-public sealed class FrameCapture : IDisposable
+public sealed partial class FrameCapture : IDisposable
 {
     private const string Sha256 = "809C339627136CB618B1C702A330045614D90BED42A9A4C74F0D817D8142845A";
     private const string Session = "SoraKami";
@@ -71,7 +72,25 @@ public sealed class FrameCapture : IDisposable
         try { if (!_tool.HasExited) _tool.Kill(); }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         _tool.Dispose();
+        if (OperatingSystem.IsWindows()) EndSession(Session);
     }
+
+    /// <summary>Closed like that, the tool leaves Windows noting down every frame for nobody.</summary>
+    /// <returns>What Windows says: 0 if it was there.</returns>
+    internal static unsafe uint EndSession(string name)
+    {
+        // EVENT_TRACE_PROPERTIES, and after it the room that Windows wants for two names.
+        const int Size = 120, Names = 2 * 1024 * sizeof(char), LogFileName = 112, LoggerName = 116;
+        const uint Stop = 1;
+        var about = stackalloc byte[Size + Names];
+        new Span<byte>(about, Size + Names).Clear();
+        *(int*)about = Size + Names;
+        *(int*)(about + LogFileName) = Size + Names / 2;
+        *(int*)(about + LoggerName) = Size;
+        return ControlTraceW(0, name, about, Stop);
+    }
+
+    [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)] private static unsafe partial uint ControlTraceW(ulong session, string name, byte* about, uint what);
 
     private static string Unpack(string folder)
     {

@@ -24,7 +24,7 @@ public sealed record Situation(
     public int? Target => Plan.Target;
 
     /// <summary>The same with another limit.</summary>
-    public Situation At(int? fps) => this with { Plan = Plan with { Target = fps } };
+    public Situation At(int? fps) => this with { Plan = Plan.At(fps) };
 
     /// <summary>Whether the game has that option, and like that.</summary>
     internal bool Is(Option option, string value) =>

@@ -136,4 +136,17 @@ public class FrameCaptureTests : InFolder
         using var c = FrameCapture.Start(Environment.ProcessId, _root, _ => { }, _ => { });
         Thread.Sleep(500);
     }
+
+    [Fact]
+    public async Task What_Windows_was_noting_down_ends_with_the_measuring()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        const string Name = "SoraKamiTest";
+        Assert.NotEqual(0u, FrameCapture.EndSession(Name)); // there is none
+        using var start = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("logman", ["start", Name, "-p", "Microsoft-Windows-DXGI", "-rt", "-ets"]) { CreateNoWindow = true })!;
+        await start.WaitForExitAsync();
+        if (start.ExitCode != 0) return; // it takes a permission that this user may not have
+        Assert.Equal(0u, FrameCapture.EndSession(Name));
+        Assert.NotEqual(0u, FrameCapture.EndSession(Name));
+    }
 }

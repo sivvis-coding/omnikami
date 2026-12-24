@@ -66,6 +66,14 @@ public sealed partial class WidgetModel : ObservableObject
         if (Tab == 2) Assistant.Refresh(); // or by hand
     }
 
+    /// <summary>Listens at once, without anything else to press. Pressed while listening, that was all.</summary>
+    public void TalkNow()
+    {
+        if (Hearing) { Voice.PressFirst(); return; }
+        Tab = 2;
+        _ = Assistant.TalkNow();
+    }
+
     /// <returns>False while there are no tabs to be seen.</returns>
     public bool MoveTab(int by) { if (!Hearing) Pick($"{(Tab + by + 3) % 3}"); return !Hearing; }
 

@@ -78,7 +78,7 @@ public sealed partial class PerformanceModel : ObservableObject
     public bool Is40 => Plan.Target == 40;
     public bool Is60 => Plan.Target == 60;
     public bool IsCustom => Plan.Target is { } t && !Presets.Contains(t);
-    public bool IsFree => Plan.Target is null;
+    public bool IsFree => Plan.Target is null && (Plan.Free || Session?.Limits != false);
     public bool Auto => Plan.Auto;
     public string AutoText => Auto ? "Automático: sí" : "Automático: no";
     public bool IsBlurry => Symptom == Games.Symptom.Blurry;
@@ -88,17 +88,17 @@ public sealed partial class PerformanceModel : ObservableObject
     private void Pick(string fps)
     {
         int? target = fps switch { "free" => null, "custom" => Custom, _ => int.Parse(fps) };
-        Change(plan => plan with { Target = target });
+        Change(plan => plan.At(target));
     }
 
     [RelayCommand]
     private void Step(string by)
     {
         Custom = Math.Clamp(Custom + int.Parse(by), GamePlan.LowestTarget, GamePlan.HighestTarget);
-        Change(plan => plan with { Target = Custom });
+        Change(plan => plan.At(Custom));
     }
 
-    [RelayCommand] private void ToggleAuto() => Change(plan => plan with { Auto = !plan.Auto });
+    [RelayCommand] private void ToggleAuto() => Change(plan => plan with { Auto = !plan.Auto }, limit: Plan.Target is not null);
 
     [RelayCommand]
     private void Feel(string symptom)
@@ -125,9 +125,9 @@ public sealed partial class PerformanceModel : ObservableObject
         Refresh();
     }
 
-    private void Change(Func<GamePlan, GamePlan> to)
+    private void Change(Func<GamePlan, GamePlan> to, bool limit = true)
     {
-        try { _hub.SetPlan(_game, to(_hub.PlanOf(_game))); }
+        try { _hub.SetPlan(_game, to(_hub.PlanOf(_game)), limit); }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();
     }

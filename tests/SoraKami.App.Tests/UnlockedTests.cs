@@ -31,6 +31,8 @@ public class UnlockedTests
         t.ToggleDoneCommand.Execute(null);
         Assert.True(t.Done);
         Assert.StartsWith("Steam dice que ya lo tienes", s.Main.Toast);
+        t.CountCommand.Execute("-1");
+        Assert.Equal(("10 de 10", true), (t.Counter, t.Done));
         s.Settle();
         s.Shot("unlocked");
     }

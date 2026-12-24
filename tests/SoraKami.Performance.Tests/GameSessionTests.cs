@@ -396,10 +396,48 @@ public class GameSessionTests : InFolder
     public void No_limit_lifts_the_one_that_was_there()
     {
         _amd.Now = _amd.Now with { Cap = new(true, 45) };
-        var s = Session(new(null));
+        var s = Session(new(null, Free: true));
         Assert.False(_amd.Now.Cap!.Value.On);
         s.End();
         Assert.Equal(new Setting(true, 45), _amd.Now.Cap);
+    }
+
+    [Fact]
+    public void The_one_that_was_there_stays_until_somebody_asks()
+    {
+        _amd.Now = _amd.Now with { Cap = new(true, 45) };
+        var s = Session(new());
+        Assert.Equal((new Setting(true, 45), 45, false), (_amd.Now.Cap!.Value, s.State.Cap, s.Limits));
+        Assert.StartsWith("Ya tenías puesto un límite", s.State.Message);
+        s.SetPlan(new(Auto: false), limit: false);
+        s.SetPlan(new(Auto: false, Driver: new(Ris: new(true, 50))), limit: false);
+        Assert.True(_amd.Now.Cap!.Value.On);
+        s.SetPlan(new GamePlan().At(null));
+        Assert.Equal((false, true), (_amd.Now.Cap!.Value.On, s.Limits));
+        s.End();
+        Assert.Equal(new Setting(true, 45), _amd.Now.Cap);
+    }
+
+    [Fact]
+    public void What_was_left_by_a_crash_is_not_taken_for_theirs()
+    {
+        Session(new(40)); // never ended
+        var s = Session(new());
+        Assert.Equal((false, true), (_amd.Now.Cap!.Value.On, s.Limits));
+    }
+
+    [Fact]
+    public void On_another_screen_the_steps_are_others()
+    {
+        var s = Session(new(60));
+        s.OnScreen(60);
+        Assert.Equal(new Setting(true, 60), _amd.Now.Cap);
+        Play(s, 47, 21);
+        Assert.Equal(new Setting(true, 30), _amd.Now.Cap); // 40 does not divide 60
+        s.OnScreen(60);
+        Assert.Equal(30, _amd.Now.Cap!.Value.Value);
+        s.OnScreen(120);
+        Assert.Equal(60, _amd.Now.Cap!.Value.Value);
     }
 
     [Fact]
