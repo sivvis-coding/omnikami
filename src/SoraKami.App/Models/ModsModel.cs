@@ -156,6 +156,7 @@ public sealed partial class ModsModel : ObservableObject
             seen.Damaged > 0 ? "Hay un mod instalado cuyo registro está dañado. Para quitarlo, repara el juego desde Steam: «Verificar integridad de los archivos»." : null,
         }.Where(t => !string.IsNullOrEmpty(t)));
 
+        ModCard[] before = [.. Recommended];
         Recommended.Clear();
         Others.Clear();
         foreach (var (mod, archive) in _game.Profile.Mods.Zip(seen.Downloads))
@@ -168,6 +169,7 @@ public sealed partial class ModsModel : ObservableObject
                 Installed = installed, Found = found, WithVortex = seen.Vortex && found?.Vortex == true,
                 Away = installed is null && found is null ? seen.Away.FirstOrDefault(m => m.ModId == mod.Id) : null,
             });
+            if (Recommended[^1] is { CanBring: true } now && before.FirstOrDefault(c => c.Info == mod && c.CanBring) is { } old) (now.Doing, now.Brought, now.Asked) = (old.Doing, old.Brought, old.Asked);
         }
         foreach (var i in seen.Installed.Where(i => _game.Profile.Mods.All(m => m.Id != i.ModId)))
             Others.Add(new(this) { Name = i.Name, What = $"{Count(i.Files)}, instalado el {i.Installed:d}", Installed = i });
@@ -221,15 +223,23 @@ public sealed partial class ModsModel : ObservableObject
 
     internal Task Install(ModCard card) => Change(async mods =>
     {
-        if (card.CanBring && card.Brought is null)
+        if (card.CanBring && !File.Exists(card.Brought?.Archive))
         {
             // Better to know now than after the download.
             mods.NotWhilePlaying();
             if (_antiCheat.Blocked) throw new ModException(_antiCheat.Text);
-            var progress = new Progress<double>(p => { if (card.Doing is not null) card.Doing = $"Descargando… {p:0 %}"; });
+            // The player may look again meanwhile, and then the card is another one.
+            var (first, mod) = (card, card.Info!);
+            ModCard Now() => Recommended.FirstOrDefault(c => c.Info == mod) ?? first;
+            var progress = new Progress<double>(p => { if (Now() is { Doing: not null } now) now.Doing = $"Descargando… {p:0 %}"; });
             card.Doing = "Descargando…";
-            try { card.Brought = await Task.Run(() => _hub.Handheld.Releases.Bring(card.Info!, ((IProgress<double>)progress).Report)); }
-            finally { card.Doing = null; }
+            try
+            {
+                var brought = await Task.Run(() => _hub.Handheld.Releases.Bring(mod, ((IProgress<double>)progress).Report));
+                (card = Now()).Brought = brought;
+            }
+            finally { Now().Doing = null; }
+            if (!card.CanInstall) return null; // it has got into the game by another way
         }
         var archive = card.Archive ?? card.Brought!.Archive;
         var ask = string.Join(" ", new[] { card.NotFor, card.Brought is { } b ? $"He descargado {card.Name} {b.From}." : null }.OfType<string>()
@@ -250,7 +260,7 @@ public sealed partial class ModsModel : ObservableObject
                 return mods.Install(card.Name, temp, card.Info?.Into ?? "", card.Info?.Rename, card.Info?.Id, card.Choice);
             });
             _wanted = Wanted.Known; // it has been found
-            if (card.Brought is not null) _hub.Handheld.Releases.Tidy();
+            if (card.Brought is not null) _hub.Handheld.Releases.Tidy(card.Info!);
             return string.Join(" ", new[]
             {
                 $"{card.Name} instalado.", card.Info?.AfterInstall,
@@ -289,7 +299,11 @@ public sealed partial class ModsModel : ObservableObject
     /// <param name="what">Returns what to tell the player, or null if there was only something to ask.</param>
     private async Task Change(Func<ModInstaller, Task<string?>> what)
     {
-        if (Busy) return;
+        if (Busy)
+        {
+            if (Recommended.Any(c => c.Doing is not null)) _say("Espera a que termine la descarga.");
+            return;
+        }
         Busy = true;
         try
         {

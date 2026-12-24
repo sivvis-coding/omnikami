@@ -11,6 +11,7 @@ public class ModReleasesTests : InFolder
     private static ModInfo Mod(string url) => new("sharp", "Sharp Fix", "Se ve mejor.", url, ["sharp.dll"]);
     private readonly Site _site = new();
     private string Folder => Path.Combine(_root, "brought");
+    private string[] Left => Directory.GetFiles(Folder, "*", SearchOption.AllDirectories);
     private ModReleases Releases => new(new(_site), Folder);
 
     private static byte[] Zip(string file = "sharp.dll")
@@ -54,11 +55,11 @@ public class ModReleasesTests : InFolder
     {
         _site.Releases = $"[{Release("v2", _site.Asset("fix-2.zip", digest: site == "github.com" ? "" : null, site: site))},{Release("v1", _site.Asset("fix-1.zip", "v1", site: site))}]";
         var brought = await Releases.Bring(Mod($"https://{site}/someone/fix/releases"), _ => { });
-        Assert.Equal((Path.Combine(Folder, "fix-2.zip"), $"v2, de {site}/someone/fix"), (brought.Archive, brought.From));
+        Assert.Equal((Path.Combine(Folder, "sharp", "fix-2.zip"), $"v2, de {site}/someone/fix"), (brought.Archive, brought.From));
         Assert.Equal(_site.File, File.ReadAllBytes(brought.Archive));
         Assert.Equal([asks, $"https://{site}/someone/fix/releases/download/v2/fix-2.zip"], _site.Asked);
-        Releases.Tidy();
-        Assert.Empty(Directory.GetFiles(Folder));
+        Releases.Tidy(Fix);
+        Assert.Empty(Left);
     }
 
     [Fact]
@@ -103,6 +104,49 @@ public class ModReleasesTests : InFolder
         if (!changed) _site.File = Zip("other.dll");
         _site.Releases = $"[{Release("v2", _site.Asset("fix-2.zip", digest: changed ? "sha256:" + new string('0', 64) : ""))}]";
         await Assert.ThrowsAsync<ModException>(() => Releases.Bring(Fix, _ => { }));
-        Assert.Empty(Directory.GetFiles(Folder));
+        Assert.Empty(Left);
+    }
+
+    [Fact]
+    public async Task One_does_not_take_away_another()
+    {
+        _site.Releases = $"[{Release("v2", _site.Asset("fix-2.zip"))}]";
+        var first = await Releases.Bring(Fix, _ => { });
+        var second = await Releases.Bring(Fix with { Id = "other" }, _ => { });
+        Releases.Tidy(Fix with { Id = "other" });
+        Assert.Equal([first.Archive], Left);
+        Assert.NotEqual(first.Archive, second.Archive);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // what there was could be of another version
+    public async Task Goes_on_where_it_stopped_only_if_it_can_tell_that_it_is_the_same(bool hash)
+    {
+        _site.Releases = $"[{Release("v2", _site.Asset("fix-2.zip", digest: hash ? "" : null))}]";
+        var part = Path.Combine(Folder, "sharp", "fix-2.zip.part");
+        Directory.CreateDirectory(Path.GetDirectoryName(part)!);
+        File.WriteAllBytes(part, hash ? _site.File : new byte[_site.File.Length]);
+        var brought = await Releases.Bring(Fix, _ => { });
+        Assert.Equal(_site.File, File.ReadAllBytes(brought.Archive));
+        Assert.Equal(hash ? 1 : 2, _site.Asked.Count);
+    }
+
+    [Fact]
+    public async Task One_at_a_time()
+    {
+        _site.Releases = $"[{Release("v2", _site.Asset("fix-2.zip"))}]";
+        var releases = Releases;
+        ModException? second = null;
+        await releases.Bring(Fix, _ => second ??= Assert.ThrowsAsync<ModException>(() => releases.Bring(Fix with { Id = "other" }, _ => { })).Result);
+        Assert.StartsWith("Estoy descargando otro mod.", second!.Message);
+        await releases.Bring(Fix, _ => { }); // and then it can again
+    }
+
+    [Fact]
+    public async Task It_does_not_bring_an_old_one_without_saying_so()
+    {
+        _site.Releases = $"[{Release("v3", _site.Asset("sharp-fix-3.zip", "v3"), _site.Asset("sharp-fix-3-debug.zip", "v3"))},{Release("v2", _site.Asset("fix-2.zip"))}]";
+        Assert.StartsWith("No sé cuál", (await Assert.ThrowsAsync<ModException>(() => Releases.Bring(Fix, _ => { }))).Message);
     }
 }

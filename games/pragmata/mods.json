@@ -11,7 +11,7 @@
         "reframework_revision.txt"
       ],
       "risk": "El juego lleva una protección contra los cambios. Después de cada actualización del juego puede cerrarse hasta que salga otra versión de REFramework: si pasa, quita los dos mods.",
-      "afterInstall": "Baja REFramework.zip, no csharp-api.zip ni VR.zip. Su menú se abre con la tecla Insert, la misma que usa OptiScaler: cámbiala en Configuration › Menu key.",
+      "afterInstall": "Su menú se abre con la tecla Insert, la misma que usa OptiScaler: cámbiala en Configuration › Menu key.",
       "source": "https://github.com/optiscaler/OptiScaler/wiki/PRAGMATA"
     },
     {

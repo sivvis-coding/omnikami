@@ -99,8 +99,12 @@ public sealed partial class AssistantModel : ObservableObject
     {
         if (_last?.Stands?.Invoke() == false) _last = null;
         _deciding = false;
-        Show(_missing is { } missing ? ToSolve(missing) : _last ?? (_choice.Agreed || _game() is not null ? Beginning : Terms()));
+        Show(_missing is { } missing ? ToSolve(missing) : Last ?? (_choice.Agreed || _game() is not null ? Beginning : Terms()));
     }
+
+    // Also with an answer, if there is nothing to decide: that is when somebody wants it to be quiet.
+    private Choice Voice => new(_choice.Voice switch { null => "Cambiar de voz", Mute => "Voz: ninguna", var name => $"Voz: {name}" }, NextVoice);
+    private Page? Last => _last?.Main == _speak ? _last with { Right = _last.Right ?? Voice } : _last;
 
     private Page Beginning => new("¿Qué necesitas?", (_choice.Agreed, _game()) switch
         {
@@ -108,7 +112,7 @@ public sealed partial class AssistantModel : ObservableObject
             (true, _) => "«Ponlo a cuarenta»\n«Que se vea mejor, aunque pierda FPS»\n«¿Por qué va a tirones?»\n«¿Cómo consigo este trofeo?»",
             _ => "«Ponlo a cuarenta»\n«Va a tirones»\n«Se ve borroso»\n«Déjalo como estaba»",
         },
-        _speak, new(_choice.Voice switch { null => "Cambiar de voz", Mute => "Voz: ninguna", var name => $"Voz: {name}" }, NextVoice),
+        _speak, Voice,
         _choice.Agreed ? new("Apagar Claude", TurnOff) : new("Preguntar a Claude", () => Decide()));
 
     /// <param name="then">What to do as soon as it is on.</param>

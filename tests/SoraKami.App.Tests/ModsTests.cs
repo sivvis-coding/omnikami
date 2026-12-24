@@ -50,16 +50,22 @@ public class ModsTests
 
     private static GameFolder Published => new("full", f => f == "mods.json" ? Stage.Full.Read(f)!.Replace("https://example.com/better\"", "https://github.com/someone/better/releases\"") : Stage.Full.Read(f));
 
-    [AvaloniaFact]
-    public async Task A_recommended_one_is_brought_from_its_author_and_installed()
+    /// <summary>Its author has a version of the recommended mod to download.</summary>
+    private static void Publish(Stage s)
     {
-        using var s = new Stage([Published]);
         s.Download("better-2.zip", "better.dll");
         var zip = Path.Combine(s.Root, "better-2.zip");
         File.Move(Path.Combine(s.Handheld.Downloads, "better-2.zip"), zip);
         s.Handheld.AuthorSays = asked => new() { Content = asked.RequestUri!.Host == "api.github.com" ? new StringContent($$"""
             [{"tag_name":"v2","assets":[{"name":"better-2.zip","size":{{new FileInfo(zip).Length}},"browser_download_url":"https://github.com/someone/better/releases/download/v2/better-2.zip"}]}]
             """) : new ByteArrayContent(File.ReadAllBytes(zip)) };
+    }
+
+    [AvaloniaFact]
+    public async Task A_recommended_one_is_brought_from_its_author_and_installed()
+    {
+        using var s = new Stage([Published]);
+        Publish(s);
         var mods = Open(s);
         var card = mods.Recommended.Single();
         Assert.Equal((true, true, "Lo descargo yo de la página de su autor."), (card.CanInstall, card.CanOpen, card.State));
@@ -72,8 +78,43 @@ public class ModsTests
         s.Settle();
         Assert.True(File.Exists(Path.Combine(s.GameFolder, "bin", "better.dll")));
         Assert.Equal("Instalado", mods.Recommended.Single().State);
-        Assert.Empty(Directory.GetFiles(Path.Combine(s.Handheld.DataFolder, "mod-downloads")));
+        Assert.Empty(Directory.GetFiles(Path.Combine(s.Handheld.DataFolder, "mod-downloads"), "*", SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFiles(s.Handheld.Downloads));
+    }
+
+    [AvaloniaFact]
+    public async Task Looking_again_while_it_is_brought_loses_nothing()
+    {
+        using var s = new Stage([Published]);
+        using var go = new ManualResetEventSlim();
+        s.Handheld.AuthorSays = _ => { go.Wait(TimeSpan.FromSeconds(20)); return new() { Content = new StringContent("[]") }; };
+        var mods = Open(s);
+        var bringing = mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        Assert.Equal("Descargando…", mods.Recommended.Single().State);
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Descargando…", mods.Recommended.Single().State);
+        await mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        Assert.Equal("Espera a que termine la descarga.", s.Main.Toast);
+        go.Set();
+        await bringing;
+        Assert.StartsWith("No sé cuál", s.Main.Toast);
+        Assert.Equal("Lo descargo yo de la página de su autor.", mods.Recommended.Single().State);
+    }
+
+    [AvaloniaFact]
+    public async Task What_has_been_brought_waits_for_a_yes_after_looking_again()
+    {
+        using var s = new Stage([Published]);
+        Publish(s);
+        var mods = Open(s);
+        await mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        await mods.RefreshCommand.ExecuteAsync(null);
+        var card = mods.Recommended.Single();
+        Assert.Equal("Sí, instalar", card.InstallText);
+        Directory.Delete(Path.Combine(s.Handheld.DataFolder, "mod-downloads"), true); // somebody has cleaned
+        await card.InstallCommand.ExecuteAsync(null);
+        s.Settle();
+        Assert.Equal("Instalado", mods.Recommended.Single().State);
     }
 
     [AvaloniaFact]

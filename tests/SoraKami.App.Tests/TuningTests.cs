@@ -61,7 +61,8 @@ public class TuningTests
         s.Until(() => Quiet(s));
     }
 
-    private static string Buttons(Stage s) => string.Join(" · ", new[] { It(s).Main, It(s).Left, It(s).Right }.OfType<Choice>().Select(c => c.Text));
+    /// <summary>What there is to choose. The voice, which is with every answer, aside.</summary>
+    private static string Buttons(Stage s) => string.Join(" · ", new[] { It(s).Main, It(s).Left, It(s).Right }.OfType<Choice>().Select(c => c.Text).Where(t => t != "Cambiar de voz"));
     private static string Listed(Stage s) => string.Join(" / ", It(s).Changes.Select(c => $"{c.When}: {c.What.Replace("\n", ", ")}"));
     private static (int Cap, int? Ris) Driver(Stage s) => (s.Handheld.Amd.State.Cap!.Value.Value, s.Handheld.Amd.State.Ris is { On: true } ris ? ris.Value : null);
     private static void Proposes(Stage s, string what, string text = Sharper) => s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering($"<propuesta>{what}</propuesta>{text}");
@@ -635,6 +636,18 @@ public class TuningTests
             Assert.Equal((true, "Va más fluido"), (s.Widget.OnAssistant, It(s).Title));
             Press(s, "Me lo quedo");
         }
+    }
+
+    [AvaloniaFact]
+    public void An_answer_can_be_made_to_go_without_a_voice_but_not_in_the_middle_of_a_decision()
+    {
+        using var s = Playing();
+        Say(s, "Baja las sombras");
+        Assert.Equal("Cambiar de voz", It(s).Right!.Text);
+        Press(s, "Cambiar de voz");
+        Assert.Equal(("«Baja las sombras»", "Voz: Laura"), (It(s).Title, It(s).Right!.Text));
+        Say(s, "Va a tirones");
+        Assert.Equal(("Aplicar", "No"), (It(s).Main.Text, It(s).Right!.Text));
     }
 
     [AvaloniaFact]
