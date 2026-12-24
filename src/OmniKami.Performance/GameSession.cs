@@ -43,6 +43,7 @@ public sealed class GameSession
     private string _message = "";
     private string? _failed;
     private bool _back, _ended; // what the plan says nothing about has yet to go back
+    private GamePlan? _given; // the one whose limit was of another program when a new one was asked for
 
     /// <summary>Who puts the limit. Nobody, when the driver does not obey.</summary>
     private enum Limiter { Us, Another, Nobody }
@@ -71,9 +72,12 @@ public sealed class GameSession
             if (_ended) return;
             bool same = !limit && plan.Target == _plan.Target && plan.Auto == _plan.Auto;
             if (!limit && plan == _plan) _again++; // it was not as the plan says, so neither is what was measured
-            if (same) NoticeOthers(); // nobody has looked since the panel is open
-            else _keeper = new(plan.Target, _refreshHz);
-            if (!same || _limiter == Limiter.Nobody) _limiter = Limiter.Us;
+            NoticeOthers(); // nobody has looked since the panel is open
+            bool theirs = _limiter == Limiter.Another, given = _given is { } old && old.Target == plan.Target;
+            if (!same) _keeper = new(plan.Target, _refreshHz);
+            if (!same && !back) _given = limit ? null : theirs ? _plan : given ? null : _given;
+            // Going back is not asking for a limit: it is of whoever had it then, or has put it since.
+            if (!same || _limiter == Limiter.Nobody) _limiter = back && (theirs || given) ? Limiter.Another : Limiter.Us;
             (_plan, _message, _failed) = (plan, "", null);
             _windows.Clear();
             _back |= back;
@@ -160,7 +164,7 @@ public sealed class GameSession
         lock (_lock)
         {
             var all = Overall;
-            return new(_game, _start, all.Seconds / 60, _plan.Target, _keeper.Cap, all, _conditions());
+            return new(_game, _start, all.Seconds / 60, _plan.Target, State.Cap, all, _conditions());
         }
     }
 
@@ -190,15 +194,14 @@ public sealed class GameSession
     // Two programs setting the same limit would fight for ever. The other one wins, and the player is told.
     private void NoticeOthers()
     {
-        if (_driver is null || _limiter != Limiter.Us) return;
+        if (_driver is null || _limiter == Limiter.Another) return;
         try
         {
-            if (_driver.ReadCap() is not { } now) return;
-            var ours = _keeper.Cap is { } fps ? new Setting(true, fps) : now with { On = false };
-            if (now.SameEffect(ours)) return;
+            if (_driver.Theirs(new(Cap: _driver.ReadCap())).Cap is null) return;
             _limiter = Limiter.Another;
+            _driver.Write(new()); // from now on it is not ours, even if they end up with the same
         }
-        catch (DriverException) { }
+        catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>These options, and the limit while it is ours.</summary>

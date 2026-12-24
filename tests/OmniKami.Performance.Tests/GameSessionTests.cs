@@ -9,12 +9,14 @@ public class GameSessionTests : InFolder
         public bool Refuse;
         public int? RefuseCap;
         public bool HideCap, HideRis, Deaf, Halfway;
+        public Action Dying = () => { };
         public string GpuName => "Fake";
         public IReadOnlyList<string> Problems => [];
         public DriverState Read() => Deaf ? throw new DriverException("deaf") : Now with { Cap = HideCap ? null : Now.Cap, Ris = HideRis ? null : Now.Ris };
         public (int, int) CapRange() => (15, 1000);
         public void Write(DriverState w)
         {
+            Dying();
             if (Refuse || w.Cap is { } c && c.Value == RefuseCap) throw new DriverException("no");
             Writes.Add(w);
             Now = (Halfway ? new(w.Cap) : w).Or(Now);
@@ -201,6 +203,16 @@ public class GameSessionTests : InFolder
         Assert.Equal((before, new()), (_amd.Now, guard.Theirs(_amd.Now))); // and now nothing is ours
     }
 
+    [Fact]
+    public void What_was_already_so_is_also_known_when_the_driver_refuses_the_rest()
+    {
+        var guard = Guard();
+        _amd.Refuse = true;
+        Assert.Throws<DriverException>(() => guard.Write(new(new(true, 60), Ris: new(true, 30)))); // RIS was already so
+        _amd.Now = _amd.Now with { Ris = new(false, 30) };
+        Assert.Equal(new(Ris: new(false, 30)), guard.Theirs(_amd.Now));
+    }
+
     [Theory]
     [InlineData(true)] [InlineData(false)]
     public void Of_a_plan_what_somebody_else_has_changed_is_not_left(bool all)
@@ -342,6 +354,19 @@ public class GameSessionTests : InFolder
         Assert.Equal(before, _amd.Now);
     }
 
+    [Theory, InlineData(false), InlineData(true)] // before the driver has done it, or after
+    public void Dying_in_the_middle_of_a_second_change_does_not_lose_the_way_back(bool done)
+    {
+        var before = _amd.Now;
+        var guard = Guard();
+        guard.Write(new(new(true, 60)));
+        _amd.Dying = () => { if (done) _amd.Now = _amd.Now with { Cap = new(true, 40) }; throw new InvalidOperationException("the power goes off"); };
+        Assert.Throws<InvalidOperationException>(() => guard.Write(new(new(true, 40))));
+        _amd.Dying = () => { };
+        Assert.True(Guard().Restore()); // the app opens again
+        Assert.Equal(before, _amd.Now);
+    }
+
     [Fact]
     public void Stops_fighting_if_another_program_moves_the_limit()
     {
@@ -352,6 +377,32 @@ public class GameSessionTests : InFolder
         Play(s, 35, 1);
         s.End();
         Assert.Equal(new Setting(true, 50), _amd.Now.Cap); // it was not ours any more
+    }
+
+    [Fact]
+    public void Once_the_limit_is_of_somebody_else_it_stays_so_whatever_they_put_later()
+    {
+        var s = Session(new(60));
+        _amd.Now = _amd.Now with { Cap = new(true, 90) }; // in the panel of AMD
+        Play(s, 60, 6);
+        Assert.False(s.Limits); // it has noticed, and has told the player that it leaves it alone
+        _amd.Now = _amd.Now with { Cap = new(true, 60) }; // they think again
+        Play(s, 60, 6);
+        s.End();
+        Assert.Equal(new Setting(true, 60), _amd.Now.Cap);
+    }
+
+    [Fact]
+    public void After_the_driver_has_refused_the_limit_of_somebody_else_is_still_theirs()
+    {
+        var s = Session(new(60));
+        _amd.Refuse = true;
+        s.SetPlan(new(60, Driver: new(Ris: new(true, 50))), limit: false);
+        Assert.Equal("no", s.Failed);
+        _amd.Refuse = false;
+        _amd.Now = _amd.Now with { Cap = new(true, 90) }; // so they do it themselves
+        s.SetPlan(new(60, Driver: new(Ris: new(true, 50))), limit: false);
+        Assert.Equal((new Setting(true, 90), false), (_amd.Now.Cap!.Value, s.Limits));
     }
 
     [Fact]

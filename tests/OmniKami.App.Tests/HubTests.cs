@@ -139,6 +139,21 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void The_last_game_is_also_told_with_the_limit_that_there_was()
+    {
+        using var s = Playing();
+        s.Handheld.Capable = 100;
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) }; // in the panel of AMD
+        Play(s, 600);
+        Assert.Equal("límite 90", Tab().CapText);
+        Close(s);
+        var last = Tab();
+        Assert.Equal(("Última partida", "límite 90"), (last.Headline, last.CapText));
+
+        PerformanceModel Tab() => new(s.Hub, Full(s.Hub), Assert.Fail, () => { });
+    }
+
+    [AvaloniaFact]
     public void Everything_goes_back_to_how_it_was()
     {
         using var s = Playing();
@@ -224,6 +239,41 @@ public class HubTests
         Assert.False(s.Hub.CanUndo(Full(s.Hub)));
         Agree(s, ("motionBlur", "0"));
         Assert.True(s.Hub.CanUndo(Full(s.Hub))); // not even done yet
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)] [InlineData(true, false)] [InlineData(false, true)] [InlineData(true, true)]
+    public void Taking_back_a_limit_leaves_the_one_of_another_program(bool all, bool since)
+    {
+        using var s = Playing();
+        if (!since) Another();
+        var before = Agree(s, ("limite", "40"));
+        Assert.Equal(new Setting(true, 40), s.Handheld.Amd.State.Cap);
+        if (since) Another();
+        if (all) s.Hub.Undo(Full(s.Hub)); else s.Hub.Return(Full(s.Hub), before);
+        Assert.Equal(new Setting(true, 90), s.Handheld.Amd.State.Cap);
+        Assert.False(s.Hub.Session!.Limits);
+
+        void Another()
+        {
+            s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) };
+            Play(s, 6);
+            Assert.False(s.Hub.Session!.Limits); // it has noticed
+        }
+    }
+
+    [AvaloniaFact]
+    public void What_was_already_so_is_not_turned_on_again_after_the_driver_has_refused_the_rest()
+    {
+        using var s = new Stage();
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(true, 50) };
+        s.Hub.SetPlan(Full(s.Hub), new(60, Auto: false, Driver: new(Ris: new(true, 50))));
+        s.Handheld.Amd.Changing = () => throw new DriverException("no");
+        s.StartGame("Full"); // it refuses the limit, and RIS was already so
+        s.Handheld.Amd.Changing = () => { };
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) }; // in the panel of AMD
+        Agree(s, ("limite", "40"));
+        Assert.Equal((new Setting(true, 40), new Setting(false, 50)), (s.Handheld.Amd.State.Cap!.Value, s.Handheld.Amd.State.Ris!.Value));
     }
 
     [AvaloniaTheory, InlineData(false), InlineData(true)]
