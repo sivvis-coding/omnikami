@@ -1,0 +1,31 @@
+# The Game Bar widget, while it is being tried out: it builds it, installs it and leaves it to be downloaded.
+name: widget
+on:
+  push:
+    branches: [gamebar]
+permissions:
+  contents: read
+jobs:
+  widget:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
+          & $msbuild widget\SoraKami.Widget.csproj -restore -p:Configuration=Release -p:Platform=x64 "-p:AppxPackageDir=$pwd\out\" -v:minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem out -Recurse -File | ForEach-Object { "$($_.Length) $($_.FullName)" }
+      - run: tools/try-widget.ps1 out
+        shell: powershell
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: widget
+          path: out

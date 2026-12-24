@@ -1,0 +1,43 @@
+<!-- What Xbox Game Bar shows of SoraKami. It has to be a UWP app, so it needs Visual Studio's MSBuild on Windows and is not in the solution. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion> <!-- older ones do not take a package without a signature -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <Platform>x64</Platform>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseUwp>true</UseUwp>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <PublishAot>true</PublishAot>
+    <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+    <DefaultLanguage>es-ES</DefaultLanguage>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <AppxBundle>Never</AppxBundle>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+    <CsWinRTIncludes>Microsoft.Gaming.XboxGameBar</CsWinRTIncludes>
+    <GameBarKit>7.3.2607010</GameBarKit>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
+    <!-- It is only for the old .NET, so its files are taken by hand. -->
+    <PackageDownload Include="Microsoft.Gaming.XboxGameBar" Version="[$(GameBarKit)]" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets/*.png;GameBar/Icons/*.png" />
+  </ItemGroup>
+  <!-- Inside a target because where the packages are is not known until they have been restored. -->
+  <Target Name="GameBarFiles" BeforeTargets="CsWinRTPrepareProjection;AssignTargetPaths">
+    <PropertyGroup>
+      <GameBarKitFolder>$(NuGetPackageRoot)microsoft.gaming.xboxgamebar/$(GameBarKit)/</GameBarKitFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <CsWinRTInputs Include="$(GameBarKitFolder)lib/uap10.0/Microsoft.Gaming.XboxGameBar.winmd" />
+      <Content Include="$(GameBarKitFolder)lib/uap10.0/Microsoft.Gaming.XboxGameBar.winmd;$(GameBarKitFolder)private/Microsoft.Gaming.XboxGameBar.Private.winmd;$(GameBarKitFolder)runtimes/win10-x64/native/Microsoft.Gaming.XboxGameBar.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>
