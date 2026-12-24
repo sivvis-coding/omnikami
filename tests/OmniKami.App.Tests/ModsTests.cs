@@ -362,6 +362,80 @@ public class ModsTests
     }
 
     [AvaloniaFact]
+    public void A_long_question_does_not_cover_the_button_that_answers_it()
+    {
+        using var s = new Stage();
+        Downloads(s, [.. Enumerable.Range(1, 4).Select(i => ($"m{i}.zip", Enumerable.Range(1, 9).Select(f => $"{new string((char)('a' + f), 60)}.dll").ToArray()))]);
+        s.Show((860, 430));
+        s.Press(Pad.A, Pad.RB);
+        s.Press(Pad.Down, Pad.A);
+        s.Until(() => s.Game.Mods.Others.Count == 4);
+        for (int i = 0; i < 9 && (s.Focused as Button)?.Content as string != "Instalar"; i++) s.Press(Pad.Down);
+        var page = s.Focused!.GetVisualAncestors().OfType<ScrollViewer>().Last();
+        page.Offset -= new Vector(0, page.Viewport.Height - 10 - s.Focused!.TranslatePoint(new(0, s.Focused!.Bounds.Height), page)!.Value.Y); // at the very bottom
+        s.Settle();
+        s.Press(Pad.A);
+        s.Until(() => (s.Focused as Button)?.Content as string == "Sí, instalar");
+        s.Shot("long-question");
+        Assert.InRange(s.Focused!.TranslatePoint(new(0, s.Focused.Bounds.Height), page)!.Value.Y, s.Focused.Bounds.Height, page.Bounds.Height);
+    }
+
+    [AvaloniaFact]
+    public void Two_quick_presses_take_out_only_one()
+    {
+        using var s = new Stage();
+        var mods = Open(s);
+        Install(s, "One", "one.dll");
+        Install(s, "Two", "two.dll");
+        s.Game.Mods.RefreshCommand.Execute(null);
+        s.Until(() => mods.Others.Count == 2);
+        while ((s.Focused as Button)?.Content as string != "Quitar") s.Press(Pad.Down);
+        var clock = s.Window!.Clock();
+        s.Window!.Clock = () => clock;
+        void At(double ms, params Pad[] pressed) { clock += TimeSpan.FromMilliseconds(ms); s.Window.Tick(pressed); s.Settle(); }
+        At(0, Pad.Down); // so that it is where the player has gone
+        At(16, Pad.Up);
+        At(16, Pad.A); // at once: it is the player who has moved
+        s.Until(() => mods.Others.Count == 1 && !mods.Busy);
+        At(0);
+        At(150, Pad.A);
+        At(200, Pad.A);
+        s.Until(() => !mods.Busy);
+        Assert.Single(mods.Others);
+        At(500, Pad.A); // that is another decision
+        s.Until(() => mods.Others.Count == 0);
+    }
+
+    [AvaloniaFact]
+    public void Two_quick_presses_do_not_answer_what_has_not_been_read()
+    {
+        using var s = new Stage();
+        File.WriteAllText(Path.Combine(s.GameFolder, "bin", "dxgi.dll"), "by hand");
+        var mods = Open(s);
+        s.Until(() => mods.Others.Count == 1);
+        while ((s.Focused as Button)?.Content as string != "Quitar") s.Press(Pad.Down);
+        var clock = s.Window!.Clock();
+        s.Window!.Clock = () => clock;
+        void At(double ms, params Pad[] pressed) { clock += TimeSpan.FromMilliseconds(ms); s.Window.Tick(pressed); s.Settle(); }
+        At(0);
+        At(1000, Pad.A);
+        s.Until(() => (s.Focused as Button)?.Content as string == "Sí, quitar" && !mods.Busy);
+        At(0);
+        At(200, Pad.A);
+        s.Until(() => !mods.Busy);
+        Assert.Null(mods.Others.Single().Away);
+        At(300, Pad.A);
+        s.Until(() => mods.Others.Single().Away is not null);
+    }
+
+    private static void Install(Stage s, string name, string file)
+    {
+        var from = Path.Combine(s.Root, "from " + name);
+        SafeFile.Write(Path.Combine(from, file), "mod"u8.ToArray());
+        s.Hub.ModsOf(s.Hub.Games.First(g => g.Profile.Id == "full"))!.Install(name, from);
+    }
+
+    [AvaloniaFact]
     public void Asking_for_more_is_done_with_the_gamepad()
     {
         using var s = new Stage();

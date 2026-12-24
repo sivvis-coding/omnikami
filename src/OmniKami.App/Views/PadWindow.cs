@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,6 +17,11 @@ public abstract class PadWindow : Window
     /// <summary>Null means "start at the top".</summary>
     protected Point? LastFocus { get; set; }
     private ScrollViewer? _page; // the one that was on, if it was on any
+    private (object?, object?) _there; // what A would press
+    private TimeSpan? _changed; // when that became another thing by itself, and not because the player went to it
+
+    /// <summary>Two quick presses are one decision: the second must not fall on what the first has put there.</summary>
+    internal static readonly TimeSpan Blink = TimeSpan.FromSeconds(.4);
 
     /// <returns>False if there is nowhere to go now.</returns>
     protected abstract bool ChangeTab(int by);
@@ -35,7 +41,7 @@ public abstract class PadWindow : Window
     {
         _padTimer.Tick += (_, _) =>
         {
-            foreach (var button in _pad.Poll()) Press(button);
+            Tick(_pad.Poll());
             if (_pad.Scroll != 0) Scroll(_pad.Scroll * 18);
         };
         // The gamepad belongs to the game unless this window is in front.
@@ -43,8 +49,26 @@ public abstract class PadWindow : Window
         Deactivated += (_, _) => _padTimer.Stop();
         AddHandler(KeyDownEvent, Shortcuts, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, (_, e) => { if (e.Source is Visual v) (LastFocus, _page) = (Center(v), Page(v)); }, RoutingStrategies.Bubble, handledEventsToo: true);
+        // A long message at the bottom takes its place from the page, and what was chosen may be right there.
+        AddHandler(ScrollViewer.ScrollChangedEvent, (_, e) => { if (e.ViewportDelta.Y < 0) Dispatcher.UIThread.Post(() => (FocusManager?.GetFocusedElement() as Control)?.BringIntoView()); });
         // Lists are rebuilt after each action. Never leave the gamepad without a place to be.
         LayoutUpdated += (_, _) => KeepFocus();
+    }
+
+    internal Func<TimeSpan> Clock { get; set; } = () => Stopwatch.GetElapsedTime(0);
+
+    internal void Tick(params IEnumerable<Pad> pressed)
+    {
+        var now = Clock();
+        (object?, object?) There() => FocusManager?.GetFocusedElement() is var here ? (here, (here as ContentControl)?.Content) : default;
+        void Look() { if (There() is var there && !Equals(there, _there)) (_there, _changed) = (there, now); }
+        Look();
+        foreach (var button in pressed)
+        {
+            if (button == Pad.A && now - _changed < Blink) continue;
+            Press(button);
+            if (button == Pad.A) Look(); else (_there, _changed) = (There(), null);
+        }
     }
 
     internal void Press(Pad button)
