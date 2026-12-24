@@ -303,12 +303,12 @@ public sealed partial class AssistantModel : ObservableObject
     }
 
     /// <summary>Looks whether the last change has helped.</summary>
-    /// <returns>True if there is something to tell. Only once: after that it is here for when the player comes, with what has been measured since.</returns>
+    /// <returns>True if there is something to tell. Only once: after that it waits here for the player to decide, with what has been measured since.</returns>
     public bool Judge()
     {
         if (_missing is not null || _game()?.Game is not { } game || _hub.Saved(game.Profile.Id).Trial is not { } trial) return false;
         bool known = trial == _verdict?.Trial;
-        if (known && _last != _verdict?.Page || _tuning.Verdict(game) is not { } page) return false;
+        if (known && _last is not null && _last != _verdict?.Page || _tuning.Verdict(game) is not { } page) return false;
         (_verdict, _last) = ((trial, page), page);
         Rest();
         return !known;

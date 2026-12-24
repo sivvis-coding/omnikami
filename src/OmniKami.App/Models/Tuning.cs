@@ -107,7 +107,8 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
         string What() => !later ? "Hecho." : atOnce ? "Hecho. Lo que falta, en cuanto cierres el juego." : "Vale. Lo cambio en cuanto cierres el juego.";
 
         // When it will be known whether it has helped, or why not.
-        string Promise() => hub.Saved(game.Profile.Id).Trial is not null
+        string Promise() => proposal.Goal != Goal.Other && hub.SessionOf(game) is { Limits: false } ? "Mientras el límite de FPS no lo lleve yo, no puedo saber si algo mejora. Elige los FPS otra vez."
+            : hub.Saved(game.Profile.Id).Trial is not null
                 ? later ? "La próxima vez que juegues, ábreme a los pocos minutos y te enseño el antes y el después." : "Juega unos minutos, vuelve a abrirme y te enseño el antes y el después."
             : proposal.Goal == Goal.Other ? ""
             : !Trial.CanTell(proposal, now) ? "Esto no lo sé medir: juega un rato y, si no te convence, dime «déjalo como estaba»."

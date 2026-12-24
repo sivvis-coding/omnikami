@@ -144,8 +144,12 @@ public sealed class GameHub : IDisposable
         lock (_lock)
         {
             var saved = Saved(game.Profile.Id);
-            // From here on nobody could tell what has helped.
-            Save(game.Profile.Id, saved with { Plan = plan, Before = SameLimit(plan, saved.Plan) ? saved.Before : null, Trial = null });
+            Save(game.Profile.Id, saved with
+            {
+                Plan = plan,
+                Before = SameLimit(plan, saved.Plan) ? saved.Before : null,
+                Trial = plan == saved.Plan ? saved.Trial : null, // with something else changed nobody could tell what has helped
+            });
             SessionOf(game)?.SetPlan(plan, limit);
         }
     }

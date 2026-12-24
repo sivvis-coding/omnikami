@@ -74,7 +74,8 @@ public sealed class GameSession
             if (_ended) return;
             bool same = !limit && plan.Target == _plan.Target && plan.Auto == _plan.Auto;
             if (!limit && plan == _plan) _again++; // it was not as the plan says, so neither is what was measured
-            if (!same) _keeper = new(plan.Target, _refreshHz);
+            if (same) NoticeOthers(); // nobody has looked since the panel is open
+            else _keeper = new(plan.Target, _refreshHz);
             if (!same || _limiter == Limiter.Nobody) _limiter = Limiter.Us;
             (_plan, _message, _failed) = (plan, "", null);
             _windows.Clear();
@@ -112,13 +113,13 @@ public sealed class GameSession
     /// <summary>What has been measured with the plan and the limit that there are now, as one.</summary>
     public FrameStats WithThis { get { lock (_lock) return FrameStats.Combine([.. Alike]); } }
 
-    /// <summary>The same, minute by minute. Null if there is no knowing how the machine is.</summary>
+    /// <summary>The same, minute by minute. Null if there is no knowing how the machine is, or the limit is not ours: it could be any.</summary>
     public Stretch? Lately()
     {
         lock (_lock)
         {
             Look();
-            return _machine is not { } now ? null
+            return _machine is not { } now || _limiter != Limiter.Us ? null
                 : new([.. Alike.Chunk(PerMinute).Where(m => m.Length == PerMinute).Select(FrameStats.Combine)], _plan.Target, _keeper.Cap, now);
         }
     }
@@ -139,6 +140,9 @@ public sealed class GameSession
         }
         catch (DriverException) { } // as far as we know, it is as it was
     }
+
+    /// <summary>The limit is ours.</summary>
+    public bool Limits { get { lock (_lock) return _limiter == Limiter.Us; } }
 
     /// <summary>The limit is ours, and it is not about to go up.</summary>
     public bool Settled { get { lock (_lock) return _limiter == Limiter.Us && !_keeper.Rising; } }
@@ -191,7 +195,6 @@ public sealed class GameSession
             var ours = _keeper.Cap is { } fps ? new Setting(true, fps) : now with { On = false };
             if (now.SameEffect(ours)) return;
             _limiter = Limiter.Another;
-            _message = "Otro programa ha cambiado el límite de FPS, quizá Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.";
         }
         catch (DriverException) { }
     }
@@ -213,7 +216,14 @@ public sealed class GameSession
 
     private void Tell(FrameStats stats)
     {
-        State = new(stats, _plan, _keeper.Cap, _message);
+        // For as long as the limit is not ours, that is what there is to tell.
+        var why = _limiter switch
+        {
+            Limiter.Another => "Otro programa ha cambiado el límite de FPS, quizá Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.",
+            Limiter.Nobody => _failed!,
+            _ => "",
+        };
+        State = new(stats, _plan, _keeper.Cap, _message.Length > 0 ? _message : why);
         Changed?.Invoke(State);
     }
 }

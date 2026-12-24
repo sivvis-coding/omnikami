@@ -67,18 +67,18 @@ public class GameSessionTests
         Assert.Equal(45, s.State.Cap);
     }
 
-    [Fact]
-    public void The_limit_of_another_program_is_only_taken_back_when_the_player_asks_for_one()
+    [Theory, InlineData(6), InlineData(0)] // nobody measures while the panel is open, so nobody has noticed
+    public void The_limit_of_another_program_is_only_taken_back_when_the_player_asks_for_one(double seconds)
     {
         var s = Session(new(60));
         Play(s, 60, 11);
         _amd.Now = _amd.Now with { Cap = new(true, 90) };
-        Play(s, 80, 6);
+        Play(s, 80, seconds);
         s.SetPlan(Sharp, limit: false);
         s.SetPlan(new(60), limit: false, back: true);
-        Assert.Equal((new Setting(true, 90), false), (_amd.Now.Cap!.Value, s.Settled));
+        Assert.Equal((new Setting(true, 90), false, false), (_amd.Now.Cap!.Value, s.Limits, s.Settled));
         s.SetPlan(new(60));
-        Assert.Equal((new Setting(true, 60), true), (_amd.Now.Cap!.Value, s.Settled));
+        Assert.Equal((new Setting(true, 60), true, true), (_amd.Now.Cap!.Value, s.Limits, s.Settled));
         Assert.Equal(60, s.WithThis.AvgFps, 0); // and what was measured with the other one does not count
     }
 
@@ -140,8 +140,8 @@ public class GameSessionTests
     [Fact]
     public void A_driver_that_does_not_answer_is_no_reason_to_stop_measuring()
     {
-        _amd.Deaf = true;
         var s = Session(new(null));
+        _amd.Deaf = true;
         Play(s, 50, 70);
         Assert.Equal((50, null), (Math.Round(s.State.Stats.AvgFps), s.Lately()));
         _amd.Deaf = false;
@@ -260,13 +260,17 @@ public class GameSessionTests
     public void Tells_the_player_why_it_stopped()
     {
         var s = Session(new(60));
-        var said = new List<string>();
-        s.Changed += x => said.Add(x.Message);
         _amd.Now = _amd.Now with { Cap = new(false, 60) };
-        Play(s, 60, 6);
-        Assert.Contains(said, m => m.Contains("Otro programa"));
+        for (int i = 0; i < 3; i++)
+        {
+            Play(s, 60, 6);
+            Assert.StartsWith("Otro programa", s.State.Message); // for as long as it is so
+        }
+        s.SetPlan(Sharp, limit: false);
+        Assert.StartsWith("Otro programa", s.State.Message);
+        Assert.Null(s.Lately()); // nor could it tell how the game runs with one limit and with another
         s.SetPlan(new(60)); // choosing again takes it back
-        Assert.True(_amd.Now.Cap!.Value.On);
+        Assert.Equal((true, ""), (_amd.Now.Cap!.Value.On, s.State.Message));
     }
 
     [Fact]
@@ -276,11 +280,10 @@ public class GameSessionTests
         var s = Session(new(60));
         Assert.Equal(("no", "no"), (s.State.Message, s.Failed));
         Play(s, 50, 6);
-        Assert.Equal((50, false), (Math.Round(s.State.Stats.AvgFps), s.Settled));
-        Assert.DoesNotContain("Otro programa", s.State.Message);
+        Assert.Equal((50, false, "no"), (Math.Round(s.State.Stats.AvgFps), s.Settled, s.State.Message));
         _amd.Refuse = false;
         s.SetPlan(new(60), limit: false);
-        Assert.Equal((null, new Setting(true, 60)), (s.Failed, _amd.Now.Cap!.Value));
+        Assert.Equal((null, "", new Setting(true, 60)), (s.Failed, s.State.Message, _amd.Now.Cap!.Value));
     }
 
     [Fact]

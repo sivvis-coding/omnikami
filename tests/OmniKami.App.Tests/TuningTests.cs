@@ -483,6 +483,35 @@ public class TuningTests
         s.Shot("tuning-verdict-battery");
     }
 
+    [AvaloniaFact]
+    public void The_verdict_waits_for_the_player_but_does_not_take_the_place_of_an_answer()
+    {
+        using var s = Playing(claude: true);
+        s.Handheld.ClaudeWrites = _ => DemoHandheld.Answering("Da nitidez a la imagen.");
+        void Later(Action meanwhile)
+        {
+            s.Toggle();
+            s.CloseGame();
+            s.Hub.Tick();
+            s.Toggle();
+            Assert.Equal("¿Qué necesitas?", It(s).Title); // without the game there is nothing to decide
+            meanwhile();
+            s.Toggle();
+            s.StartGame("Full");
+            Play(s, 200);
+            s.Toggle();
+        }
+        Say(s, "Va a tirones");
+        Press(s, "Aplicar");
+        for (int i = 0; i < 2; i++)
+        {
+            Later(() => { });
+            Assert.Equal(("No noto diferencia", "Deshacer · Me lo quedo"), (It(s).Title, Buttons(s)));
+        }
+        Later(() => Say(s, "¿Qué es el RIS?"));
+        Assert.Equal(("«¿Qué es el RIS?»", "Da nitidez a la imagen."), (It(s).Title, It(s).Text));
+    }
+
     // --- what others do meanwhile, or the driver does not do ---
 
     [AvaloniaTheory, InlineData(false), InlineData(true)]
@@ -560,6 +589,7 @@ public class TuningTests
             Say(s, "Haz algo con esto");
             Press(s, "Aplicar");
             Assert.Equal(cap, Driver(s).Cap);
+            Assert.EndsWith(theirs ? "Mientras el límite de FPS no lo lleve yo, no puedo saber si algo mejora. Elige los FPS otra vez." : "te enseño el antes y el después.", It(s).Text);
             Press(s, "Deshacer");
             Assert.Equal(("Vuelve a estar como antes.", cap), (It(s).Text, Driver(s).Cap));
         }
@@ -572,6 +602,22 @@ public class TuningTests
         Assert.Equal((cap, false), (Driver(s).Cap, s.Handheld.Amd.State.Rsr!.Value.On));
         Say(s, "Ponlo a sesenta");
         Assert.Equal(60, Driver(s).Cap);
+    }
+
+    [AvaloniaFact]
+    public void Claude_knows_that_the_limit_is_of_another_program()
+    {
+        using var s = Playing(claude: true);
+        string read = "";
+        s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering("No lo sé."); };
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) };
+        Play(s, 30);
+        Say(s, "¿Por qué va a tirones?");
+        Assert.Contains(". Otro programa ha cambiado el límite de FPS, quizá Armoury Crate.", read);
+        Proposes(s, """{"ris":"50"}""");
+        Say(s, "Sube la nitidez");
+        Press(s, "Aplicar");
+        Assert.Equal("Hecho.", It(s).Text); // nobody has asked for it to run better
     }
 
     [AvaloniaFact]

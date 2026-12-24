@@ -350,6 +350,39 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void To_judge_it_the_limit_has_to_be_ours()
+    {
+        using var s = Playing();
+        var game = Full(s.Hub);
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("ris", "50"));
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) }; // somebody else
+        s.Handheld.Capable = 80;
+        Play(s, 190);
+        Assert.Null(s.Hub.Judge(game));
+        s.Hub.SetPlan(game, s.Hub.PlanOf(game)); // the player picks the same again
+        s.Handheld.Capable = 55;
+        Play(s, 190);
+        Assert.Equal("Va más fluido", s.Hub.Judge(game)?.Title);
+        s.Hub.SetPlan(game, s.Hub.PlanOf(game) with { Target = 40 });
+        Assert.Null(s.Hub.Saved("full").Trial);
+    }
+
+    [AvaloniaFact]
+    public void Nothing_is_judged_by_how_it_ran_with_the_limit_of_another_program()
+    {
+        using var s = Playing();
+        s.Handheld.Capable = 80;
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) };
+        Play(s, 200);
+        Agree(s, ("para", "fluidez"), ("motionBlur", "0"));
+        Close(s);
+        s.StartGame("Full"); // with ours, which is lower
+        Play(s, 200);
+        Assert.Null(s.Hub.Judge(Full(s.Hub)));
+    }
+
+    [AvaloniaFact]
     public void The_options_of_the_game_are_judged_the_next_time_it_is_played()
     {
         using var s = Playing();
