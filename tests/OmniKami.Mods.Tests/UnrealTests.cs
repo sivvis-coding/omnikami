@@ -244,6 +244,17 @@ public class UnrealTests : InFolder
     }
 
     [Fact]
+    public void What_starts_a_mod_for_UE4SS_is_part_of_it_from_the_question()
+    {
+        Write($"game/{Program}ue4ss/UE4SS.dll", "loader");
+        var mods = Mods();
+        void Ask(params string[] files) => mods.Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive(files), null);
+        Assert.StartsWith("Trae dos veces ", Assert.Throws<ModException>(() => Ask("Zoom/Scripts/main.lua", "ue4ss/Mods/Zoom/dlls/main.dll")).Message);
+        Put(mods, ["Zoom/Scripts/main.lua"]);
+        Assert.Contains("Choca con «X»", Assert.Throws<ModException>(() => Ask("Zoom/dlls/main.dll")).Message);
+    }
+
+    [Fact]
     public void Of_two_UE4SS_the_one_in_its_own_folder_is_the_one_that_starts()
     {
         foreach (var f in new[] { "UE4SS.dll", "ue4ss/UE4SS.dll" }) Write($"game/{Program}{f}", "loader");

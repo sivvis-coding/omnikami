@@ -239,13 +239,18 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     /// <param name="Folder">What the targets start from.</param>
     private sealed record Copies(string Folder, IReadOnlyList<(string Name, string Target)> Files, IReadOnlyList<string> Skipped);
 
-    /// <summary>Where each file of a mod goes, or why it cannot be installed.</summary>
+    /// <summary>Where each file of a mod goes, or why it cannot be installed. There may be one that it does not bring, and goes in empty.</summary>
     /// <param name="names">Files of the mod, with forward slashes.</param>
     private Copies Plan(IReadOnlyList<string> names, string into, IReadOnlyDictionary<string, string>? rename, string? choice)
     {
         names = Chosen(names, choice);
         bool unreal = Unreal.Is(_game);
-        if (unreal && Unreal.Scripted(names).Count > 0 && Unreal.Ue4ss(_game) is null) throw new ModException("Es un mod de UE4SS, y no lo encuentro en este juego. Instala antes UE4SS.");
+        if (unreal && Unreal.Scripted(names) is { Count: > 0 } scripted)
+        {
+            if (Unreal.Ue4ss(_game) is null) throw new ModException("Es un mod de UE4SS, y no lo encuentro en este juego. Instala antes UE4SS.");
+            // It only starts the ones that are in its list or have this file, whatever is in it.
+            names = [.. names.Union(scripted.Select(m => $"{m}/enabled.txt"), StringComparer.OrdinalIgnoreCase)];
+        }
         var all = names.Zip(Places.Of(names, into, rename, wrapped: true), (name, target) => (Name: name, Target: target)).ToArray();
         bool LeftOut(string target) => SafePath.IsProgram(target) || unreal && Unreal.IsSettings(target);
         var files = all.Where(f => !LeftOut(f.Target)).ToArray();
@@ -275,10 +280,8 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     {
         NotWhilePlaying();
         if (!Directory.Exists(_game)) throw new ModException("No encuentro la carpeta del juego.");
-        string[] Names() => [.. Unpacked(unpacked).Select(f => Slashed(Path.GetRelativePath(unpacked, f)))];
-        // UE4SS only starts the ones that are in its list or have this file, whatever is in it.
-        if (Unreal.Is(_game)) foreach (var scripted in Unreal.Scripted(Names())) File.AppendAllText(Path.Combine(unpacked, scripted, "enabled.txt"), "");
-        var (at, files, skipped) = Plan(Names(), into, rename, modId is null ? choice : "");
+        var (at, files, skipped) = Plan([.. Unpacked(unpacked).Select(f => Slashed(Path.GetRelativePath(unpacked, f)))], into, rename, modId is null ? choice : "");
+        foreach (var missing in files.Select(f => Path.Combine(unpacked, f.Name)).Where(f => !File.Exists(f))) File.WriteAllText(missing, "");
 
         var id = Shelf.NewId(store);
         var dir = Path.Combine(store, id);
