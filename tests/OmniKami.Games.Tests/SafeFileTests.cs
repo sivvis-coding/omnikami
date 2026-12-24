@@ -1,14 +1,11 @@
 namespace OmniKami.Games.Tests;
 
-public sealed class SafeFileTests : IDisposable
+public sealed class SafeFileTests : InFolder
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("omnikami-files-").FullName;
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
-
     [Fact]
     public async Task Waits_a_moment_for_whoever_is_looking_at_the_file()
     {
-        var path = Path.Combine(_folder, "one.json");
+        var path = Path.Combine(_root, "one.json");
         SafeFile.Write(path, new[] { 1 });
         Task writing;
         using (File.OpenRead(path)) // Windows does not let it be replaced meanwhile
@@ -19,6 +16,6 @@ public sealed class SafeFileTests : IDisposable
         }
         await writing;
         Assert.Equal([2], SafeFile.Read<int[]>(path)!);
-        Assert.Single(Directory.GetFiles(_folder));
+        Assert.Single(Directory.GetFiles(_root));
     }
 }

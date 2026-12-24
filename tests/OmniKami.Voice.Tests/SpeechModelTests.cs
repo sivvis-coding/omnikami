@@ -4,16 +4,14 @@ using System.Security.Cryptography;
 
 namespace OmniKami.Voice.Tests;
 
-public sealed class SpeechModelTests : IDisposable
+public sealed class SpeechModelTests : InFolder
 {
     private static readonly byte[] Whole = RandomNumberGenerator.GetBytes(700_000);
-    private readonly string _folder = Directory.CreateTempSubdirectory("omnikami-voice-").FullName;
     private readonly Server _server = new();
     private readonly List<double> _progress = [];
     private readonly SpeechModel _model;
 
-    public SpeechModelTests() => _model = new(new HttpClient(_server), _folder) { Size = Whole.Length, Hash = Convert.ToHexString(SHA256.HashData(Whole)) };
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public SpeechModelTests() => _model = new(new HttpClient(_server), _root) { Size = Whole.Length, Hash = Convert.ToHexString(SHA256.HashData(Whole)) };
 
     private Task Download(CancellationToken stop = default) => _model.Download(_progress.Add, stop);
 
@@ -53,7 +51,7 @@ public sealed class SpeechModelTests : IDisposable
         Assert.Equal(Whole, File.ReadAllBytes(_model.Path));
         Assert.Equal(_progress.Order(), _progress);
         Assert.Equal(1, _progress[^1]);
-        Assert.Single(Directory.GetFiles(_folder));
+        Assert.Single(Directory.GetFiles(_root));
     }
 
     [Theory]
@@ -78,7 +76,7 @@ public sealed class SpeechModelTests : IDisposable
         _server.Content = new byte[Whole.Length];
         var e = await Assert.ThrowsAsync<VoiceException>(() => Download());
         Assert.Contains("lo he borrado", e.Message);
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(_root));
     }
 
     [Theory]

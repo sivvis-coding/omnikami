@@ -4,10 +4,8 @@ using OmniKami.Windows;
 
 namespace OmniKami.Windows.Tests;
 
-public class SteamLibraryTests
+public class SteamLibraryTests : InFolder
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("ok").FullName;
-
     private void Game(string library, int id, string name, string dir, bool installed = true)
     {
         Directory.CreateDirectory(Path.Combine(library, "steamapps"));
@@ -37,17 +35,16 @@ public class SteamLibraryTests
     public void No_Steam_is_not_an_error() => Assert.Empty(SteamLibrary.Installed(Path.Combine(_root, "nothing")));
 }
 
-public class ImpostorsTests
+public class ImpostorsTests : InFolder
 {
     [Fact]
     public void Only_libraries_named_like_one_of_Windows_are_impostors()
     {
-        var root = Directory.CreateTempSubdirectory("ok").FullName;
-        string mine = Path.Combine(root, "Downloads"), windows = Path.Combine(root, "System32");
+        string mine = Path.Combine(_root, "Downloads"), windows = Path.Combine(_root, "System32");
         foreach (var f in new[] { "Downloads/OmniKami.exe", "Downloads/dxgi.dll", "Downloads/upscaler.dll", "Downloads/mod.zip", "System32/dxgi.dll", "System32/winmm.dll" })
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, f))!);
-            File.WriteAllText(Path.Combine(root, f), "");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_root, f))!);
+            File.WriteAllText(Path.Combine(_root, f), "");
         }
         Assert.Equal(["dxgi.dll"], Impostors.Beside(Path.Combine(mine, "OmniKami.exe"), windows));
         File.Delete(Path.Combine(mine, "dxgi.dll"));
@@ -118,13 +115,13 @@ public class CaptureTests
         Assert.Equal(works, KnownFolders.Resolve(path, null) is not null);
 }
 
-public class FrameCaptureTests
+public class FrameCaptureTests : InFolder
 {
     [Fact]
     public void The_tool_that_comes_inside_can_be_started_and_stopped()
     {
         if (!OperatingSystem.IsWindows()) return;
-        using var c = FrameCapture.Start(Environment.ProcessId, Directory.CreateTempSubdirectory("ok").FullName, _ => { }, _ => { });
+        using var c = FrameCapture.Start(Environment.ProcessId, _root, _ => { }, _ => { });
         Thread.Sleep(500);
     }
 }

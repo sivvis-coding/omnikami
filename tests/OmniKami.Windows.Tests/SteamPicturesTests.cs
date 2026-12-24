@@ -6,11 +6,17 @@ namespace OmniKami.Windows.Tests;
 public class SteamPicturesTests : HttpMessageHandler
 {
     private static readonly byte[] Jpg = [0xFF, 0xD8, 0xFF, 1, 2, 3];
-    private readonly string _root = Directory.CreateTempSubdirectory("ok").FullName;
+    private readonly string _root = Directory.CreateTempSubdirectory("omnikami-test").FullName;
     private readonly List<string> _asked = [];
     private string _address = "https://shared.akamai.steamstatic.com/a/b/header.jpg?t=1";
     private byte[] _picture = Jpg;
     private bool _online = true;
+
+    protected override void Dispose(bool disposing)
+    {
+        Directory.Delete(_root, recursive: true);
+        base.Dispose(disposing);
+    }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c)
     {

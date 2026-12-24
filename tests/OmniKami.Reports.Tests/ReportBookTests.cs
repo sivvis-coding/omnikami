@@ -2,13 +2,11 @@ using OmniKami.Games;
 
 namespace OmniKami.Reports.Tests;
 
-public sealed class ReportBookTests : IDisposable
+public sealed class ReportBookTests : InFolder
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("omnikami-reports-").FullName;
     private readonly ReportBook _book;
 
-    public ReportBookTests() => _book = new(_folder, new Cleaner("lucia", "ALLY-DE-LUCIA", @"C:\Users\lucia"));
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public ReportBookTests() => _book = new(_root, new Cleaner("lucia", "ALLY-DE-LUCIA", @"C:\Users\lucia"));
 
     [Fact]
     public void What_is_noted_is_there_when_the_app_opens_again()
@@ -16,7 +14,7 @@ public sealed class ReportBookTests : IDisposable
         var first = _book.Add("El panel no se cierra.", ["OmniKami 0.1.3"]);
         var second = _book.Add("Y va a tirones.", []);
 
-        var pending = new ReportBook(_folder, new Cleaner("", "", "")).Pending();
+        var pending = new ReportBook(_root, new Cleaner("", "", "")).Pending();
 
         Assert.Equal([first.Id, second.Id], pending.Select(r => r.Id));
         Assert.Equal(["OmniKami 0.1.3"], pending[0].Facts);
@@ -26,7 +24,7 @@ public sealed class ReportBookTests : IDisposable
     public void What_says_who_they_are_never_reaches_the_disk()
     {
         _book.Add("Soy Lucía y no se cierra.", [@"Último error: no se puede abrir C:\Users\lucia\x.json", "ALLY-DE-LUCIA"]);
-        var written = File.ReadAllText(Assert.Single(Directory.GetFiles(_folder)));
+        var written = File.ReadAllText(Assert.Single(Directory.GetFiles(_root)));
         Assert.DoesNotContain("luc", written, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Users", written);
     }
@@ -35,7 +33,7 @@ public sealed class ReportBookTests : IDisposable
     public void One_that_another_program_is_using_does_not_hide_the_others()
     {
         var (one, _) = (_book.Add("Uno.", []), _book.Add("Dos.", []));
-        using (new FileStream(Path.Combine(_folder, one.Id + ".json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        using (new FileStream(Path.Combine(_root, one.Id + ".json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             Assert.Equal("Dos.", Assert.Single(_book.Pending()).Text);
         Assert.Equal(2, _book.Pending().Count);
     }
@@ -54,8 +52,8 @@ public sealed class ReportBookTests : IDisposable
     public void A_damaged_file_does_not_hide_the_others()
     {
         _book.Add("El panel no se cierra.", []);
-        var good = File.ReadAllText(Assert.Single(Directory.GetFiles(_folder)));
-        void Put(string name, string text) => File.WriteAllText(Path.Combine(_folder, name + ".json"), text);
+        var good = File.ReadAllText(Assert.Single(Directory.GetFiles(_root)));
+        void Put(string name, string text) => File.WriteAllText(Path.Combine(_root, name + ".json"), text);
         Put($"{Guid.NewGuid():N}", "{ rot");
         Put($"{Guid.NewGuid():N}", "{}");
         Put($"{Guid.NewGuid():N}", good.Replace("[]", "[null]"));

@@ -1,6 +1,6 @@
 namespace OmniKami.Performance.Tests;
 
-public class GameSessionTests
+public class GameSessionTests : InFolder
 {
     private sealed class FakeDriver : IAmdDriver
     {
@@ -17,11 +17,10 @@ public class GameSessionTests
         public void Dispose() { }
     }
 
-    private readonly string _dir = Directory.CreateTempSubdirectory("ok").FullName;
     private readonly FakeDriver _amd = new();
     private bool _onBattery;
-    private DriverGuard Guard() => new(_amd, Path.Combine(_dir, "undo.json"));
-    private SessionLog Log => new(Path.Combine(_dir, "log.jsonl"));
+    private DriverGuard Guard() => new(_amd, Path.Combine(_root, "undo.json"));
+    private SessionLog Log => new(Path.Combine(_root, "log.jsonl"));
 
     private GameSession Session(GamePlan plan, DriverGuard? guard = null)
     {
@@ -260,14 +259,14 @@ public class GameSessionTests
     }
 
     [Fact]
-    public void Nothing_to_put_back_is_not_a_problem() => Assert.True(new DriverGuard(_amd, Path.Combine(_dir, "nowhere", "undo.json")).Restore());
+    public void Nothing_to_put_back_is_not_a_problem() => Assert.True(new DriverGuard(_amd, Path.Combine(_root, "nowhere", "undo.json")).Restore());
 
     [Fact]
     public void Without_a_place_for_the_way_back_the_driver_is_left_alone()
     {
-        File.WriteAllText(Path.Combine(_dir, "file"), "");
+        File.WriteAllText(Path.Combine(_root, "file"), "");
         var before = _amd.Now;
-        var s = Session(new(30), new(_amd, Path.Combine(_dir, "file", "undo.json")));
+        var s = Session(new(30), new(_amd, Path.Combine(_root, "file", "undo.json")));
         Assert.Equal(before, _amd.Now);
         Assert.Contains("no lo toco", s.State.Message);
         Play(s, 60, 6); // and it keeps measuring

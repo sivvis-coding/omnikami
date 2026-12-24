@@ -2,9 +2,8 @@ using System.Diagnostics;
 
 namespace OmniKami.Windows.Tests;
 
-public class ToolTests
+public class ToolTests : InFolder
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("ok").FullName;
     private static readonly TimeSpan Plenty = TimeSpan.FromSeconds(30);
     // Something that every machine has and does as it is told.
     private static (string Program, string[] Arguments) Shell(string windows, string others) => OperatingSystem.IsWindows()

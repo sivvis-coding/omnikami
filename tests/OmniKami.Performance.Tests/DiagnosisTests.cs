@@ -2,7 +2,7 @@ using OmniKami.Performance;
 
 namespace OmniKami.Performance.Tests;
 
-public class DiagnosisTests
+public class DiagnosisTests : InFolder
 {
     private static readonly Conditions Good = new(false, "Rendimiento", "32.0.1", 1, false, 6000,
         new(Afmf: new(false, 0)), [], [], "100");
@@ -70,7 +70,7 @@ public class DiagnosisTests
     [Fact]
     public void The_log_survives_a_line_cut_short()
     {
-        var path = Path.Combine(Directory.CreateTempSubdirectory("fk").FullName, "s", "sessions.jsonl");
+        var path = Path.Combine(_root, "s", "sessions.jsonl");
         var log = new SessionLog(path);
         log.Add(GoodDays[0]);
         File.AppendAllText(path, "{\"Game\":\"Nio\n");

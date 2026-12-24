@@ -94,12 +94,12 @@ public class VoiceTests
     public void Starting_again_at_once_does_not_lose_the_one_before()
     {
         using var s = Playing();
-        using var understand = new ManualResetEventSlim(true);
+        using var understand = new ManualResetEventSlim();
+        int halves = 0;
         s.Handheld.Voice.Speed = 5;
-        s.Handheld.Voice.Thinking = understand.Wait;
+        s.Handheld.Voice.Thinking = () => { if (Interlocked.Increment(ref halves) > 1) understand.Wait(); };
         s.Press(Pad.Y);
         s.Until(() => s.HalfSaid && s.Voice.Level > .3); // in the second half
-        understand.Reset();
         s.Toggle();
         s.Until(() => !s.Handheld.Voice.IsOpen);
         s.Toggle();

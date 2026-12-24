@@ -4,10 +4,8 @@ using OmniKami.Mods;
 
 namespace OmniKami.Mods.Tests;
 
-public class ModArchiveTests
+public class ModArchiveTests : InFolder
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("ok").FullName;
-
     private string Zip(string name, params (string Name, string Text)[] files)
     {
         var path = Path.Combine(_root, name);

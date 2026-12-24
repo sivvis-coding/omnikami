@@ -4,10 +4,9 @@ using OmniKami.Performance.Settings;
 
 namespace OmniKami.Performance.Tests;
 
-public class GameSettingsTests
+public class GameSettingsTests : InFolder
 {
-    private readonly string _dir = Directory.CreateTempSubdirectory("ok").FullName;
-    private string File_ => Path.Combine(_dir, "config");
+    private string File_ => Path.Combine(_root, "config");
     private bool _open;
 
     private const string Xml = "<?xml version=\"1.0\"?>\r\n<!-- mine -->\r\n<config>\r\n  <GI>HIGH</GI><NEW x='1'>?</NEW>\r\n  <MIN> 25 </MIN>\r\n  <PRESET>HIGH_QUALITY</PRESET>\r\n</config>\r\n";
@@ -24,7 +23,7 @@ public class GameSettingsTests
             [Option.RenderScaleMin] = new(prefix + "MIN", Min: 25, Max: 100, Step: 5),
             [Option.Preset] = new(prefix + "PRESET", ["CUSTOM", "HIGH_QUALITY"]),
             [Option.Shadows] = new(prefix + "NOT_THERE", ["LOW"]),
-        }, new Dictionary<Option, string> { [Option.Preset] = "CUSTOM" }), File_, Path.Combine(_dir, "store"), () => _open);
+        }, new Dictionary<Option, string> { [Option.Preset] = "CUSTOM" }), File_, Path.Combine(_root, "store"), () => _open);
     }
 
     public static TheoryData<SettingsFormat, string> All => new() { { SettingsFormat.Xml, Xml }, { SettingsFormat.Ini, Ini }, { SettingsFormat.Json, Json } };
@@ -112,10 +111,10 @@ public class GameSettingsTests
     {
         var s = Make(SettingsFormat.Xml, Xml);
         s.Apply(Set("LIGHT", "60"));
-        var other = Path.Combine(_dir, "other");
+        var other = Path.Combine(_root, "other");
         File.WriteAllText(other, Xml.Replace("25", "35"));
         var file = new SettingsFile("%GAME%/config.xml", SettingsFormat.Xml, new Dictionary<Option, OptionMap> { [Option.RenderScaleMin] = new("MIN", Min: 25, Max: 100) });
-        var o = new GameSettings(file, other, Path.Combine(_dir, "store"), () => false);
+        var o = new GameSettings(file, other, Path.Combine(_root, "store"), () => false);
         Assert.False(o.CanRestore);
         o.Restore();
         Assert.Equal("35", o.Read()[Option.RenderScaleMin]);
@@ -155,7 +154,7 @@ public class GameSettingsTests
     [InlineData("%APPDATA%\\Chat\\settings.json", "Chat/settings.json")]
     [InlineData("%GAME%/settings.ini", "settings.ini")]
     public void Says_whose_file_it_is(string written, string told) =>
-        Assert.Equal(told, new GameSettings(new(written, SettingsFormat.Ini, new Dictionary<Option, OptionMap>()), File_, _dir, () => false).Where);
+        Assert.Equal(told, new GameSettings(new(written, SettingsFormat.Ini, new Dictionary<Option, OptionMap>()), File_, _root, () => false).Where);
 
     [Theory] // the folder has the words of another version of the game
     [InlineData("2")] [InlineData("null")] [InlineData("true")]

@@ -3,9 +3,8 @@ using OmniKami.Mods;
 
 namespace OmniKami.Mods.Tests;
 
-public class ModInstallerTests
+public class ModInstallerTests : InFolder
 {
-    private readonly string _root = Directory.CreateTempSubdirectory("fk").FullName;
     private string Game => Path.Combine(_root, "game");
     private readonly ModInstaller _mods;
 

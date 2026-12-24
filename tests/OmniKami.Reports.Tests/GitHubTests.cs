@@ -3,14 +3,12 @@ using OmniKami.Games;
 
 namespace OmniKami.Reports.Tests;
 
-public sealed class GitHubTests : IDisposable
+public sealed class GitHubTests : InFolder
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("omnikami-reports-").FullName;
     private readonly ReportBook _book;
     private readonly List<(string Arguments, string Input)> _asked = [];
 
-    public GitHubTests() => _book = new(_folder, new Cleaner("", "", ""));
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public GitHubTests() => _book = new(_root, new Cleaner("", "", ""));
 
     private const string Issue = $$"""{"html_url":"https://github.com/{{GitHub.Repository}}/issues/12"}""";
 

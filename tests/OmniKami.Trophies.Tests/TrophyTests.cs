@@ -4,7 +4,7 @@ using OmniKami.Trophies;
 
 namespace OmniKami.Trophies.Tests;
 
-public class TrophyTests
+public class TrophyTests : InFolder
 {
     private const string Reply = """
         { "response": { "achievements": [
@@ -15,7 +15,6 @@ public class TrophyTests
           { "internal_name": "E", "localized_name": "" } ] } }
         """;
 
-    private readonly string _dir = Directory.CreateTempSubdirectory("ok").FullName;
     private readonly GameProfile _game = GameProfile.Generic("Demo", "Demo.exe", 10) with
     {
         Trophies = new Dictionary<string, TrophyGuide> { ["D"] = new(How: "Antes del final.", Missable: true) },
@@ -30,7 +29,7 @@ public class TrophyTests
 
     private async Task<TrophyList> Loaded(string reply = Reply)
     {
-        var list = new TrophyList(_game, _dir);
+        var list = new TrophyList(_game, _root);
         Assert.True(await list.Refresh(Steam(() => reply)));
         return list;
     }
@@ -56,7 +55,7 @@ public class TrophyTests
     public async Task Works_without_a_connection_after_the_first_time()
     {
         await Loaded();
-        var offline = new TrophyList(_game, _dir);
+        var offline = new TrophyList(_game, _root);
         offline.LoadSaved();
         Assert.False(await offline.Refresh(Steam(() => throw new HttpRequestException("no network"))));
         Assert.Equal(4, offline.Score.Total);
@@ -80,7 +79,7 @@ public class TrophyTests
         list.Progress.SetDone(list.Show(TrophyFilter.All)[0].Trophy, true);
         await list.Refresh(Steam(() => Reply.Replace("\"internal_name\": \"C\"", "\"internal_name\": \"DLC1\"")));
         Assert.Equal((1, 4), list.Score);
-        Assert.Equal((1, 4), new Func<(int, int)>(() => { var again = new TrophyList(_game, _dir); again.LoadSaved(); return again.Score; })());
+        Assert.Equal((1, 4), new Func<(int, int)>(() => { var again = new TrophyList(_game, _root); again.LoadSaved(); return again.Score; })());
     }
 
     [Fact]
@@ -102,7 +101,7 @@ public class TrophyTests
     [Fact]
     public void A_damaged_file_falls_back_to_the_previous_one()
     {
-        var path = Path.Combine(_dir, "p.json");
+        var path = Path.Combine(_root, "p.json");
         var p = new TrophyProgress(path);
         p.Set("A", new(true));
         p.Set("B", new(true));
