@@ -33,7 +33,11 @@ public sealed class Talker(IMouth mouth, ISpeaker speaker)
         {
             try
             {
-                await foreach (var sentence in sentences.WithCancellation(over.Token)) await ready.Writer.WriteAsync(mouth.Read(sentence), over.Token);
+                await foreach (var sentence in sentences.WithCancellation(over.Token))
+                {
+                    over.Token.ThrowIfCancellationRequested(); // not everything that gives sentences looks at it
+                    await ready.Writer.WriteAsync(mouth.Read(sentence), over.Token);
+                }
                 ready.Writer.Complete();
             }
             catch (Exception e) { ready.Writer.Complete(e); }

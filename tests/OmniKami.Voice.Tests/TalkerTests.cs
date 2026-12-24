@@ -54,6 +54,14 @@ public class TalkerTests
     }
 
     [Fact]
+    public async Task Does_not_begin_if_it_has_to_be_quiet_already()
+    {
+        var mouth = new Mouth();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Talker(mouth, new Heard()).Say(new[] { "Uno." }.ToAsyncEnumerable(), _ => { }, new(true)).WaitAsync(Plenty));
+        Assert.Empty(mouth.Read);
+    }
+
+    [Fact]
     public async Task What_breaks_is_told_and_does_not_keep_it_waiting()
     {
         var many = Enumerable.Range(0, 50).Select(i => $"{i}.").ToAsyncEnumerable();
