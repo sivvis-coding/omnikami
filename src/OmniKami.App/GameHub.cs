@@ -165,7 +165,8 @@ public sealed class GameHub : IDisposable
         var plan = session is null ? saved.Plan : saved.Plan.Still(driver);
         if (session is null && plan.Driver is { } planned) driver = planned.Or(driver); // how it will be once the game opens
         var own = Try(() => SettingsOf(game)?.Read()) ?? new Dictionary<Option, string>();
-        var agreed = (saved.Restore ? Try(() => SettingsOf(game)?.Read(restored: true)) ?? own : own).With(saved.Later);
+        var agreed = (saved.Restore ? Try(() => SettingsOf(game)?.Read(restored: true)) ?? own : own)
+            .With(saved.Later).With(saved.Later is null ? null : game.Profile.Settings?.WithEveryChange);
         // What was measured with another plan or another limit says less about this one, but more than a few seconds.
         var stats = session is null ? Log.Read(game.Profile.Id) is [.., var last] ? last.Stats : FrameStats.Empty
             : session.WithThis is { Seconds: >= 60 } enough ? enough : session.Overall;
@@ -323,10 +324,9 @@ public sealed class GameHub : IDisposable
     {
         if (game.Profile.Settings is not { } s) return null;
         var program = ProgramFolder(game);
-        var paths = game.Profile.SettingsPaths(Saved(game.Profile.Id).ExePath is { } seen ? GameWatcher.FileName(seen) : null)
-            .Select(p => Handheld.Resolve(p, program)).OfType<string>().ToArray();
-        var path = paths.FirstOrDefault(File.Exists) ?? paths.FirstOrDefault();
-        return path is null ? null : new(s, path, Path.Combine(Handheld.DataFolder, "settings", game.Profile.Id), () => IsOpen(game));
+        var (written, path) = game.Profile.SettingsPaths(Saved(game.Profile.Id).ExePath is { } seen ? GameWatcher.FileName(seen) : null)
+            .Select(p => (p, Handheld.Resolve(p, program))).OrderByDescending(f => File.Exists(f.Item2)).FirstOrDefault(f => f.Item2 is not null);
+        return path is null ? null : new(s with { Path = written }, path, Path.Combine(Handheld.DataFolder, "settings", game.Profile.Id), () => IsOpen(game));
     }
 
     public TrophyList TrophiesOf(KnownGame game)

@@ -138,6 +138,20 @@ public class GameCatalogTests
     }
 
     [Theory]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    public void A_piece_of_advice_changes_no_more_than_the_player_can_see_at_once(int changes, bool fine)
+    {
+        var all = new[] { "shadows", "effects", "textures", "terrain", "vegetation", "reflections" }.Take(changes).ToArray();
+        string Each(string value) => string.Join(',', all.Select(o => $"\"{o}\":{value}"));
+        var json = $$$"""
+            {"id":"g","name":"G","exe":"G.exe","settings":{"path":"%APPDATA%/a.ini","format":"ini","options":{ {{{Each("""{"key":"A/B","values":["0"]}""")}}} } },
+             "recipes":{"stutter":[{"title":"T","why":"W","set":{ {{{Each("\"0\"")}}} } }] } }
+            """;
+        Assert.Equal(fine ? [] : ["recipes.stutter[0].set"], GameCatalog.Load([new GameFolder("g", f => f == "game.json" ? json : null)]).Errors.Select(e => e.Field));
+    }
+
+    [Theory]
     [InlineData("game.json", """{"id":"g","name":"G","exe":"G.exe","otherVersions":[null]}""", "otherVersions[0]")]
     [InlineData("game.json", """{"id":"g","name":"G","exe":"G.exe","recipes":{"blurry":[null]}}""", "recipes.blurry[0]")]
     [InlineData("game.json", """{"id":"g","name":"G","exe":"G.exe","settings":{"path":"%APPDATA%/a.ini","format":"ini","options":{"shadows":null}}}""", "settings.options.shadows")]

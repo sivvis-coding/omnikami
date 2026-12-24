@@ -137,7 +137,7 @@ public class TuningTests
         File.WriteAllText(s.SettingsPath, At60);
         Say(s, "Ponlo a cuarenta");
         Assert.Contains("cámara lenta", It(s).Text);
-        Assert.Equal(("Al momento: Límite de FPS: 60 → 40 / Al cerrar el juego, en config.ini: Velocidad correcta a cualquier FPS: no → sí", "Aplicar · No"), (Listed(s), Buttons(s)));
+        Assert.Equal(("Al momento: Límite de FPS: 60 → 40 / Al cerrar el juego, en Full/config.ini: Velocidad correcta a cualquier FPS: no → sí", "Aplicar · No"), (Listed(s), Buttons(s)));
         Assert.Equal(new Setting(true, 60), s.Handheld.Amd.State.Cap); // not without knowing that
         Say(s, "Sin límite");
         Assert.Equal("¿Sin límite de FPS? El propio juego tiene otro límite, y ese no cambia hasta que lo cierres.", It(s).Text);
@@ -156,7 +156,7 @@ public class TuningTests
         using var s = Playing();
         Say(s, "Se ve borroso");
         Assert.Equal("Sube la resolución mínima. Baja demasiado. Está por probar en esta consola.", It(s).Text);
-        Assert.Equal(("Al cerrar el juego, en config.ini: Resolución mínima: 25 % → 67 %", "Aplicar · Otra idea · No"), (Listed(s), Buttons(s)));
+        Assert.Equal(("Al cerrar el juego, en Full/config.ini: Resolución mínima: 25 % → 67 %", "Aplicar · Otra idea · No"), (Listed(s), Buttons(s)));
         s.Shot("tuning-idea");
         Press(s, "Otra idea");
         Assert.Equal("Al momento: Nitidez del driver (RIS): no → 50 %", Listed(s)); // the mod is not something to do from here
@@ -228,7 +228,7 @@ public class TuningTests
         s.Handheld.Voice.Says = "Quiero que se vea mejor aunque pierda FPS";
         s.Press(Pad.A);
         s.Until(() => It(s).Talking);
-        Assert.Equal(("Al momento: Nitidez del driver (RIS): no → 50 % / Al cerrar el juego, en config.ini: Desenfoque de movimiento: sí → no", "Callar"), (Listed(s), It(s).Main.Text));
+        Assert.Equal(("Al momento: Nitidez del driver (RIS): no → 50 % / Al cerrar el juego, en Full/config.ini: Desenfoque de movimiento: sí → no", "Callar"), (Listed(s), It(s).Main.Text));
         s.Until(() => Quiet(s));
         Assert.Equal((Sharper, "Aplicar · Hablar · No"), (It(s).Text, Buttons(s)));
         Assert.Equal(["Te subo la nitidez y quito el desenfoque.", "No te cuesta FPS."], s.Handheld.Mouth.Said);
@@ -568,7 +568,7 @@ public class TuningTests
         s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
         Proposes(s, """{"para":"imagen","motionBlur":"0"}""");
         Say(s, "Haz algo con esto");
-        Assert.Equal("Al cerrar el juego, en config.ini: Desenfoque de movimiento: sí → no", Listed(s));
+        Assert.Equal("Al cerrar el juego, en Full/config.ini: Desenfoque de movimiento: sí → no", Listed(s));
         Press(s, "No");
         foreach (var (words, cap) in new[] { ("Ponlo a sesenta", 60), ("Ponlo a cuarenta", 40), ("Ponlo a sesenta", 60) }) // the one there is, and others
         {
@@ -576,6 +576,24 @@ public class TuningTests
             Assert.Equal((cap, null), Driver(s));
             s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
         }
+    }
+
+    [AvaloniaFact]
+    public void What_was_a_good_idea_is_not_done_if_it_no_longer_is()
+    {
+        using var s = Playing(claude: true, game: new("own", file => file != "game.json" ? null : """
+            {"id":"own","name":"Own","steamAppId":1,"exe":"Full.exe","antiCheat":"none","settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{
+              "upscaler":{"key":"Video/Up","values":["0","1"],"on":"1","off":"0"}}}}
+            """));
+        File.WriteAllText(s.SettingsPath, "[Video]\nUp=0\n");
+        Proposes(s, """{"upscaler":"1"}""");
+        Say(s, "Haz algo con esto");
+        Assert.Equal("Al cerrar el juego, en Full/config.ini: Escalador del juego: no → sí", Listed(s));
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Rsr = new(true, 80) }; // in the panel of AMD, with this on the screen
+        Press(s, "Aplicar");
+        Assert.Equal(("Algo ha cambiado", "Ya no es buena idea, así que no he tocado nada. El juego ya escala la imagen, y lo hace mejor. Escalarla dos veces la emborrona.", "Hablar"),
+            (It(s).Title, It(s).Text, Buttons(s)));
+        Assert.Null(s.Hub.Saved("own").Later);
     }
 
     [AvaloniaFact]

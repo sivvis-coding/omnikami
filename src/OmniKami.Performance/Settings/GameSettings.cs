@@ -23,8 +23,8 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
     private readonly ISettingsFormat _format = ISettingsFormat.For(file.Format);
     private readonly string _undo = Path.Combine(store, $"undo-{Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant()))[..12]}.json"); // two store versions, two files, two ways back
 
-    /// <summary>The file and the two folders above it: enough for the player to see whose it is.</summary>
-    public string Where => string.Join('/', path.Replace('\\', '/').Split('/').TakeLast(3));
+    /// <summary>For the player to see whose file it is. The first folder says so, and those in the middle say nothing.</summary>
+    public string Where => file.Path.Replace('\\', '/').Split('/') is [_, var whose, _, _, .., var name] ? $"{whose}/…/{name}" : file.Path.Replace('\\', '/').Split('/', 2)[^1];
     public bool Exists => File.Exists(path);
     public bool CanRestore => File.Exists(_undo);
 

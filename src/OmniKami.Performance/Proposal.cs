@@ -73,7 +73,7 @@ public static class Proposals
         if (Own(now).Any()) all.Add("Al cerrar el juego:");
         foreach (var (option, map) in Own(now))
         {
-            var (current, values, holder) = (now.Settings[option], Values(option, map), Holder(option, now));
+            var (current, values, holder) = (Known(map, now.Settings[option]), Values(option, map), Holder(option, now));
             if (holder is not null) Add(Name(option), Names[option], $"{holder.Needs![option]}, y con {holder.Name} ningún otro", current, null);
             else if (values is [var only] && only == current) all.Add($"{Name(option)}: {Names[option]}. Ahora {current}. Se cambia en el menú del juego, no desde aquí.");
             else Add(Name(option), Names[option], Admits(map, values), current,
@@ -84,6 +84,9 @@ public static class Proposals
         void Add(string name, string what, string admits, string current, Situation? on) =>
             all.Add($"{name}: {what}. " + (on is not null && Advisor.Against(now, on) is { } why ? $"Ahora {current}, y no se puede activar. {why}" : $"Vale {admits}. Ahora {current}."));
     }
+
+    // What the folder does not admit may be anything, even of another program.
+    private static string Known(OptionMap map, string value) => (map.Values?.Contains(value) ?? double.TryParse(value, CultureInfo.InvariantCulture, out _)) ? value : "otro";
 
     // A switch is turned on in the way that the folder recommends: the others may be for another graphics card. Without one, nobody knows how.
     private static IReadOnlyList<string>? Values(Option option, OptionMap map) =>
@@ -128,6 +131,10 @@ public static class Proposals
         return atOnce.Count + later.Count <= AtMost ? proposal : throw new ProposalException("Son demasiados cambios de una vez. Pide menos.");
     }
 
+    /// <summary>Why something that could be done when it was proposed can no longer be, or null.</summary>
+    public static string? Late(Proposal proposal, Situation then, Situation now) =>
+        Advisor.Against(then, proposal.On(then)) is null ? Advisor.Against(now, proposal.On(now)) : null;
+
     /// <summary>What would change, for the player: at once, and when the game is closed. In our words, whoever has proposed it.</summary>
     public static (IReadOnlyList<string> AtOnce, IReadOnlyList<string> Later) Changes(Proposal proposal, Situation now)
     {
@@ -135,7 +142,8 @@ public static class Proposals
         if (proposal.Plan.Target != now.Target) at.Add($"Límite de FPS: {Fps(now.Target)} → {Fps(proposal.Plan.Target)}");
         foreach (var d in Driver)
             if (d.Of(now.Driver) is { } from && d.Of(proposal.Plan.Driver ?? new()) is { } to && !to.SameEffect(from)) at.Add($"{d.Called}: {Say(d.Percent, from, " %")} → {Say(d.Percent, to, " %")}");
-        foreach (var (option, value) in proposal.Set)
+        var along = proposal.Set.Count == 0 ? null : now.Game.Settings!.WithEveryChange?.Where(w => !proposal.Set.ContainsKey(w.Key) && now.Settings.TryGetValue(w.Key, out var current) && current != w.Value);
+        foreach (var (option, value) in proposal.Set.Concat(along ?? []))
             later.Add($"{char.ToUpperInvariant(Names[option][0])}{Names[option][1..]}: {Say(option, now.Settings.GetValueOrDefault(option), now)} → {Say(option, value, now)}");
         return (at, later);
 
@@ -185,7 +193,8 @@ public static class Proposals
         {
             "LOWEST" or "LIGHTEST" => "mínimo", "LOW" or "LIGHT" or "FEW" or "LIMITED" => "bajo", "MEDIUM" or "STANDARD" or "NORMAL" => "medio",
             "HIGH" or "MANY" => "alto", "VERYHIGH" => "muy alto", "HIGHEST" or "ULTRA" => "máximo", "OFF" => "no", "ON" => "sí",
-            _ => word,
+            "CUSTOM" or "CUSTOMIZED" => "a medida",
+            _ => word.Length > 12 ? $"{word[..12]}…" : word, // there has to be room for all of it
         };
     }
 }

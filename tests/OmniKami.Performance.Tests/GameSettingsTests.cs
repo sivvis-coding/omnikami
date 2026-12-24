@@ -130,6 +130,14 @@ public class GameSettingsTests
         Assert.Equal((Xml, false), (File.ReadAllText(File_), s.CanRestore));
     }
 
+    [Theory]
+    [InlineData("%LOCALAPPDATA%/Studio/Game/config.xml", "Studio/Game/config.xml")]
+    [InlineData("%LOCALAPPDATA%/Game/Saved/Config/Windows/GameUserSettings.ini", "Game/…/GameUserSettings.ini")]
+    [InlineData("%APPDATA%\\Chat\\settings.json", "Chat/settings.json")]
+    [InlineData("%GAME%/settings.ini", "settings.ini")]
+    public void Says_whose_file_it_is(string written, string told) =>
+        Assert.Equal(told, new GameSettings(new(written, SettingsFormat.Ini, new Dictionary<Option, OptionMap>()), File_, _dir, () => false).Where);
+
     [Theory] // the folder has the words of another version of the game
     [InlineData("2")] [InlineData("null")] [InlineData("true")]
     public void The_game_can_always_read_its_file_afterwards(string now)

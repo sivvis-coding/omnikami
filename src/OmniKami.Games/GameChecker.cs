@@ -75,7 +75,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
                 "is needed here: it is how OmniKami avoids running two at once.");
         }
         CheckValues(s.WithEveryChange, "game.json", "settings.withEveryChange", s);
-        Unless(s.WithEveryChange?.Keys.All(o => o == Option.Preset) != false, file, "settings.withEveryChange", "can only have 'preset': the player is not told about it.");
+        Unless(s.WithEveryChange?.Keys.All(o => o == Option.Preset) != false, file, "settings.withEveryChange", "can only have 'preset'.");
     }
 
     private void CheckStep(RecipeStep step, string field, SettingsFile? settings, IReadOnlyList<ModInfo> mods)
@@ -84,6 +84,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         Unless(step.Title.Trim().Length > 0 && step.Why.Trim().Length > 0, file, field, "needs a 'title' and a 'why'.");
         Unless(step.Set is null || step.Mod is null, file, field, "can have 'set' or 'mod', not both.");
         CheckValues(step.Set, file, $"{field}.set", settings);
+        Unless(step.Set is not { Count: > 5 }, file, $"{field}.set", "changes more than 5 options at once, and the player has to see them all before saying yes.");
         Unless(step.Mod is null || mods.Any(m => m.Id == step.Mod), file, $"{field}.mod", $"'{step.Mod}' is not in mods.json.");
         Link(step.Source, file, $"{field}.source");
     }

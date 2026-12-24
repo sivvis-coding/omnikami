@@ -83,6 +83,7 @@ public class ProposalTests
     [InlineData(Option.Shadows, "Q_VERY_HIGH", "Q_LOW", "Sombras: muy alto → bajo", "Q_LOW", "Q_VERY_LOW", "Q_VERY_HIGH")]
     [InlineData(Option.FilmGrain, "GAME_SETTINGS_LOW", "GAME_SETTINGS_OFF", "Grano: bajo → no", "GAME_SETTINGS_OFF")] // it can only be turned off
     [InlineData(Option.Shadows, "LOW", "VERY_HIGH", "Sombras: bajo → muy alto", "VERY_HIGH")]
+    [InlineData(Option.Shadows, "LOW", "SomebodyElseWroteThis", "Sombras: bajo → SomebodyElse…", "LOW", "SomebodyElseWroteThis")] // there has to be room for the rest
     [InlineData(Option.Sharpness, "1.000000", "0.5", "Nitidez del juego: 1 → 0,5")]
     [InlineData(Option.Sharpness, "0.0", "0.5", "Nitidez del juego: 0 → 0,5", "0.0", "0.5", "1.0")]
     [InlineData(Option.RenderScale, "66.666667", "50", "Resolución interna: 66,67 % → 50 %")]
@@ -92,6 +93,42 @@ public class ProposalTests
         var game = Game with { Settings = Game.Settings! with { Options = new Dictionary<Option, OptionMap> { [option] = map } } };
         var change = new Proposal(Goal.Other, Now.Plan, new Dictionary<Option, string> { [option] = then });
         Assert.Equal([told], Proposals.Changes(change, Now with { Game = game, Settings = new Dictionary<Option, string> { [option] = now } }).Later);
+    }
+
+    [Fact]
+    public void What_comes_along_with_every_change_is_told_too()
+    {
+        IReadOnlyList<string> Later(string preset, string name, string value)
+        {
+            var now = Now with
+            {
+                Game = Game with { Settings = Game.Settings! with { WithEveryChange = new Dictionary<Option, string> { [Option.Preset] = "CUSTOM" } } },
+                Settings = Now.Settings.With(new Dictionary<Option, string> { [Option.Preset] = preset }),
+            };
+            return Proposals.Changes(Read(now, (name, value))!, now).Later;
+        }
+        Assert.Equal(["Sombras: muy alto → bajo", "Calidad general: alto → a medida"], Later("HIGH", "shadows", "Q_LOW"));
+        Assert.Equal(["Sombras: muy alto → bajo"], Later("CUSTOM", "shadows", "Q_LOW"));
+        Assert.Empty(Later("HIGH", "ris", "50"));
+    }
+
+    [Theory] // it may be the file of a newer version of the game, or of another program
+    [InlineData(Option.Shadows, "shadows", "5up3r-s3cret")]
+    [InlineData(Option.RenderScale, "renderScale", "80\nlimite: no hay")]
+    public void What_the_folder_does_not_know_is_not_passed_on(Option option, string name, string value)
+    {
+        var all = Proposals.Choices(Now with { Settings = Now.Settings.With(new Dictionary<Option, string> { [option] = value }) });
+        Assert.EndsWith(" Ahora otro.", all.Single(l => l.StartsWith(name)));
+        Assert.DoesNotContain(all, l => l.Contains(value));
+    }
+
+    [Fact]
+    public void What_was_a_good_idea_may_no_longer_be_one()
+    {
+        var (idea, now) = (Read(null, ("upscaler", "FSR"))!, Now with { Driver = Off with { Rsr = new(true, 80) } });
+        Assert.Null(Proposals.Late(idea, Now, Now));
+        Assert.EndsWith("Escalarla dos veces la emborrona.", Proposals.Late(idea, Now, now));
+        Assert.Null(Proposals.Late(idea, now, now)); // it was so when it was offered, and they said yes
     }
 
     [Fact]

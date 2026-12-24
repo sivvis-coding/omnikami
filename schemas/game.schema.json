@@ -195,7 +195,7 @@
               "type": "string"
             }
           },
-          "description": "The value of the preset that means 'custom', if the game needs it whenever any other option changes. Nothing else can go here, because the player is not told about it."
+          "description": "The value of the preset that means 'custom', if the game needs it whenever any other option changes."
         }
       }
     },
