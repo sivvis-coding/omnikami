@@ -119,8 +119,51 @@ public class GameSettingsTests
     }
 
     [Fact]
-    public void Refuses_values_the_game_does_not_accept() =>
-        Assert.Throws<SettingsException>(() => Make(SettingsFormat.Xml, Xml).Apply(Set("ULTRA", "60")));
+    public void Refuses_values_the_game_does_not_accept()
+    {
+        var s = Make(SettingsFormat.Xml, Xml);
+        Assert.Contains("«ULTRA»", Assert.Throws<SettingsException>(() => s.Apply(Set("ULTRA", "60"))).Message);
+        Assert.Equal((Xml, false), (File.ReadAllText(File_), s.CanRestore));
+    }
+
+    [Theory, MemberData(nameof(All))]
+    public void What_the_player_had_can_go_back_by_itself_although_the_folder_does_not_know_it(SettingsFormat format, string text)
+    {
+        var s = Make(format, text = text.Replace("\"HIGH\"", "\"ODD\"").Replace(">HIGH<", ">ODD<").Replace("\r\nGI=HIGH", "\r\nGI=ODD"));
+        s.Apply(Set("LIGHT", "60"));
+        Assert.Throws<SettingsException>(() => s.Apply(new Dictionary<Option, string> { [Option.GlobalIllumination] = "OTHER" }));
+        s.Apply(new Dictionary<Option, string> { [Option.GlobalIllumination] = "ODD" });
+        Assert.Equal(("ODD", "60", "CUSTOM"), (s.Read()[Option.GlobalIllumination], s.Read()[Option.RenderScaleMin], s.Read()[Option.Preset]));
+        s.Restore();
+        Assert.Equal(text, File.ReadAllText(File_));
+    }
+
+    [Theory, MemberData(nameof(All))]
+    public void Once_all_of_it_is_back_nothing_is_left_of_what_came_along(SettingsFormat format, string text)
+    {
+        var s = Make(format, text);
+        s.Apply(Set("LIGHT", "60"));
+        s.Apply(new Dictionary<Option, string> { [Option.GlobalIllumination] = "HIGH" });
+        Assert.True(s.CanRestore);
+        s.Apply(new Dictionary<Option, string> { [Option.RenderScaleMin] = "25" });
+        Assert.Equal((text, false), (File.ReadAllText(File_), s.CanRestore)); // the preset too, which nobody had asked for
+    }
+
+    [Theory, MemberData(nameof(All))]
+    public void The_preset_can_be_what_is_asked_for(SettingsFormat format, string text)
+    {
+        var s = Make(format, text.Replace("HIGH_QUALITY", "CUSTOM"));
+        s.Apply(new Dictionary<Option, string> { [Option.Preset] = "HIGH_QUALITY" });
+        Assert.Equal((text, true), (File.ReadAllText(File_), s.CanRestore));
+    }
+
+    [Fact]
+    public void An_option_that_the_folder_no_longer_has_does_not_stop_the_others()
+    {
+        var s = Make(SettingsFormat.Xml, Xml);
+        Assert.Equal([Option.FilmGrain], s.Apply(new Dictionary<Option, string> { [Option.FilmGrain] = "0", [Option.GlobalIllumination] = "LIGHT" }));
+        Assert.Equal("LIGHT", s.Read()[Option.GlobalIllumination]);
+    }
 
     [Fact]
     public void Reports_options_the_file_does_not_have_and_then_writes_nothing()

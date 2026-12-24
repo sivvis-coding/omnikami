@@ -26,6 +26,10 @@ public class GameCatalogTests
     private static string OnlyError(GameFolder f) => Assert.Single(GameCatalog.Load([f]).Errors).ToString();
 
     [Fact]
+    public void What_the_player_is_not_told_about_can_only_be_the_preset() =>
+        Assert.Contains("settings.withEveryChange", OnlyError(Folder(Good.Replace("""{ "preset": "CUSTOM" }""", """{ "preset": "CUSTOM", "renderScaleMin": "25" }"""))));
+
+    [Fact]
     public void Reads_a_complete_folder()
     {
         var c = GameCatalog.Load([Folder(Good, mods: Mods, trophies: """{ "trophies": { "A1": { "how": "Gana.", "missable": true } } }""")]);

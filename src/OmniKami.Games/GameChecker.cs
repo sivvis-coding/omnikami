@@ -75,6 +75,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
                 "is needed here: it is how OmniKami avoids running two at once.");
         }
         CheckValues(s.WithEveryChange, "game.json", "settings.withEveryChange", s);
+        Unless(s.WithEveryChange?.Keys.All(o => o == Option.Preset) != false, file, "settings.withEveryChange", "can only have 'preset': the player is not told about it.");
     }
 
     private void CheckStep(RecipeStep step, string field, SettingsFile? settings, IReadOnlyList<ModInfo> mods)

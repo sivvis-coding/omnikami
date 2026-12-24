@@ -43,25 +43,31 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         return found;
     }
 
-    /// <returns>Options that could not be changed because this file does not have them. If it has none, nothing is written.</returns>
+    /// <returns>Options that could not be changed because the game's folder or this file do not have them. If it is all of them, nothing is written.</returns>
     public IReadOnlyList<Option> Apply(IReadOnlyDictionary<Option, string> changes)
     {
-        foreach (var (option, value) in changes)
-            if (file.Options.GetValueOrDefault(option)?.Allows(value) != true) throw new SettingsException($"El juego no admite «{value}» en ese ajuste.");
         Ready();
-
         var (text, encoding, bytes) = Load();
-        var missing = changes.Keys.Where(o => Find(text, file.Options[o].Key) is null).ToArray();
+        var earlier = SafeFile.Read<Undo>(_undo);
+        var missing = changes.Keys.Where(o => file.Options.GetValueOrDefault(o) is not { } map || Find(text, map.Key) is null).ToArray();
+        foreach (var (option, value) in changes.Where(c => !missing.Contains(c.Key)))
+            if (!file.Options[option].Allows(value) && earlier?.Before.GetValueOrDefault(option) != value) // what it had can always go back, whether the folder knows that value or not
+                throw new SettingsException($"No sé poner «{value}» en este juego. Cámbialo en su propio menú.");
         if (missing.Length == changes.Count) return missing;
 
-        var undo = SafeFile.Read<Undo>(_undo) is { } earlier ? earlier with { Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
-        foreach (var (option, value) in changes.Concat(file.WithEveryChange?.Where(w => !changes.ContainsKey(w.Key)) ?? []))
+        var undo = earlier is not null ? earlier with { Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
+        foreach (var (option, value) in changes.Where(c => !missing.Contains(c.Key)).Concat(file.WithEveryChange?.Where(w => !changes.ContainsKey(w.Key)) ?? []))
         {
             if (Find(text, file.Options[option].Key) is not { } spot) continue;
             // If it is not what we left, the player chose it, and that is what they will want back.
             if (!undo.After.TryGetValue(option, out var ours) || spot.Value != ours) undo.Before[option] = spot.Value;
             undo.After[option] = value;
             text = Replace(text, spot, value);
+        }
+        if (undo.After.All(a => undo.Before[a.Key] == a.Value || file.WithEveryChange?.GetValueOrDefault(a.Key) == a.Value)) // nothing is left of what had changed, only what came along
+        {
+            Restore();
+            return missing;
         }
         var result = Encode(text, encoding);
         // The way back is saved before the change, never after.

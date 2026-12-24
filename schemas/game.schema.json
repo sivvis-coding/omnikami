@@ -189,43 +189,13 @@
         },
         "withEveryChange": {
           "type": "object",
-          "additionalProperties": {
-            "type": "string"
+          "additionalProperties": false,
+          "properties": {
+            "preset": {
+              "type": "string"
+            }
           },
-          "propertyNames": {
-            "enum": [
-              "preset",
-              "displayMode",
-              "vsync",
-              "hdr",
-              "frameCap",
-              "dynamicFps",
-              "frameGeneration",
-              "upscaler",
-              "upscalerQuality",
-              "sharpness",
-              "renderScale",
-              "dynamicResolution",
-              "renderScaleMin",
-              "renderScaleMax",
-              "globalIllumination",
-              "ambientOcclusion",
-              "shadows",
-              "reflections",
-              "volumetrics",
-              "effects",
-              "textures",
-              "drawDistance",
-              "animationDistance",
-              "vegetation",
-              "terrain",
-              "motionBlur",
-              "depthOfField",
-              "chromaticAberration",
-              "filmGrain"
-            ]
-          },
-          "description": "Options to set whenever any other changes. Typically the preset, to 'custom'."
+          "description": "The value of the preset that means 'custom', if the game needs it whenever any other option changes. Nothing else can go here, because the player is not told about it."
         }
       }
     },

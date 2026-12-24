@@ -73,7 +73,7 @@ public sealed record GameProfile
 public sealed record OtherVersion(string Exe, string? SettingsPath = null);
 
 /// <param name="Path">Starts with %LOCALAPPDATA%, %APPDATA%, %DOCUMENTS% or %GAME% (the folder of the executable).</param>
-/// <param name="WithEveryChange">Values to set whenever anything else changes, such as switching the preset to "custom".</param>
+/// <param name="WithEveryChange">The preset that means "custom", if the game has to be told whenever anything else changes.</param>
 public sealed record SettingsFile(
     string Path, SettingsFormat Format, IReadOnlyDictionary<Option, OptionMap> Options,
     IReadOnlyDictionary<Option, string>? WithEveryChange = null);
