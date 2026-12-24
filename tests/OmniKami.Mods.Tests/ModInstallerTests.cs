@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using OmniKami.Games;
 using OmniKami.Mods;
 
@@ -72,17 +73,21 @@ public class ModInstallerTests : InFolder
     {
         var before = Snapshot();
         Write("m/data/a.bin", "modded");
-        Write("m/dxgi.dll", "library");
+        Write("m/sub/dxgi.dll", "library");
+        Write("m/then/b.bin", "never got there");
         var mod = _mods.Install("X", Unpacked("m"));
+        Directory.Delete(Path.Combine(Game, "then"), recursive: true);
         // As if the battery had died while copying.
         var record = Path.Combine(_root, "store", mod.Id, "mod.json");
         File.WriteAllText(record, File.ReadAllText(record).Replace("\"Complete\":true", "\"Complete\":false"));
         Write("game/data/a.bin", "mod");
-        Write("game/dxgi.dll", "lib");
+        File.Delete(Path.Combine(Game, "sub", "dxgi.dll"));
+        Write("game/sub/dxgi.dll.omnikami", "lib");
 
         Assert.False(_mods.Installed().Single().Complete);
         Assert.Empty(_mods.Uninstall(mod.Id));
         Assert.Equal(before, Snapshot());
+        Assert.Equal(["data"], Directory.GetDirectories(Game).Select(d => Path.GetFileName(d)));
     }
 
     [Fact]
@@ -537,6 +542,22 @@ public class ModInstallerTests : InFolder
         var found = Assert.Single(mods.ByHand([]));
         Assert.True(File.Exists(Path.Combine(_root, "ue/P/Binaries/Win64", Assert.Single(found.Files))));
         Assert.Equal(Path.Combine(_root, "ue", "P", "Content", "Paks", "~mods", "sub"), found.Folder);
+    }
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode, EntryPoint = "CreateHardLinkW")] private static extern bool WindowsLink(string name, string file, nint _);
+    [DllImport("libc", EntryPoint = "link")] private static extern int UnixLink(string file, string name);
+
+    [Fact]
+    public void A_file_that_is_also_somewhere_else_does_not_change_there()
+    {
+        // What Vortex puts in a game is another name for a file of its own.
+        var (theirs, inGame) = (Write("vortex/a.bin", "theirs"), Path.Combine(Game, "a.bin"));
+        Assert.True(OperatingSystem.IsWindows() ? WindowsLink(inGame, theirs, 0) : UnixLink(theirs, inGame) == 0);
+        Write("m/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        Assert.Equal(("modded", "theirs"), (File.ReadAllText(inGame), File.ReadAllText(theirs)));
+        _mods.Uninstall(mod.Id);
+        Assert.Equal(("theirs", "theirs"), (File.ReadAllText(inGame), File.ReadAllText(theirs)));
     }
 
     [Fact]

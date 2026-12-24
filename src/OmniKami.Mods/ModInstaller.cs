@@ -204,11 +204,11 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             [.. files.Select(f => new InstalledFile(f.Target, Hash(Path.Combine(unpacked, f.Name)), File.Exists(Inside(f.Target))))],
             modId, skipped, Complete: false, _game, Way(_game));
 
-        foreach (var f in mod.Files.Where(f => f.ReplacedOriginal)) Copy(Inside(f.Path), Path.Combine(dir, "original", f.Path));
+        foreach (var f in mod.Files.Where(f => f.ReplacedOriginal)) SafeFile.Copy(Inside(f.Path), Path.Combine(dir, "original", f.Path));
         Write(mod);
         try
         {
-            foreach (var (file, target) in files) Copy(Path.Combine(unpacked, file), Inside(target));
+            foreach (var (file, target) in files) SafeFile.Copy(Path.Combine(unpacked, file), Inside(target));
             mod = mod with { Complete = true };
             Write(mod);
         }
@@ -251,8 +251,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
                 if (!f.ReplacedOriginal || now != Hash(original)) kept.Add(f);
                 continue;
             }
-            if (f.ReplacedOriginal) Copy(original, full);
-            else if (File.Exists(full)) { File.Delete(full); DeleteEmptyParents(full, at); }
+            if (force) SafeFile.Remove(SafeFile.Draft(full)); // the one that was being copied
+            if (f.ReplacedOriginal) SafeFile.Copy(original, full);
+            else { SafeFile.Remove(full); DeleteEmptyParents(full, at); }
         }
         // Keep the saved originals if anything was skipped: they may still be needed.
         if (kept.Count == 0) Directory.Delete(dir, recursive: true); else Forget(mod with { Files = kept });
@@ -291,16 +292,14 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     private static HashSet<string> Set(IEnumerable<string> paths) => new(paths.Select(Slashed), StringComparer.OrdinalIgnoreCase);
     private static bool Has(HashSet<string> set, string path) => set.Contains(Slashed(path));
 
-    private static void Copy(string from, string to)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        File.Copy(from, to, overwrite: true);
-    }
-
     private static void DeleteEmptyParents(string file, string top)
     {
-        for (var d = Path.GetDirectoryName(file)!; d.Length > top.Length && !Directory.EnumerateFileSystemEntries(d).Any(); d = Path.GetDirectoryName(d)!)
+        for (var d = Path.GetDirectoryName(file)!; d.Length > top.Length; d = Path.GetDirectoryName(d)!)
+        {
+            if (!Directory.Exists(d)) continue;
+            if (Directory.EnumerateFileSystemEntries(d).Any()) return;
             Directory.Delete(d);
+        }
     }
 
     private static string Hash(string file)

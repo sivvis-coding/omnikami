@@ -18,4 +18,29 @@ public sealed class SafeFileTests : InFolder
         Assert.Equal([2], SafeFile.Read<int[]>(path)!);
         Assert.Single(Directory.GetFiles(_root));
     }
+
+    [Fact]
+    public void Copies_what_is_read_only_too_and_over_it()
+    {
+        var (from, to) = (Path.Combine(_root, "from"), Path.Combine(_root, "sub", "to"));
+        SafeFile.Write(to, "old"u8.ToArray());
+        SafeFile.Write(SafeFile.Draft(to), "half"u8.ToArray()); // the machine died the last time
+        File.WriteAllText(from, "new");
+        foreach (var path in new[] { from, to, SafeFile.Draft(to) }) File.SetAttributes(path, FileAttributes.ReadOnly);
+        SafeFile.Copy(from, to);
+        Assert.Equal(("new", true), (File.ReadAllText(to), File.GetAttributes(to).HasFlag(FileAttributes.ReadOnly)));
+        Assert.Equal(to, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(to)!)));
+        foreach (var path in new[] { from, to }) SafeFile.Remove(path);
+        Assert.Empty(Directory.GetFiles(_root, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void A_copy_that_cannot_be_finished_leaves_nothing()
+    {
+        var (from, to) = (Path.Combine(_root, "from"), Path.Combine(_root, "to"));
+        File.WriteAllText(from, "new");
+        Directory.CreateDirectory(to);
+        Assert.ThrowsAny<Exception>(() => SafeFile.Copy(from, to));
+        Assert.Equal(from, Assert.Single(Directory.GetFiles(_root)));
+    }
 }

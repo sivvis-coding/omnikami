@@ -8,18 +8,53 @@ namespace OmniKami.Games;
 /// </summary>
 public static class SafeFile
 {
+    /// <summary>Name of a file while it is being written.</summary>
+    public static string Draft(string path) => path + ".omnikami";
+
     public static void Write(string path, byte[] content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var draft = path + ".omnikami";
-        using (var file = File.Create(draft))
+        using (var file = File.Create(Draft(path)))
         {
             file.Write(content);
             file.Flush(flushToDisk: true); // or the name could reach the disk before the content
         }
+        Swap(path);
+    }
+
+    /// <summary>Also when there is one already. That one is not written over: it may be another name of a file of somebody else, which is how Vortex puts its mods.</summary>
+    public static void Copy(string from, string to)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        var draft = Draft(to);
+        try
+        {
+            Remove(draft);
+            File.Copy(from, draft);
+            // What is read-only cannot be flushed or replaced.
+            var attributes = File.GetAttributes(draft);
+            File.SetAttributes(draft, FileAttributes.Normal);
+            using (var file = File.OpenHandle(draft, FileMode.Open, FileAccess.Write)) RandomAccess.FlushToDisk(file);
+            if (File.Exists(to)) File.SetAttributes(to, FileAttributes.Normal);
+            Swap(to);
+            File.SetAttributes(to, attributes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Remove(draft); throw; } // half of it is of no use
+    }
+
+    /// <summary>Deletes a file, if there is one, even if it is read-only.</summary>
+    public static void Remove(string path)
+    {
+        if (!File.Exists(path)) return;
+        File.SetAttributes(path, FileAttributes.Normal);
+        File.Delete(path);
+    }
+
+    private static void Swap(string path)
+    {
         for (int left = 50; ; left--)
         {
-            try { File.Move(draft, path, overwrite: true); return; }
+            try { File.Move(Draft(path), path, overwrite: true); return; }
             // An antivirus is looking at it. It takes a moment, and longer while a game keeps the machine busy.
             catch (Exception e) when (left > 0 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(20); }
         }
