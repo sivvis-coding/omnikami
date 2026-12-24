@@ -130,6 +130,21 @@ public class ModInstallerTests : InFolder
         Assert.Empty(_mods.Installed());
     }
 
+    [Theory]
+    [InlineData("data/a.bin")] // the first one that it was going to replace
+    [InlineData("data/z.bin")] // when it had already replaced another
+    public void An_install_that_Windows_does_not_allow_leaves_nothing_half_done(string file)
+    {
+        Write("game/data/z.bin", "original too");
+        var before = Snapshot();
+        // Nobody can write that one, neither to put the mod nor to put it back.
+        Directory.CreateDirectory(Path.Combine(Game, $"{file}.omnikami"));
+        Assert.StartsWith("No he podido copiar el mod y lo he dejado todo como estaba.", Assert.Throws<ModException>(() => Put("X", "data/a.bin", "data/z.bin", "new.dll")).Message);
+        Assert.Equal(before, Snapshot());
+        Assert.Empty(_mods.Installed());
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_root, "store")));
+    }
+
     [Fact]
     public void An_install_cut_half_way_can_be_undone()
     {

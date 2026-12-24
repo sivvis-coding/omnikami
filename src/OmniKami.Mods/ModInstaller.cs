@@ -332,13 +332,12 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         {
             var full = Places.Inside(f.Path, at);
             var original = Path.Combine(dir, "original", f.Path);
-            if (!force && File.Exists(full) && Hash(full) is var now && now != f.Sha256)
-            {
-                // It may be the original already, if removing it was interrupted.
-                if (!f.ReplacedOriginal || now != Hash(original)) kept.Add(f);
-                continue;
-            }
+            var now = File.Exists(full) ? Hash(full) : null;
+            // Removing it was interrupted, or Windows did not even let it be replaced. It would not let it be put back either.
+            bool untouched = f.ReplacedOriginal && now is not null && now == Hash(original);
+            if (!force && now is not null && now != f.Sha256 && !untouched) { kept.Add(f); continue; }
             if (force) SafeFile.Remove(SafeFile.Draft(full)); // the one that was being copied
+            if (untouched) continue;
             if (f.ReplacedOriginal) SafeFile.Copy(original, full);
             else { SafeFile.Remove(full); Folders.DeleteEmptyParents(full, at); }
         }
