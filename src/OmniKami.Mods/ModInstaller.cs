@@ -253,7 +253,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             }
             if (force) SafeFile.Remove(SafeFile.Draft(full)); // the one that was being copied
             if (f.ReplacedOriginal) SafeFile.Copy(original, full);
-            else { SafeFile.Remove(full); DeleteEmptyParents(full, at); }
+            else { SafeFile.Remove(full); Shelf.DeleteEmptyParents(full, at); }
         }
         // Keep the saved originals if anything was skipped: they may still be needed.
         if (kept.Count == 0) Directory.Delete(dir, recursive: true); else Forget(mod with { Files = kept });
@@ -292,17 +292,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     private static HashSet<string> Set(IEnumerable<string> paths) => new(paths.Select(Slashed), StringComparer.OrdinalIgnoreCase);
     private static bool Has(HashSet<string> set, string path) => set.Contains(Slashed(path));
 
-    private static void DeleteEmptyParents(string file, string top)
-    {
-        for (var d = Path.GetDirectoryName(file)!; d.Length > top.Length; d = Path.GetDirectoryName(d)!)
-        {
-            if (!Directory.Exists(d)) continue;
-            if (Directory.EnumerateFileSystemEntries(d).Any()) return;
-            Directory.Delete(d);
-        }
-    }
-
-    private static string Hash(string file)
+    internal static string Hash(string file)
     {
         using var s = File.OpenRead(file);
         return Convert.ToHexString(SHA256.HashData(s));

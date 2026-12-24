@@ -10,6 +10,7 @@ public static class SafeFile
 {
     /// <summary>Name of a file while it is being written.</summary>
     public static string Draft(string path) => path + ".omnikami";
+    public static bool IsDraft(string path) => path.EndsWith(".omnikami", StringComparison.OrdinalIgnoreCase);
 
     public static void Write(string path, byte[] content)
     {
