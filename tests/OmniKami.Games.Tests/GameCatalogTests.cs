@@ -148,7 +148,9 @@ public class GameCatalogTests
             {"id":"g","name":"G","exe":"G.exe","settings":{"path":"%APPDATA%/a.ini","format":"ini","options":{ {{{Each("""{"key":"A/B","values":["0"]}""")}}} } },
              "recipes":{"stutter":[{"title":"T","why":"W","set":{ {{{Each("\"0\"")}}} } }] } }
             """;
-        Assert.Equal(fine ? [] : ["recipes.stutter[0].set"], GameCatalog.Load([new GameFolder("g", f => f == "game.json" ? json : null)]).Errors.Select(e => e.Field));
+        var mods = $$$"""{"mods":[{"id":"m","name":"M","what":"W","url":"https://example.com","files":["m.dll"],"needs":{ {{{Each("\"0\"")}}} } }]}""";
+        Assert.Equal(fine ? [] : ["recipes.stutter[0].set", "mods[0].needs"],
+            GameCatalog.Load([new GameFolder("g", f => f switch { "game.json" => json, "mods.json" => mods, _ => null })]).Errors.Select(e => e.Field));
     }
 
     [Theory]

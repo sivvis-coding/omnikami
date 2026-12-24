@@ -84,7 +84,6 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         Unless(step.Title.Trim().Length > 0 && step.Why.Trim().Length > 0, file, field, "needs a 'title' and a 'why'.");
         Unless(step.Set is null || step.Mod is null, file, field, "can have 'set' or 'mod', not both.");
         CheckValues(step.Set, file, $"{field}.set", settings);
-        Unless(step.Set is not { Count: > 5 }, file, $"{field}.set", "changes more than 5 options at once, and the player has to see them all before saying yes.");
         Unless(step.Mod is null || mods.Any(m => m.Id == step.Mod), file, $"{field}.mod", $"'{step.Mod}' is not in mods.json.");
         Link(step.Source, file, $"{field}.source");
     }
@@ -114,6 +113,7 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
 
     private void CheckValues(IReadOnlyDictionary<Option, string>? values, string file, string field, SettingsFile? settings)
     {
+        Unless(values is not { Count: > 5 }, file, field, "changes more than 5 options at once, and the player has to see them all before saying yes.");
         foreach (var (option, value) in values ?? new Dictionary<Option, string>())
         {
             if (settings?.Options.GetValueOrDefault(option) is not { } map)
