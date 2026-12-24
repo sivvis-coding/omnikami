@@ -110,13 +110,17 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     }
 
     /// <summary>Where it is. Some games have several programs, and there are games twice on the same disk: the one open last says nothing.</summary>
-    private string At(InstalledMod mod)
+    private string At(InstalledMod mod) => Recorded(mod) ?? (mod.Folder is null || IsIn(_game, mod) ? _game : mod.Folder);
+
+    /// <summary>Where it was written down that it is, or null if there is nothing there any more.</summary>
+    private string? Recorded(InstalledMod mod)
     {
         string[] all = [.. new[] { mod.Folder, root is null || mod.Way is null ? null : Path.GetFullPath(Path.Combine(root, mod.Way)) }.OfType<string>().Where(Directory.Exists)];
-        return all.FirstOrDefault(f => IsIn(f, mod)) ?? all.FirstOrDefault() ?? _game;
+        return all.FirstOrDefault(f => IsIn(f, mod)) ?? all.FirstOrDefault();
     }
 
-    private static bool IsIn(string folder, InstalledMod mod) => mod.Files.Any(f => File.Exists(Path.Combine(folder, f.Path)));
+    private static bool IsIn(string folder, InstalledMod mod, bool asItWent = false) =>
+        mod.Files.Any(f => Path.Combine(folder, f.Path) is var file && File.Exists(file) && (!asItWent || Hash(file) == f.Sha256));
 
     /// <summary>The folder that has it as it went in, or null. The game may have files of its own with the same names.</summary>
     private string? WhereIs(InstalledMod mod)
@@ -208,7 +212,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Undo(mod, force: true);
+            Undo(mod, _game, force: true);
             throw new ModException($"No he podido copiar el mod y lo he dejado todo como estaba. ¿Hay espacio en el disco? ¿Está el juego abierto? Detalle técnico: {e.Message}");
         }
         return mod;
@@ -219,14 +223,21 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     {
         NotWhilePlaying();
         var mod = Installed().FirstOrDefault(m => m.Id == id) ?? throw new ModException("Ese mod ya no está.");
-        if (mod is { Folder: null, Complete: true } && !IsIn(_game, mod)) mod = mod with { Folder = WhereIs(mod) };
         // One that was never finished has files cut in half, which look as if somebody had changed them.
-        return Undo(mod, force: !mod.Complete);
+        var at = Recorded(mod) ?? (IsIn(_game, mod, asItWent: true) ? _game : mod is { Folder: null, Complete: false } ? null : WhereIs(mod) ?? mod.Folder);
+        // What v0.1.4 put does not say where. The game open last is only a guess, and it is not that one if it has nothing of what was replaced.
+        if (at is null && mod.Files.Any(f => f.ReplacedOriginal) && !IsIn(_game, mod))
+            throw new ModException("No encuentro ese mod, así que no he tocado nada. Si su juego está en otro disco, conéctalo, abre el juego un momento y vuelve a probar.");
+        at ??= _game;
+        if (Directory.Exists(at)) return Undo(mod, at, force: !mod.Complete);
+        if (!Directory.Exists(Path.GetPathRoot(at))) throw new ModException($"Ese mod está en un disco que ahora no veo ({Path.GetPathRoot(at)}). Conéctalo y prueba otra vez.");
+        Forget(mod); // the game is no longer there
+        return [];
     }
 
-    private IReadOnlyList<string> Undo(InstalledMod mod, bool force)
+    private IReadOnlyList<string> Undo(InstalledMod mod, string at, bool force)
     {
-        var (dir, at) = (Path.Combine(store, mod.Id), At(mod));
+        var dir = Path.Combine(store, mod.Id);
         var kept = new List<InstalledFile>();
         foreach (var f in mod.Files)
         {
@@ -242,13 +253,15 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             else if (File.Exists(full)) { File.Delete(full); DeleteEmptyParents(full, at); }
         }
         // Keep the saved originals if anything was skipped: they may still be needed.
-        if (kept.Count == 0) Directory.Delete(dir, recursive: true);
-        else
-        {
-            Write(mod with { Files = kept }, "removed.json");
-            File.Delete(Path.Combine(dir, "mod.json"));
-        }
+        if (kept.Count == 0) Directory.Delete(dir, recursive: true); else Forget(mod with { Files = kept });
         return [.. kept.Select(f => f.Path)];
+    }
+
+    /// <summary>It leaves the list, and what it replaced is kept.</summary>
+    private void Forget(InstalledMod mod)
+    {
+        Write(mod, "removed.json");
+        File.Delete(Path.Combine(store, mod.Id, "mod.json"));
     }
 
     private static IEnumerable<string> Unpacked(string root)

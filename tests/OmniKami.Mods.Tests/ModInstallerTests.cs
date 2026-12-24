@@ -135,6 +135,50 @@ public class ModInstallerTests : InFolder
         }
     }
 
+    [Fact]
+    public void With_its_disk_out_a_mod_is_neither_taken_out_of_another_game_nor_forgotten()
+    {
+        var (before, demo) = (Snapshot(), Write("demo/Game.exe", "demo")); // called the same, and the last one open
+        Write("m/data/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        var record = Path.Combine(_root, "store", mod.Id, "mod.json");
+        var last = new ModInstaller(Path.Combine(_root, "demo"), Path.Combine(_root, "store"));
+        SafeFile.Write(record, mod with { Folder = "B:\\Games\\Game" }); // the card is out
+        Assert.Contains("disco", Assert.Throws<ModException>(() => last.Uninstall(mod.Id)).Message);
+        Assert.Equal(demo, Assert.Single(Directory.GetFileSystemEntries(Path.Combine(_root, "demo"))));
+        SafeFile.Write(record, mod); // it is back in
+        Assert.Empty(last.Uninstall(mod.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void A_mod_of_a_game_that_is_no_longer_there_leaves_the_list_and_nothing_else()
+    {
+        var demo = Write("demo/Game.exe", "demo");
+        Write("m/data/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        Directory.Delete(Game, recursive: true); // the player has taken it out of the console
+        var last = new ModInstaller(Path.Combine(_root, "demo"), Path.Combine(_root, "store"));
+        Assert.Empty(last.Uninstall(mod.Id));
+        Assert.Equal(demo, Assert.Single(Directory.GetFileSystemEntries(Path.Combine(_root, "demo"))));
+        Assert.Empty(last.Installed());
+    }
+
+    [Theory, InlineData(true), InlineData(false)] // the console died half way
+    public void Nor_is_one_from_before_v0_1_5_with_its_disk_out(bool complete)
+    {
+        var (before, demo) = (Snapshot(), Write("demo/Game.exe", "demo"));
+        Write("m/data/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null, Way = null, Complete = complete }); // that is how they were written
+        Directory.Move(Game, Path.Combine(_root, "out"));
+        Assert.Contains("disco", Assert.Throws<ModException>(() => new ModInstaller(Path.Combine(_root, "demo"), Path.Combine(_root, "store")).Uninstall(mod.Id)).Message);
+        Assert.Equal(demo, Assert.Single(Directory.GetFileSystemEntries(Path.Combine(_root, "demo"))));
+        Directory.Move(Path.Combine(_root, "out"), Game); // it is back in
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("bin")]
@@ -151,6 +195,17 @@ public class ModInstallerTests : InFolder
         SafeFile.Write(Path.Combine(_root, "store", put.Id, "mod.json"), put with { Folder = null }); // as it was written before v0.1.5
         Assert.Empty(new ModInstaller(Path.Combine(Game, "data"), Path.Combine(_root, "store"), root: Game).Uninstall(put.Id));
         Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void Also_when_the_game_open_last_has_files_with_the_same_names()
+    {
+        var (before, demo) = (Snapshot(), Write("demo/data/a.bin", "of the demo"));
+        Write("m/data/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null, Way = null });
+        Assert.Empty(new ModInstaller(Path.Combine(_root, "demo"), Path.Combine(_root, "store"), root: Game).Uninstall(mod.Id));
+        Assert.Equal((before["Nioh3.exe"], "original", "of the demo"), (Snapshot()["Nioh3.exe"], Snapshot()[Path.Combine("data", "a.bin")], File.ReadAllText(demo)));
     }
 
     [Fact]
