@@ -120,6 +120,9 @@ public static class ModArchive
         return string.Join('/', steps);
     }
 
+    // The more it is compressed, the more memory it takes to open. This is as much as leaves room for the rest of what the application may use.
+    static ModArchive() => DictionarySizeLimits.Rar5 = DictionarySizeLimits.Lzma = DictionarySizeLimits.Lzma2 = 256L << 20;
+
     private static T Guard<T>(string archive, Func<IArchive, T> use)
     {
         try
@@ -130,7 +133,7 @@ public static class ModArchive
         // A damaged file can make the library fail in any way, not only in the ones it documents.
         catch (Exception e) when (e is EndOfStreamException or not (ModException or IOException or UnauthorizedAccessException))
         {
-            throw new ModException($"No puedo abrir {Path.GetFileName(archive)}: está dañado o a medio descargar.");
+            throw new ModException($"No puedo abrir {Path.GetFileName(archive)}: está dañado o a medio descargar, o pide demasiada memoria. Prueba a descomprimirlo tú y a comprimirlo otra vez en .zip.");
         }
     }
 }

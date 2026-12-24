@@ -153,4 +153,24 @@ public class ModArchiveTests : InFolder
         File.WriteAllText(path, "");
         Assert.Equal(expected, AntiCheatScan.Find(Path.Combine(_root, "game")));
     }
+
+    [Theory]
+    [InlineData(1 << 27, true)] // what some big ones are compressed with
+    [InlineData(int.MaxValue, false)]
+    public void Opens_what_is_very_compressed_but_not_at_any_price(int memory, bool opens)
+    {
+        var path = Path.Combine(_root, "big.zip");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        using (var w = zip.CreateEntry("a.pak", CompressionLevel.NoCompression).Open())
+            w.Write([9, 20, 5, 0, 0x5D, .. BitConverter.GetBytes(memory), 0, 54, 155, 200, 187, 72, 51, 255, 255, 247, 60, 64, 0]);
+        var bytes = File.ReadAllBytes(path);
+        int Header(byte kind, byte version) => bytes.AsSpan().IndexOf([(byte)'P', (byte)'K', kind, version]);
+        // Written as it comes, and then said to be LZMA, of three bytes.
+        (bytes[Header(3, 4) + 8], bytes[Header(1, 2) + 10], bytes[Header(3, 4) + 22], bytes[Header(1, 2) + 24]) = (14, 14, 3, 3);
+        File.WriteAllBytes(path, bytes);
+        void Extract() => ModArchive.Extract(path, Path.Combine(_root, "out"));
+        if (!opens) { Assert.Contains("demasiada memoria", Assert.Throws<ModException>(Extract).Message); return; }
+        Extract();
+        Assert.Equal("mod", File.ReadAllText(Path.Combine(_root, "out", "a.pak")));
+    }
 }
