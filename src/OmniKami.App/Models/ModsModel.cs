@@ -18,6 +18,8 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public string? Archive { get; init; }
     /// <summary>Why it seems to be for another game.</summary>
     public string? NotFor { get; init; }
+    /// <summary>Which of the versions that the archive brings.</summary>
+    public string? Choice { get; init; }
     public ModInfo? Info { get; init; }
     public InstalledMod? Installed { get; init; }
     /// <summary>It is in the game, and this app did not put it there.</summary>
@@ -33,6 +35,7 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public bool CanGiveBack => Away is not null;
     // The name of the download is there because anything with the right files inside passes for the mod.
     public string State => Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo."
+        : Installed is { Lost: true } ? "Está donde el juego no lo lee. Quítalo y vuelve a instalarlo."
         : Installed is not null ? "Instalado"
         : WithVortex ? $"{(Found is null ? "Para quitar uno" : "Puesto con Vortex. Para quitarlo")}, {ModInstaller.WithVortex}"
         : Found is not null ? (Found.Vortex ? "Lo puso Vortex, que ya no está instalado." : "Puesto a mano.") + (CanInstall ? $" Si instalas el que has descargado ({Path.GetFileName(Archive)}), al quitarlo volverá este." : "")
@@ -153,15 +156,19 @@ public sealed partial class ModsModel : ObservableObject
             Others.Add(new(this) { Name = "Puestos con Vortex", What = string.Join(", ", names.Take(8)) + (names.Length > 8 ? $" y {names.Length - 8} más" : ""), WithVortex = true });
         foreach (var m in seen.Away.Except(Recommended.Select(c => c.Away)).OfType<AwayMod>()) Others.Add(new(this) { Name = m.Name, What = Count(m.Files), Away = m });
         OtherDownload[] theirs = [.. seen.Archives.Where(a => a.NotFor is not null)], more = [.. seen.Archives.Except(theirs)];
+        var versions = seen.Archives.CountBy(a => a.Path).ToDictionary();
         foreach (var a in wanted == Wanted.All ? more.Concat(theirs) : more)
         {
             var date = $"{File.GetLastWriteTime(a.Path):d}";
             Others.Add(new(this)
             {
-                Name = Path.GetFileNameWithoutExtension(a.Path), What = a.Mod is { } mod ? $"Es {mod.Name}, descargado el {date}. Hay otro más reciente." : $"Descargado el {date}",
-                Archive = a.Path, Info = a.Mod, NotFor = a.NotFor is { } why ? $"Parece de otro juego. {why}" : null,
+                Name = DownloadFinder.NameOf(Path.GetFileNameWithoutExtension(a.Path)) + (a.Choice is { Length: > 0 } choice ? $" · {choice}" : ""),
+                What = a.Mod is { } mod ? $"Es {mod.Name}, descargado el {date}. Hay otro más reciente."
+                    : $"Descargado el {date}{(a.Choice is null ? "" : $". Trae {versions[a.Path]} versiones: elige solo una.")}",
+                Archive = a.Path, Info = a.Mod, Choice = a.Choice, NotFor = a.NotFor is { } why ? $"Parece de otro juego. {why}" : null,
             });
         }
+        (more, theirs) = ([.. more.DistinctBy(a => a.Path)], [.. theirs.DistinctBy(a => a.Path)]);
         MoreText = wanted == Wanted.Known ? "Buscar otro archivo en Descargas" : wanted == Wanted.All || theirs.Length == 0 ? null
             : theirs.Length == 1 ? "Ver también 1 que parece de otro juego" : $"Ver también {theirs.Length} que parecen de otros juegos";
         HasRecommended = Recommended.Count > 0;
@@ -191,7 +198,7 @@ public sealed partial class ModsModel : ObservableObject
 
     internal Task Install(ModCard card) => Change(async mods =>
     {
-        var ask = string.Join(" ", new[] { card.NotFor }.OfType<string>().Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info))));
+        var ask = string.Join(" ", new[] { card.NotFor }.OfType<string>().Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info, card.Choice))));
         if (ask.Length > 0 && ask != card.Asked)
         {
             card.Asked = ask;
@@ -205,7 +212,7 @@ public sealed partial class ModsModel : ObservableObject
             var done = await Task.Run(() =>
             {
                 ModArchive.Extract(card.Archive!, temp);
-                return mods.Install(card.Name, temp, card.Info?.Into ?? "", card.Info?.Rename, card.Info?.Id);
+                return mods.Install(card.Name, temp, card.Info?.Into ?? "", card.Info?.Rename, card.Info?.Id, card.Choice);
             });
             _wanted = Wanted.Known; // it has been found
             return $"{card.Name} instalado. {card.Info?.AfterInstall}{(done.Skipped is { Count: > 0 } s ? $" Traía {s.Count} programas que no he copiado." : "")}".Trim();

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using OmniKami.Games;
 
 namespace OmniKami.Mods;
@@ -6,13 +7,20 @@ namespace OmniKami.Mods;
 /// <summary>An archive in Downloads that is not the newest one of a recommended mod.</summary>
 /// <param name="Mod">The recommended mod that it is an older download of.</param>
 /// <param name="NotFor">Why it seems to be for another game. It may be wrong, so it is for the player to know and not for hiding it.</param>
-public sealed record OtherDownload(string Path, ModInfo? Mod = null, string? NotFor = null);
+/// <param name="Choice">One of the versions of the same that it brings, to put only one: the folder that it is in, or nothing for the one that is in none. Null if there is nothing to choose.</param>
+public sealed record OtherDownload(string Path, ModInfo? Mod = null, string? NotFor = null, string? Choice = null);
 
 /// <summary>Finds mods in Downloads, so that nobody has to look for them with a gamepad.</summary>
-public static class DownloadFinder
+public static partial class DownloadFinder
 {
+    /// <summary>What the player would call it. Those of Nexus carry after the name their number, their version and when they were uploaded.</summary>
+    /// <param name="download">Without its extension.</param>
+    public static string NameOf(string download) => Tail().Replace(download, "") is { Length: > 0 } name ? name[..Math.Min(name.Length, 100)] : download;
+    [GeneratedRegex(@"-\d+(?:-v?\d\w*)*-\d{9,}")] private static partial Regex Tail();
+
     /// <summary>How many are looked into, the newest ones.</summary>
     public const int AtMost = 30;
+    private const int MostChoices = 60; // nobody goes through more of them with a gamepad
 
     /// <summary>Newest first.</summary>
     public static IEnumerable<string> Archives(string downloads) =>
@@ -36,7 +44,7 @@ public static class DownloadFinder
         return found;
     }
 
-    /// <summary>The ones that <see cref="Find(string, IReadOnlyList{ModInfo})"/> does not give, newest first.</summary>
+    /// <summary>The ones that <see cref="Find(string, IReadOnlyList{ModInfo})"/> does not give, newest first. The one with several versions, once for each.</summary>
     /// <param name="all">Every game that is known.</param>
     /// <param name="program">Folder of the game's program, or null.</param>
     /// <param name="root">Top folder of the game, or null.</param>
@@ -45,10 +53,13 @@ public static class DownloadFinder
         var given = Find(downloads, game.Mods).ToHashSet();
         var others = all.Where(g => g.Id != game.Id).ToArray();
         var place = new Place(program, root);
-        return [.. Archives(downloads).Take(AtMost).Where(path => !given.Contains(path)).Select(path =>
-            Contents(path) is not { } files ? new OtherDownload(path)
-            : game.Mods.FirstOrDefault(m => Matches(files, m)) is { } mod ? new(path, mod)
-            : new(path, NotFor: NotFor(files, others, place)))];
+        return [.. Archives(downloads).Take(AtMost).Where(path => !given.Contains(path)).SelectMany(path =>
+        {
+            if (Contents(path) is not { } files) return [new OtherDownload(path)];
+            if (game.Mods.FirstOrDefault(m => Matches(files, m)) is { } mod) return [new(path, mod)];
+            var one = new OtherDownload(path, NotFor: NotFor(files, others, place));
+            return Unreal.Is(program) && Unreal.Choices(files) is { Count: > 0 and <= MostChoices } choices ? choices.Select(c => one with { Choice = c.Name }) : [one];
+        })];
     }
 
     // Reading an archive can be slow, and the same ones are looked at again and again.
@@ -84,7 +95,7 @@ public static class DownloadFinder
         if (!place.IsKnown) return null;
 
         bool Has(string extension) => files.Any(f => f.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
-        var projects = files.Select(Project).Where(p => p is not null && !Same(p, "Engine")).ToArray(); // every game has that one
+        var projects = files.Select(Unreal.Project).Where(p => p is not null && !Same(p, "Engine")).ToArray(); // every game has that one
         if (place.Project is { } ours)
             return projects.Length > 0 && !projects.Any(p => Same(p!, ours)) ? $"Va en la carpeta «{projects[0]}», y la de este juego es «{ours}»." : null;
         return projects.Length > 0 || Has(".ucas") || Has(".utoc") ? "Trae ficheros del motor Unreal, y este juego no lo usa."
@@ -92,20 +103,6 @@ public static class DownloadFinder
     }
 
     private static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Unreal games have everything in a folder with a name of their own. The one that a file goes in, if its path says so.</summary>
-    private static string? Project(string file)
-    {
-        var steps = file.Split('/');
-        int name = -1;
-        for (int i = 1; i < steps.Length - 2; i++)
-        {
-            if (name < 0 && Same(steps[i], "Plugins")) name = i - 1; // inside, each one looks like a project
-            if (Same(steps[i], "Content") && Same(steps[i + 1], "Paks") || Same(steps[i], "Binaries") && steps[i + 1].StartsWith("Win", StringComparison.OrdinalIgnoreCase))
-                return steps[name < 0 ? i - 1 : name];
-        }
-        return null;
-    }
 
     /// <summary>What the folder of a game says of the mods that it can take. Only looks if somebody asks.</summary>
     private sealed class Place(string? program, string? root)
@@ -125,10 +122,9 @@ public static class DownloadFinder
         /// <summary>False if there may be one where nobody can look.</summary>
         public bool HasNoPak => _noPak.Value;
 
-        // <Project>/Binaries/Win64 has the program and <Project>/Content/Paks the rest.
         private static string? FindProject(string? program, string? root)
         {
-            IEnumerable<string> paks = program is null ? [] : [Path.GetFullPath(Path.Combine(program, "..", "..", "Content", "Paks"))];
+            IEnumerable<string> paks = program is null ? [] : [Unreal.Paks(program)];
             foreach (var top in new[] { root, program }.Where(Directory.Exists)) paks = paks.Concat(Directory.EnumerateDirectories(top!, "Paks", Down(4)));
             return paks.Where(Directory.Exists).Select(p => Path.GetDirectoryName(p)!).Where(c => Same(Path.GetFileName(c), "Content"))
                 .Select(c => Path.GetFileName(Path.GetDirectoryName(c)!)).FirstOrDefault();

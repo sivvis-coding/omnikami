@@ -175,6 +175,65 @@ public class ModsTests
         Assert.Equal("Puestos con Vortex", mods.Others.First(c => c.WithVortex).Name);
     }
 
+    /// <summary>Gives the game the folders of the ones made with Unreal, and says which one its packed files are in.</summary>
+    private static string Unreal(Stage s)
+    {
+        string program = Path.Combine(s.GameFolder, "Proj", "Binaries", "Win64"), paks = Path.Combine(s.GameFolder, "Proj", "Content", "Paks");
+        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
+        Directory.CreateDirectory(paks);
+        Directory.Move(Path.Combine(s.GameFolder, "bin"), program);
+        return paks;
+    }
+
+    [AvaloniaFact]
+    public async Task Says_so_when_an_older_version_put_one_where_the_game_does_not_look()
+    {
+        using var s = new Stage();
+        var paks = Unreal(s);
+        Directory.Delete(paks); // then nobody can tell, as until v0.1.5
+        Downloads(s, ("Hair.zip", ["Hair_P.pak"]));
+        var mods = Open(s);
+        for (int i = 0; i < 2; i++) await mods.MoreCommand.ExecuteAsync(null);
+        for (int i = 0; i < 2; i++) await mods.Others[0].InstallCommand.ExecuteAsync(null);
+        Assert.Equal("Instalado", mods.Others.Single().State);
+        Directory.CreateDirectory(paks);
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Está donde el juego no lo lee. Quítalo y vuelve a instalarlo.", mods.Others.Single().State);
+
+        await mods.Others[0].RemoveCommand.ExecuteAsync(null);
+        await mods.MoreCommand.ExecuteAsync(null);
+        await mods.Others[0].InstallCommand.ExecuteAsync(null);
+        Assert.Equal("No conozco este mod. ¿Seguro que es para Full? Lo pondré en su carpeta «~mods». Pulsa otra vez para instalarlo.", s.Main.Toast);
+        await mods.Others[0].InstallCommand.ExecuteAsync(null);
+        Assert.Equal("Instalado", mods.Others.Single().State);
+        Assert.True(File.Exists(Path.Combine(paks, "~mods", "Hair_P.pak")));
+    }
+
+    [AvaloniaFact]
+    public async Task Only_one_of_the_versions_that_a_download_brings_goes_in()
+    {
+        using var s = new Stage();
+        var paks = Unreal(s);
+        Downloads(s, ("Suit-12-1-0-1700000000.zip", ["Suit/Black/Suit_P.pak", "Suit/Black/Suit_P.utoc", "Suit/Red/Suit_P.pak", "Suit/Red/Suit_P.utoc"]), ("Hair-7-1-1700000001.zip", ["~mods/Hair_P.pak"]));
+        var mods = Open(s);
+        await mods.MoreCommand.ExecuteAsync(null);
+        Assert.Equal("He encontrado 2 archivos más.", s.Main.Toast);
+        Assert.Equal(["Suit · Black", "Suit · Red", "Hair"], mods.Others.Select(c => c.Name));
+        Assert.EndsWith(". Trae 2 versiones: elige solo una.", mods.Others[0].What);
+        Assert.DoesNotContain("versiones", mods.Others[2].What);
+        s.Shot("mods-versions");
+
+        for (int i = 0; i < 2; i++) await mods.Others[1].InstallCommand.ExecuteAsync(null);
+        Assert.Equal("Suit · Red instalado.", s.Main.Toast);
+        Assert.Equal(["Suit_P.pak", "Suit_P.utoc"], Directory.EnumerateFiles(Path.Combine(paks, "~mods"), "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Path.Combine(paks, "~mods"), f)).Order());
+        Assert.Equal([("Suit · Red", "Instalado")], mods.Others.Select(c => (c.Name, c.State)));
+        await mods.MoreCommand.ExecuteAsync(null);
+        await mods.Others[1].InstallCommand.ExecuteAsync(null);
+        Assert.Contains("Choca con «Suit · Red»", s.Main.Toast);
+        await mods.Others[0].RemoveCommand.ExecuteAsync(null);
+        Assert.False(Directory.Exists(Path.Combine(paks, "~mods")));
+    }
+
     [AvaloniaFact]
     public async Task Says_so_when_there_is_nothing_else()
     {

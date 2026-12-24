@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using OmniKami.Games;
 
 namespace OmniKami.Mods;
@@ -21,16 +20,8 @@ public sealed record FoundMod(ModInfo? Mod, string Name, IReadOnlyList<string> F
 /// <param name="top">Folder that has everything of the game.</param>
 internal sealed class FoundMods(string program, string top)
 {
-    private static readonly string[] Packed = [".pak", ".ucas", ".utoc"];
-    private readonly string _paks = Paks(program), _ue4ss = Path.Combine(program, "ue4ss");
-    private readonly string[] _folders = [.. ForMods(program)];
-
-    /// <summary>Unreal games have their files in &lt;Project&gt;/Content/Paks, and the program in &lt;Project&gt;/Binaries/Win64.</summary>
-    public static string Paks(string program) => Path.GetFullPath(Path.Combine(program, "..", "..", "Content", "Paks"));
-
-    /// <summary>In there, they load whatever is in these.</summary>
-    public static IEnumerable<string> ForMods(string program) => !Directory.Exists(Paks(program)) ? [] :
-        Directory.EnumerateDirectories(Paks(program)).Where(d => Path.GetFileName(d).ToLowerInvariant() is "~mods" or "logicmods" or "mods");
+    private readonly string _paks = Unreal.Paks(program), _ue4ss = Path.Combine(program, "ue4ss");
+    private readonly string[] _folders = [.. Unreal.ForMods(program)];
 
     /// <param name="known">The recommended ones that are there, with their files.</param>
     /// <param name="beside">What else there is next to the program that looks like a mod.</param>
@@ -56,7 +47,7 @@ internal sealed class FoundMods(string program, string top)
             .. mine.Select(m => new FoundMod(m.Mod, m.Mod.Name, m.Files, Place(m.Files), m.Files.Any(vortex.HasPut), Doubtful(m.Mod, m.Files), 0)),
             .. all.Where(f => !VortexLists.IsOwn(f)).GroupBy(Which)
                 // A text that somebody left there is not a mod.
-                .Where(g => g.Key.Source is not null || g.Any(f => loose.Contains(f) || IsUe4ss(f) || Packed.Contains(Path.GetExtension(f), Paths)))
+                .Where(g => g.Key.Source is not null || g.Any(f => loose.Contains(f) || IsUe4ss(f) || Unreal.IsPacked(f)))
                 .Select(g => Unknown(g.Key.Source, [.. g.Order(Paths)])).OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
 
@@ -69,7 +60,7 @@ internal sealed class FoundMods(string program, string top)
             files.Where(f => ModInstaller.IsDoor(f) && !mod.Files.Any(own => Path.GetFileName(own).Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase))).ToArray() is { Length: > 1 } several ? several : [];
 
         FoundMod Unknown(string? source, string[] files) => new(null,
-            source is not null ? VortexLists.NameOf(source) : files.Any(IsUe4ss) ? "UE4SS" : files.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Path.GetFileName(door) : Path.GetFileNameWithoutExtension(files[0]),
+            source is not null ? DownloadFinder.NameOf(source) : files.Any(IsUe4ss) ? "UE4SS" : files.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Path.GetFileName(door) : Path.GetFileNameWithoutExtension(files[0]),
             files, Place(files), files.Any(vortex.HasPut), source is null ? [] : [.. files.Where(f => vortex.SourceOf(f) is null)],
             vortex.FilesOf(source).Count(f => !files.Contains(f, Paths) && !named.Contains(f) && !taken(f) && SafePath.Inside(top, f) is not null && File.Exists(f)));
     }
@@ -87,7 +78,7 @@ internal sealed class FoundMods(string program, string top)
 }
 
 /// <summary>What Vortex says that it has put in a game. It leaves a list in the folders where it puts things, and a mark in the ones that it makes.</summary>
-internal sealed partial class VortexLists
+internal sealed class VortexLists
 {
     private sealed record Contents([property: JsonPropertyName("files")] IReadOnlyList<Entry?>? Files);
     private sealed record Entry([property: JsonPropertyName("relPath")] string? Path, [property: JsonPropertyName("target")] string? Target, [property: JsonPropertyName("source")] string? Source);
@@ -132,8 +123,4 @@ internal sealed partial class VortexLists
 
     /// <summary>Its lists and its marks are not part of any mod.</summary>
     public static bool IsOwn(string file) => Path.GetFileName(file) is var name && (Marks.Contains(name) || name.StartsWith("vortex.deployment", StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Downloads from Nexus carry their number, their version and when they were uploaded after the name.</summary>
-    public static string NameOf(string source) => Tail().Replace(source, "") is { Length: > 0 } name ? name[..Math.Min(name.Length, 100)] : source;
-    [GeneratedRegex(@"-\d+(?:-v?\d\w*)*-\d{9,}")] private static partial Regex Tail();
 }

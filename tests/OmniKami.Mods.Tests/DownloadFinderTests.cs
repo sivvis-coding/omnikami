@@ -103,6 +103,16 @@ public class DownloadFinderTests : InFolder
     }
 
     [Fact]
+    public void One_with_several_versions_is_there_once_for_each_if_the_game_uses_Unreal()
+    {
+        var path = Zip("suit.zip", "Black/Suit_P.pak", "Red/Suit_P.pak");
+        var game = Folder(Unreal, "Proj/Binaries/Win64/game.exe");
+        Assert.Equal([(path, "Black", null), (path, "Red", null)],
+            DownloadFinder.Others(Downloads, Mine, [Mine], Path.Combine(game, "Proj/Binaries/Win64"), game).Select(o => (o.Path, o.Choice, o.NotFor)));
+        Assert.Null(DownloadFinder.Others(Downloads, Mine, [Mine], null, game).Single().Choice); // nobody knows yet where it would go
+    }
+
+    [Fact]
     public void One_that_cannot_be_read_is_there_too()
     {
         File.WriteAllText(Path.Combine(Downloads, "half.zip"), "PK");

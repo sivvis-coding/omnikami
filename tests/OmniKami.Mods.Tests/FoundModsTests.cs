@@ -152,7 +152,7 @@ public class FoundModsTests : InFolder
     [InlineData("ClairObscurFix_0.0.9", "ClairObscurFix_0.0.9")]
     [InlineData("Version 2-1", "Version 2-1")]
     [InlineData("-1234-1700000000", "-1234-1700000000")]
-    public void Names_come_without_the_numbers_of_the_download(string source, string name) => Assert.Equal(name, VortexLists.NameOf(source));
+    public void Names_come_without_the_numbers_of_the_download(string source, string name) => Assert.Equal(name, DownloadFinder.NameOf(source));
 
     [Fact]
     public void One_that_is_taken_out_can_come_back()
