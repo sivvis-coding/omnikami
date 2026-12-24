@@ -90,7 +90,7 @@ Only mods that improve performance or image, from the author's own page. OmniKam
 }
 ```
 
-`files` are the main files as they end up in the game folder. They are used to recognise the download and to notice that two mods want the same file.
+`files` are the main files as they end up in the game folder. They are used to recognise the download and to notice that two mods want the same file. At least one has to be the mod's own, like `smooth.ini` here: many mods come with a `dinput8.dll`, so that one alone says nothing.
 
 ## 4. Explain the trophies (`trophies.json`)
 

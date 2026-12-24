@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using OmniKami.Games;
 using SharpCompress.Archives;
 using SharpCompress.Common;
@@ -98,57 +97,6 @@ public static class ModArchive
         {
             throw new ModException($"No puedo abrir {Path.GetFileName(archive)}: está dañado o a medio descargar.");
         }
-    }
-}
-
-/// <summary>Finds the download of a recommended mod, so that nobody has to look for it with a gamepad.</summary>
-public static class DownloadFinder
-{
-    /// <summary>Newest first.</summary>
-    public static IEnumerable<string> Archives(string downloads) =>
-        !Directory.Exists(downloads) ? [] :
-        new DirectoryInfo(downloads).EnumerateFiles().Where(f => ModArchive.IsArchive(f.Name))
-            .OrderByDescending(f => f.LastWriteTimeUtc).Select(f => f.FullName);
-
-    public static string? Find(string downloads, ModInfo mod) => Find(downloads, [mod])[0];
-
-    /// <summary>For each mod, its download or null. Opens each archive once.</summary>
-    public static IReadOnlyList<string?> Find(string downloads, IReadOnlyList<ModInfo> mods)
-    {
-        var found = new string?[mods.Count];
-        if (mods.Count == 0) return found;
-        foreach (var path in Archives(downloads).Take(30))
-        {
-            if (Contents(path) is not { } files) continue;
-            for (int i = 0; i < mods.Count; i++)
-                if (found[i] is null && Matches(files, mods[i])) found[i] = path;
-        }
-        return found;
-    }
-
-    // Reading an archive can be slow, and the same ones are looked at again and again.
-    private static readonly ConcurrentDictionary<(string, long, DateTime), IReadOnlyList<string>?> Seen = [];
-
-    private static IReadOnlyList<string>? Contents(string path)
-    {
-        try
-        {
-            var file = new FileInfo(path);
-            return Seen.GetOrAdd((path, file.Length, file.LastWriteTimeUtc), _ =>
-            {
-                try { return ModArchive.List(path); }
-                catch (ModException) { return null; } // still downloading, or not a mod
-            });
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
-    }
-
-    /// <summary>True if it has every main file, under the name it has in the download.</summary>
-    public static bool Matches(IReadOnlyList<string> files, ModInfo mod)
-    {
-        var names = files.Select(f => Path.GetFileName(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return mod.Files.All(f => names.Contains(Path.GetFileName(
-            mod.Rename?.FirstOrDefault(r => r.Value.Equals(f, StringComparison.OrdinalIgnoreCase)).Key ?? f)));
     }
 }
 

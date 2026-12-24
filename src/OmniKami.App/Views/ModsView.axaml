@@ -30,8 +30,11 @@
         <v:Named Classes="title" Seal="その他" Text="Otros, instalados o en tus Descargas" />
         <ItemsControl ItemsSource="{Binding Others}" ItemTemplate="{StaticResource Mod}" />
       </StackPanel>
-      <TextBlock IsVisible="{Binding Empty}" Text="No hay mods recomendados para este juego. Descarga uno en .zip, .7z o .rar y aparecerá aquí para instalarlo." />
-      <Button Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" HorizontalAlignment="Left" />
+      <TextBlock IsVisible="{Binding Empty}" Text="No hay mods recomendados para este juego. Si has descargado uno en .zip, .7z o .rar, búscalo aquí." />
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <Button Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" />
+        <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </WrapPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

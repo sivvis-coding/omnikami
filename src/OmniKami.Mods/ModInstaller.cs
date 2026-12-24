@@ -40,7 +40,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     // Windows programs load these from their own folder if they find them there, which is how most mods get in. Games bring none.
     private static readonly string[] Doors =
         ["dinput8.dll", "dxgi.dll", "version.dll", "winmm.dll", "dwmapi.dll", "dsound.dll", "d3d11.dll", "d3d12.dll", "winhttp.dll", "wininet.dll"];
-    private static bool IsDoor(string path) => Doors.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
+    internal static bool IsDoor(string path) => Doors.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Mods that the player put there without this app: the ones in <paramref name="known"/>, and one more entry with

@@ -272,8 +272,9 @@ public class ScreenTests
     public async Task Mods_wait_for_the_game_to_close_and_unknown_ones_ask_twice()
     {
         using var s = new Stage().Show();
-        s.Download("mystery.zip", "x.pak");
+        s.Download("mystery.zip", "x.asi");
         s.Press(Pad.A, Pad.RB);
+        await s.Game.Mods.MoreCommand.ExecuteAsync(null);
         s.Handheld.Running.Add(new(9, Path.Combine(s.GameFolder, "bin", "Full.exe"), 1, true, true)); // not noticed yet by the hub
         var card = s.Game.Mods.Others.Single();
         await card.InstallCommand.ExecuteAsync(null);
@@ -282,12 +283,12 @@ public class ScreenTests
         await card.InstallCommand.ExecuteAsync(null);
         Assert.Contains("¿Seguro", s.Main.Toast);
         Assert.Equal("Sí, instalar", card.InstallText);
-        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.asi")));
 
         // There is one more reason now, so it asks again before a second press can hide it.
         File.WriteAllText(Path.Combine(s.GameFolder, "bin", "dxgi.dll"), "mine");
         File.Delete(Path.Combine(s.Handheld.Downloads, "mystery.zip"));
-        s.Download("mystery.zip", "x.pak", "dxgi.dll");
+        s.Download("mystery.zip", "x.asi", "dxgi.dll");
         await card.InstallCommand.ExecuteAsync(null);
         Assert.Contains("¿Seguro", s.Main.Toast);
         Assert.Contains("dxgi.dll", s.Main.Toast);
@@ -295,11 +296,11 @@ public class ScreenTests
         // And whoever comes back later has forgotten the question.
         await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
         card = s.Game.Mods.Others.Single(c => c.CanInstall);
-        Assert.Contains("mystery.zip", card.State);
+        Assert.Equal("mystery", card.Name);
         await card.InstallCommand.ExecuteAsync(null);
-        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "x.asi")));
         await card.InstallCommand.ExecuteAsync(null);
-        Assert.True(File.Exists(Path.Combine(s.GameFolder, "bin", "x.pak")));
+        Assert.True(File.Exists(Path.Combine(s.GameFolder, "bin", "x.asi")));
     }
 
     [AvaloniaFact]
@@ -354,11 +355,12 @@ public class ScreenTests
     public async Task Why_it_cannot_be_installed_is_not_covered_by_another_message()
     {
         using var s = new Stage().Show();
-        s.Download("mystery.zip", "x.pak");
+        s.Download("mystery.zip", "x.asi");
         var broken = Path.Combine(s.Handheld.DataFolder, "mods", "full", "1");
         Directory.CreateDirectory(broken);
         File.WriteAllText(Path.Combine(broken, "mod.json"), "{");
         s.Press(Pad.A, Pad.RB);
+        await s.Game.Mods.MoreCommand.ExecuteAsync(null);
         Assert.Contains("dañado", s.Game.Mods.Warning);
         s.Handheld.Running.Add(new(9, Path.Combine(s.GameFolder, "bin", "Full.exe"), 1, true, true));
         await s.Game.Mods.Others.Single().InstallCommand.ExecuteAsync(null);

@@ -16,6 +16,8 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public bool HasRisk => Risk.Length > 0;
     public string? Url { get; init; }
     public string? Archive { get; init; }
+    /// <summary>Why it seems to be for another game.</summary>
+    public string? NotFor { get; init; }
     public ModInfo? Info { get; init; }
     public InstalledMod? Installed { get; init; }
     /// <summary>Where the player put it without this app, to be able to take it out.</summary>
@@ -30,6 +32,7 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
         : Installed is not null ? "Instalado"
         : CanOpenFolder && CanInstall ? $"Ya lo tienes, puesto a mano. Si instalas el que has descargado ({Path.GetFileName(Archive)}), al quitarlo volverá el tuyo."
         : CanOpenFolder ? "Puesto a mano. No sé qué había antes, así que solo puedes quitarlo tú."
+        : CanInstall && Info is null ? NotFor ?? "No sé para qué juego es."
         : CanInstall ? $"Descargado, listo para instalar: {Path.GetFileName(Archive)}" : "Descárgalo desde su página y vuelve aquí";
     /// <summary>What the player has been told to think about before installing it.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InstallText))] public partial string? Asked { get; set; }
@@ -50,6 +53,10 @@ public sealed partial class ModsModel : ObservableObject
     private readonly Action _changed;
     private AntiCheatVerdict _antiCheat = new(false, "");
     private int _reading;
+    private Wanted _wanted;
+
+    /// <summary>How much of what is in Downloads the player wants to see: what is known to be for this game, also what could be, or all.</summary>
+    private enum Wanted { Known, Unknown, All }
 
     public ObservableCollection<ModCard> Recommended { get; } = [];
     public ObservableCollection<ModCard> Others { get; } = [];
@@ -58,6 +65,8 @@ public sealed partial class ModsModel : ObservableObject
     [ObservableProperty] public partial bool HasRecommended { get; private set; }
     [ObservableProperty] public partial bool HasOthers { get; private set; }
     [ObservableProperty] public partial bool Empty { get; private set; }
+    /// <summary>The button to see more of what is in Downloads, or null if that is all.</summary>
+    [ObservableProperty] public partial string? MoreText { get; private set; }
 
     /// <param name="changed">Called after installing or removing, because the advice depends on it.</param>
     public ModsModel(GameHub hub, KnownGame game, Action<string> say, Action changed) => (_hub, _game, _say, _changed) = (hub, game, say, changed);
@@ -65,10 +74,10 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>True while it looks through the disk.</summary>
     public bool Reading { get; private set; }
 
-    private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> ByHand, IReadOnlyList<string?> Downloads, IReadOnlyList<string> Archives, string? Problem);
+    private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> ByHand, IReadOnlyList<string?> Downloads, IReadOnlyList<OtherDownload> Archives, string? Problem);
 
     // Everything slow, away from the screen: a big game and a full downloads folder take a while.
-    private Findings Look()
+    private Findings Look(bool others)
     {
         var antiCheat = AntiCheatScan.Check(_game.Profile, null);
         IReadOnlyList<InstalledMod> installed = [];
@@ -76,25 +85,30 @@ public sealed partial class ModsModel : ObservableObject
         int damaged = 0;
         string? problem = null;
         var downloads = new string?[_game.Profile.Mods.Count];
-        string[] archives = [];
+        IReadOnlyList<OtherDownload> archives = [];
         try
         {
-            antiCheat = AntiCheatScan.Check(_game.Profile, _game.Folder ?? _hub.ProgramFolder(_game));
+            var program = _hub.ProgramFolder(_game);
+            antiCheat = AntiCheatScan.Check(_game.Profile, _game.Folder ?? program);
             if (_hub.ModsOf(_game) is { } installer) (installed, damaged, byHand) = (installer.Installed(), installer.Damaged, installer.ByHand(_game.Profile.Mods));
             downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
-            archives = [.. DownloadFinder.Archives(_hub.Handheld.Downloads)];
+            if (others) archives = DownloadFinder.Others(_hub.Handheld.Downloads, _game.Profile, _hub.Games.Select(g => g.Profile), program, _game.Folder);
         }
         catch (Exception e) when (Trouble.Expected(e)) { problem = Trouble.Text(e); }
         return new(antiCheat, installed, damaged, byHand, downloads, archives, problem);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)] // or its button would lose the focus while it works
-    public async Task Refresh()
+    public Task Refresh() => Read();
+
+    /// <returns>How many more there are in Downloads: the ones that could be for this game, and the rest. Null if a newer look is on its way.</returns>
+    private async Task<(int More, int Theirs)?> Read()
     {
         int mine = ++_reading;
         Reading = true;
-        var seen = await Task.Run(Look);
-        if (mine != _reading) return; // a newer one is on its way
+        var wanted = _wanted;
+        var seen = await Task.Run(() => Look(wanted != Wanted.Known));
+        if (mine != _reading) return null;
         Reading = false;
 
         _antiCheat = seen.AntiCheat;
@@ -106,10 +120,8 @@ public sealed partial class ModsModel : ObservableObject
 
         Recommended.Clear();
         Others.Clear();
-        var used = new HashSet<string>();
         foreach (var (mod, archive) in _game.Profile.Mods.Zip(seen.Downloads))
         {
-            if (archive is not null) used.Add(archive);
             Recommended.Add(new(this)
             {
                 Name = mod.Name, What = mod.What, Url = mod.Url, Archive = archive, Info = mod,
@@ -125,11 +137,32 @@ public sealed partial class ModsModel : ObservableObject
             var names = unknown.Files.Select(Path.GetFileName).ToArray();
             Others.Add(new(this) { Name = "Otros mods", What = string.Join(", ", names.Take(6)) + (names.Length > 6 ? $" y {names.Length - 6} más" : ""), Folder = unknown.Folder });
         }
-        foreach (var a in seen.Archives.Where(a => !used.Contains(a)).Take(8))
-            Others.Add(new(this) { Name = Path.GetFileNameWithoutExtension(a), What = $"Descargado el {File.GetLastWriteTime(a):d}", Archive = a });
+        OtherDownload[] theirs = [.. seen.Archives.Where(a => a.NotFor is not null)], more = [.. seen.Archives.Except(theirs)];
+        foreach (var a in wanted == Wanted.All ? more.Concat(theirs) : more)
+        {
+            var date = $"{File.GetLastWriteTime(a.Path):d}";
+            Others.Add(new(this)
+            {
+                Name = Path.GetFileNameWithoutExtension(a.Path), What = a.Mod is { } mod ? $"Es {mod.Name}, descargado el {date}. Hay otro más reciente." : $"Descargado el {date}",
+                Archive = a.Path, Info = a.Mod, NotFor = a.NotFor is { } why ? $"Parece de otro juego. {why}" : null,
+            });
+        }
+        MoreText = wanted == Wanted.Known ? "Buscar otro archivo en Descargas" : wanted == Wanted.All || theirs.Length == 0 ? null
+            : theirs.Length == 1 ? "Ver también 1 que parece de otro juego" : $"Ver también {theirs.Length} que parecen de otros juegos";
         HasRecommended = Recommended.Count > 0;
         HasOthers = Others.Count > 0;
         Empty = !HasRecommended && !HasOthers;
+        return (more.Length, theirs.Length);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task More()
+    {
+        _wanted = _wanted == Wanted.Known ? Wanted.Unknown : Wanted.All;
+        if (await Read() is not var (more, theirs)) return;
+        _say(_wanted == Wanted.All ? theirs == 1 ? "El último parece de otro juego. Míralo bien antes de instalarlo." : "Los últimos parecen de otros juegos. Míralos bien antes de instalarlos."
+            : more == 1 ? "He encontrado 1 archivo más." : more > 0 ? $"He encontrado {more} archivos más."
+            : theirs == 0 ? "No hay más mods en Descargas." : theirs == 1 ? "Solo hay 1, y parece de otro juego." : $"Solo hay {theirs}, y parecen de otros juegos.");
     }
 
     internal void Open(ModCard card)
@@ -152,7 +185,7 @@ public sealed partial class ModsModel : ObservableObject
         try
         {
             var installer = _hub.ModsOf(_game) ?? throw new ModException("Abre el juego una vez para que sepa dónde está.");
-            var ask = string.Join(" ", await Task.Run(() => installer.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info)));
+            var ask = string.Join(" ", new[] { card.NotFor }.OfType<string>().Concat(await Task.Run(() => installer.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info))));
             if (ask.Length > 0 && ask != card.Asked)
             {
                 card.Asked = ask;
@@ -167,6 +200,7 @@ public sealed partial class ModsModel : ObservableObject
             });
             var skipped = done.Skipped is { Count: > 0 } s ? $" Traía {s.Count} programas que no he copiado." : "";
             _say($"{card.Name} instalado. {card.Info?.AfterInstall}{skipped}".Trim());
+            _wanted = Wanted.Known; // it has been found
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         finally

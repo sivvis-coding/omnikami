@@ -99,7 +99,11 @@ public abstract class PadWindow : Window
 
     private void KeepFocus()
     {
-        if (FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } and InputElement { IsEffectivelyEnabled: true } and not Window) return;
+        if (FocusManager?.GetFocusedElement() is InputElement { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } and not Window and var here)
+        {
+            LastFocus = Center(here); // it may have moved
+            return;
+        }
         var nearest = this.GetVisualDescendants().OfType<Control>()
             .Where(c => c is Button or ListBoxItem or TextBox && c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && c.Bounds.Width > 0)
             .Where(c => c is not Button { TemplatedParent: not null }) // parts of scroll bars and the like
