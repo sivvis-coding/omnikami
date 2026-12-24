@@ -34,7 +34,7 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public bool CanRemove => Installed is not null || Found is not null && !WithVortex;
     public bool CanGiveBack => Away is not null;
     // The name of the download is there because anything with the right files inside passes for the mod.
-    public string State => Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo."
+    public string State => Installed is { Complete: false } ? "Se quedó a medias. Pulsa «Quitar» y, si lo quieres, instálalo otra vez."
         : Installed is { Lost: true } ? "Está donde el juego no lo lee. Quítalo y vuelve a instalarlo."
         : Installed is not null ? "Instalado"
         : WithVortex ? $"{(Found is null ? "Para quitar uno" : "Puesto con Vortex. Para quitarlo")}, {ModInstaller.WithVortex}"
