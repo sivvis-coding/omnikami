@@ -17,6 +17,9 @@ public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Opti
         symptom == Symptom.Blurry ? Goal.Image : Goal.Smoothness,
         advice.Driver is { } driver ? now.Plan.And(driver) : now.Plan, advice.Set ?? new Dictionary<Option, string>());
 
+    /// <summary>The same, without what of the plan of then somebody else has changed since: only what it changes is agreed on.</summary>
+    public Proposal Without(DriverState theirs, GamePlan then) => this with { Plan = Plan.Without(theirs.Where(of => of(Plan.Driver ?? new()) == of(then.Driver ?? new()))) };
+
     /// <summary>How things would be with it.</summary>
     internal Situation On(Situation now) => now with
     {

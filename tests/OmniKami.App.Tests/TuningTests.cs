@@ -654,6 +654,27 @@ public class TuningTests
     }
 
     [AvaloniaFact]
+    public void What_is_turned_off_with_the_question_on_the_screen_is_not_turned_on_by_saying_yes()
+    {
+        using var s = Playing(claude: true);
+        Proposes(s, """{"para":"imagen","ris":"50"}""");
+        Say(s, "Haz algo con esto");
+        Press(s, "Aplicar");
+        Proposes(s, """{"para":"fluidez","limite":"40"}""");
+        Say(s, "Haz algo con esto");
+        Assert.Equal("Al momento: Límite de FPS: 60 → 40", Listed(s));
+        s.Toggle();
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) }; // in the panel of AMD
+        s.Toggle();
+        Press(s, "Aplicar");
+        Assert.Equal((new Setting(true, 40), new Setting(false, 50)), (s.Handheld.Amd.State.Cap!.Value, s.Handheld.Amd.State.Ris!.Value));
+        s.CloseGame();
+        s.Hub.Tick();
+        s.StartGame("Full");
+        Assert.False(s.Handheld.Amd.State.Ris!.Value.On); // nor the next time
+    }
+
+    [AvaloniaFact]
     public void What_was_a_good_idea_is_not_done_if_it_no_longer_is()
     {
         using var s = Playing(claude: true, game: new("own", file => file != "game.json" ? null : """

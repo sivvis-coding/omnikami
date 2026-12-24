@@ -133,10 +133,11 @@ public sealed class GameHub : IDisposable
     public GamePlan PlanOf(KnownGame game) => Still(game, Saved(game.Profile.Id).Plan);
 
     // While the game is open somebody else may have changed the driver, and that is what the player wants now.
-    private GamePlan Still(KnownGame game, GamePlan plan)
+    private GamePlan Still(KnownGame game, GamePlan plan) => plan.Driver is null ? plan : plan.Without(Theirs(game));
+    private DriverState Theirs(KnownGame game)
     {
-        try { return SessionOf(game) is not null && plan.Driver is not null && Handheld.Driver is { } driver ? plan.Without(driver.Theirs(driver.Read())) : plan; }
-        catch (DriverException) { return plan; }
+        try { return SessionOf(game) is not null && Handheld.Driver is { } driver ? driver.Theirs(driver.Read()) : new(); }
+        catch (DriverException) { return new(); }
     }
 
     // The limit picked by hand, for when that is not the one of the next plan.
@@ -192,8 +193,10 @@ public sealed class GameHub : IDisposable
     {
         lock (_lock)
         {
-            var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
-            saved = saved with { Plan = now.Plan };
+            var (saved, session, theirs) = (Saved(game.Profile.Id), SessionOf(game), Theirs(game));
+            // Somebody else may have changed the driver while the player was thinking about it. That stays, unless it is what they have agreed on.
+            (proposal, now) = (proposal.Without(theirs, now.Plan), now with { Plan = now.Plan.Without(theirs) });
+            saved = saved with { Plan = now.Plan, Trial = saved.Trial is { } trial ? trial with { OldPlan = trial.OldPlan.Without(theirs) } : null };
             // Something else that nobody could judge is going to change with it.
             bool mixed = saved is { Later: not null, Trial: null } || saved.Restore && proposal.Set.Count > 0;
             Save(game.Profile.Id, saved with

@@ -260,6 +260,51 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void Taking_back_what_was_agreed_on_leaves_what_the_player_had_put_while_thinking()
+    {
+        using var s = Playing();
+        Agree(s, ("ris", "50"));
+        var now = s.Hub.SituationOf(Full(s.Hub), Assert.Fail);
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(true, 20) }; // with "50 % → 80 %" on the screen
+        var before = s.Hub.Carry(Full(s.Hub), Proposals.Read(new Dictionary<string, string> { ["ris"] = "80" }, now)!, now);
+        Assert.Equal(new Setting(true, 80), s.Handheld.Amd.State.Ris);
+        s.Hub.Return(Full(s.Hub), before);
+        Assert.Equal(new Setting(true, 20), s.Handheld.Amd.State.Ris);
+    }
+
+    [AvaloniaFact]
+    public void What_was_turned_off_while_thinking_does_not_come_back_with_what_has_not_helped()
+    {
+        using var s = Playing();
+        Agree(s, ("ris", "50"));
+        Play(s, 190);
+        var now = s.Hub.SituationOf(Full(s.Hub), Assert.Fail);
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
+        s.Hub.Carry(Full(s.Hub), Proposals.Read(new Dictionary<string, string> { ["para"] = "fluidez", ["limite"] = "40" }, now)!, now);
+        Close(s);
+        s.StartGame("Full"); // OmniKami no longer knows who had turned it off
+        Play(s, 190);
+        s.Hub.TakeBack(Full(s.Hub));
+        Assert.False(s.Handheld.Amd.State.Ris!.Value.On);
+    }
+
+    [AvaloniaFact]
+    public void Two_changes_that_are_judged_together_do_not_forget_what_was_turned_off_in_between()
+    {
+        using var s = Playing();
+        Agree(s, ("ris", "50"));
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("limite", "40"));
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(false, 50) };
+        Agree(s, ("para", "fluidez"), ("rsr", "sí")); // nobody had judged the other one
+        Close(s);
+        s.StartGame("Full");
+        Assert.False(s.Handheld.Amd.State.Ris!.Value.On);
+        s.Hub.TakeBack(Full(s.Hub));
+        Assert.False(s.Handheld.Amd.State.Ris!.Value.On);
+    }
+
+    [AvaloniaFact]
     public void The_automatic_by_hand_does_not_make_theirs_a_limit_that_was_said()
     {
         using var s = Playing();
