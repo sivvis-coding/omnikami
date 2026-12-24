@@ -49,7 +49,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Main files it adds, with their final names: without a folder if they go next to the program, or from a folder that the game has. Used to recognise the download and to detect clashes, so at least one has to be its own and not a DLL that many mods bring. No programs."
+            "description": "Main files it adds, with their final names: without a folder if all of them go next to the program, or all of them from the same folder of the game. Used to recognise the download and to detect clashes, so at least one has to be its own and not a DLL that many mods bring. No programs."
           },
           "rename": {
             "type": "object",
@@ -60,7 +60,7 @@
           },
           "into": {
             "type": "string",
-            "description": "Subfolder of the game where it goes. Leave out for next to the exe."
+            "description": "Folder inside the one of the exe where all of it goes. Leave it out for next to the exe, or when the folders that the mod brings already say where."
           },
           "testedWith": {
             "type": "string",

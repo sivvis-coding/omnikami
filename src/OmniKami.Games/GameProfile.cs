@@ -115,7 +115,7 @@ public sealed record When(LimitedBy? LimitedBy = null, double? RealFpsAtLeast = 
 
 /// <param name="Files">Files it puts in the game folder. Used to tell apart downloads and to spot clashes.</param>
 /// <param name="Rename">Files that must change name when installed: from the name in the download to the name in the game.</param>
-/// <param name="Into">Subfolder of the game where it goes; empty means next to the executable.</param>
+/// <param name="Into">Folder inside the one of the program where all of it goes. Without it, next to the program or where the folders that it brings say.</param>
 /// <param name="Needs">Options that must have a given value for the mod to work.</param>
 public sealed record ModInfo(
     string Id, string Name, string What, string Url, IReadOnlyList<string> Files,
