@@ -80,15 +80,15 @@ public class GameSettingsTests : InFolder
     {
         var s = Make(format, text);
         var had = s.Read();
-        Directory.CreateDirectory(File_ + ".sorakami");
+        Directory.CreateDirectory(File_ + ".omnikami");
         Assert.ThrowsAny<Exception>(() => s.Apply(Set("LIGHT", "60")));
         Assert.False(s.CanRestore); // nothing has changed
-        Directory.Delete(File_ + ".sorakami");
+        Directory.Delete(File_ + ".omnikami");
         s.Apply(Set("LIGHT", "60"));
-        Directory.CreateDirectory(File_ + ".sorakami"); // the disk is full, or somebody has the file open
+        Directory.CreateDirectory(File_ + ".omnikami"); // the disk is full, or somebody has the file open
         Assert.ThrowsAny<Exception>(() => s.Apply(Set("LIGHT", "70")));
         Assert.Equal(had, s.Read(restored: true));
-        Directory.Delete(File_ + ".sorakami");
+        Directory.Delete(File_ + ".omnikami");
         s.Apply(Set("LIGHT", "70")); // it is tried again when the next game is closed
         s.Restore();
         Assert.Equal(text, File.ReadAllText(File_));

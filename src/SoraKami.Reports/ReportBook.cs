@@ -25,8 +25,8 @@ public sealed record Report(string Id, DateTimeOffset When, string Text, IReadOn
     /// <summary>Exactly what is published. GitHub shows the facts as they are, without giving a meaning to any sign.</summary>
     [JsonIgnore] public string Body => $"{Text.Trim()}\n\n```text\n{string.Join('\n', Facts).Replace("```", "'''")}\n```\n\n{Mark}\n";
 
-    /// <summary>Tells this report from any other in the repository. It is not seen there.</summary>
-    internal string Mark => $"<!-- sorakami:{Id} -->";
+    /// <summary>Tells this report from any other in the repository. It is not seen there. With the name that the program had: some were sent like that.</summary>
+    internal string Mark => $"<!-- omnikami:{Id} -->";
 }
 
 /// <summary>What the player has noted, one file each. What says who they are is taken out before keeping it.</summary>

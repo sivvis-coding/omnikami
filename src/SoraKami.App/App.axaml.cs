@@ -61,8 +61,10 @@ public sealed class App : Application
             model.Wanted += () => widget.Afterwards(Open);
             var icon = new TrayIcon { ToolTipText = "SoraKami", Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
             icon.Clicked += (_, _) => Open();
+            bool? light = null;
             Paint();
-            if (PlatformSettings is { } settings) settings.ColorValuesChanged += (_, _) => Paint();
+            // Nobody says when only the taskbar changes.
+            var paint = DispatcherTimer.Run(() => { Paint(); return true; }, TimeSpan.FromSeconds(15));
             TrayIcon.SetIcons(this, [icon]);
             if (Background) model.Library.OpenedAlone(DateTime.Now);
             else window.Show();
@@ -72,12 +74,15 @@ public sealed class App : Application
             if (ShowWidget) DispatcherTimer.RunOnce(widget.Toggle, TimeSpan.FromSeconds(12));
             // Opening the program again brings back the one that is by the clock.
             var again = Again is { } a ? ThreadPool.RegisterWaitForSingleObject(a, (_, _) => onScreen(Open), null, Timeout.Infinite, executeOnlyOnce: false) : null;
-            desktop.Exit += (_, _) => { again?.Unregister(null); icon.Dispose(); stop.Cancel(); summon.Dispose(); };
+            desktop.Exit += (_, _) => { again?.Unregister(null); paint.Dispose(); icon.Dispose(); stop.Cancel(); summon.Dispose(); };
 
             // On a dark taskbar the dark one would not be seen.
             void Paint()
             {
-                using var file = AssetLoader.Open(new($"avares://SoraKami/Assets/{(OperatingSystem.IsWindows() && Taskbar.IsLight() ? "black" : "white")}.ico"));
+                bool now = OperatingSystem.IsWindows() && Taskbar.IsLight();
+                if (now == light) return;
+                light = now;
+                using var file = AssetLoader.Open(new($"avares://SoraKami/Assets/{(now ? "black" : "white")}.ico"));
                 window.Icon = icon.Icon = new(file);
             }
 

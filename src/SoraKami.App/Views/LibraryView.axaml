@@ -27,7 +27,7 @@
                 <!-- Its picture, or its initial if there is none. -->
                 <Grid RowDefinitions="112,*">
                   <Border Background="{Binding Name, Converter={x:Static v:Cover.Of}}" CornerRadius="7,7,0,0" ClipToBounds="True"><Panel>
-                    <TextBlock Classes="big" Foreground="White" FontSize="52" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="big" Foreground="{StaticResource OnCover}" FontSize="52" Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Image Source="{Binding Picture^}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                     <Border Classes="badge" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding Open}"><TextBlock Text="Abierto ahora" /></Border>
                   </Panel></Border>

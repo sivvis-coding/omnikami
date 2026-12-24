@@ -75,7 +75,7 @@ public sealed class ReportBookTests : InFolder
     public void Nothing_in_the_facts_is_read_as_a_sign_by_GitHub()
     {
         var body = new Report("1", default, "No va.", ["Juego: ``` @alguien #1"]).Body;
-        Assert.Equal("No va.\n\n```text\nJuego: ''' @alguien #1\n```\n\n<!-- sorakami:1 -->\n", body);
+        Assert.Equal("No va.\n\n```text\nJuego: ''' @alguien #1\n```\n\n<!-- omnikami:1 -->\n", body);
     }
 
     [Fact]

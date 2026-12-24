@@ -22,6 +22,8 @@
       <BoxShadows x:Key="Halo">0 0 0 5 #FFFFFF, 0 0 0 2 #1C2128</BoxShadows>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
+  <!-- The initial of a game that has no picture. What is behind is as dark by day as by night: see Cover. -->
+  <SolidColorBrush x:Key="OnCover" Color="#FFFFFF" />
   <!-- The buttons of the console: black with a coloured letter, always. -->
   <SolidColorBrush x:Key="Pad" Color="#15181D" /><SolidColorBrush x:Key="OnPad" Color="#FFFFFF" /><SolidColorBrush x:Key="PadA" Color="#7BE37B" /><SolidColorBrush x:Key="PadB" Color="#FF8278" /><SolidColorBrush x:Key="PadY" Color="#FFD84D" />
   <!-- Those of Windows 11. The one that travels inside is for wherever they are missing. -->

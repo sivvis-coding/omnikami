@@ -11,7 +11,7 @@ public sealed class SafeFileTests : InFolder
         using (File.OpenRead(path)) // Windows does not let it be replaced meanwhile
         {
             writing = Task.Factory.StartNew(() => SafeFile.Write(path, new[] { 2 }), TaskCreationOptions.LongRunning);
-            Assert.True(SpinWait.SpinUntil(() => writing.IsCompleted || File.Exists(path + ".sorakami"), 20_000));
+            Assert.True(SpinWait.SpinUntil(() => writing.IsCompleted || File.Exists(path + ".omnikami"), 20_000));
             Thread.Sleep(60); // here and not awaited: on a busy machine that would let go of it much later
         }
         await writing;

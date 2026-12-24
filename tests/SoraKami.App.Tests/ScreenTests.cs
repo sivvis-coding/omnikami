@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using SoraKami.App.Models;
+using SoraKami.App.Views;
 using SoraKami.Performance;
 using SoraKami.Trophies;
 using SoraKami.Windows;
@@ -496,6 +497,23 @@ public class ScreenTests
         Assert.Equal("other", s.Game.Name);
         s.Hub.Tick();
         Assert.Equal("other", s.Hub.Active!.Profile.Name);
+    }
+
+    [AvaloniaFact]
+    public void With_another_limit_nothing_is_left_of_what_was_measured()
+    {
+        using var s = new Stage();
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60, Auto: false));
+        s.StartGame("Full");
+        s.ShowWidget();
+        foreach (var f in s.Handheld.Play(28)) s.Hub.Session!.Add(f);
+        s.Settle();
+        var graph = s.Window!.GetVisualDescendants().OfType<Graph>().Single();
+        Assert.True(graph.IsEffectivelyVisible);
+        Assert.Equal(Mood.Startled, s.Widget.Game!.Performance.Mood); // 48 is not 60
+        s.Widget.Game.Performance.PickCommand.Execute("40");
+        s.Settle();
+        Assert.Equal((false, null, false), (s.Widget.Game.Performance.HasNumbers, s.Widget.Game.Performance.Average, graph.IsEffectivelyVisible));
     }
 
     [AvaloniaFact]

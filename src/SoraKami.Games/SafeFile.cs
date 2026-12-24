@@ -8,9 +8,10 @@ namespace SoraKami.Games;
 /// </summary>
 public static class SafeFile
 {
-    /// <summary>Name of a file while it is being written.</summary>
-    public static string Draft(string path) => path + ".sorakami";
-    public static bool IsDraft(string path) => path.EndsWith(".sorakami", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Name of a file while it is being written. The program was called OmniKami: what it left half done has to be recognised by this one.</summary>
+    public static string Draft(string path) => path + HalfWritten;
+    private const string HalfWritten = ".omnikami";
+    public static bool IsDraft(string path) => path.EndsWith(HalfWritten, StringComparison.OrdinalIgnoreCase);
 
     public static void Write(string path, byte[] content)
     {

@@ -153,7 +153,7 @@ public class ModInstallerTests : InFolder
         Write("game/data/z.bin", "original too");
         var before = Snapshot();
         // Nobody can write that one, neither to put the mod nor to put it back.
-        Directory.CreateDirectory(Path.Combine(Game, $"{file}.sorakami"));
+        Directory.CreateDirectory(Path.Combine(Game, $"{file}.omnikami"));
         Assert.StartsWith("No he podido copiar el mod y lo he dejado todo como estaba.", Assert.Throws<ModException>(() => Put("X", "data/a.bin", "data/z.bin", "new.dll")).Message);
         Assert.Equal(before, Snapshot());
         Assert.Empty(_mods.Installed());
@@ -174,7 +174,7 @@ public class ModInstallerTests : InFolder
         File.WriteAllText(record, File.ReadAllText(record).Replace("\"Complete\":true", "\"Complete\":false").Replace("\"Whole\":true", $"\"Whole\":{(whole ? "true" : "false")}"));
         if (!whole) Write("game/data/a.bin", "mod");
         File.Delete(Path.Combine(Game, "sub", "fix.dll"));
-        Write("game/sub/fix.dll.sorakami", "lib");
+        Write("game/sub/fix.dll.omnikami", "lib");
 
         Assert.False(_mods.Installed().Single().Complete);
         Assert.Empty(_mods.Uninstall(mod.Id));
@@ -200,7 +200,7 @@ public class ModInstallerTests : InFolder
     {
         Write("m/data/a.bin", "modded");
         var mod = _mods.Install("X", Unpacked("m"));
-        Write("game/data/a.bin.sorakami", "orig"); // the battery died while it was coming out
+        Write("game/data/a.bin.omnikami", "orig"); // the battery died while it was coming out
         Write("game/data/a.bin", "updated by Steam");
         Assert.Single(_mods.Uninstall(mod.Id));
         Assert.Equal(["a.bin"], Directory.GetFiles(Path.Combine(Game, "data")).Select(f => Path.GetFileName(f)));
@@ -212,7 +212,7 @@ public class ModInstallerTests : InFolder
         Write("game/a.bin", "original too");
         var before = Snapshot();
         var mod = Put("X", "a.bin", "data/a.bin", "new.dll");
-        var inUse = Directory.CreateDirectory(Path.Combine(Game, "a.bin.sorakami")); // nobody can write that one
+        var inUse = Directory.CreateDirectory(Path.Combine(Game, "a.bin.omnikami")); // nobody can write that one
         Assert.StartsWith("Se ha quedado a medias.", Assert.Throws<ModException>(() => _mods.Uninstall(mod.Id)).Message);
         Assert.False(_mods.Installed().Single().Complete);
         // It went in before the others, so it is the last one out. Any other way there might be no room for all of them.
@@ -231,7 +231,7 @@ public class ModInstallerTests : InFolder
         Write("m/new/b.dll", "mod");
         Directory.CreateDirectory(Path.Combine(Game, "new", "b.dll")); // that one cannot go in, and it takes a second to give up
         var installing = Task.Run(() => _mods.Install("X", Unpacked("m")));
-        while (!File.Exists(Path.Combine(Game, "new", "b.dll.sorakami"))) await Task.Delay(1);
+        while (!File.Exists(Path.Combine(Game, "new", "b.dll.omnikami"))) await Task.Delay(1);
         for (bool there = true; there; there = Directory.Exists(Game))
             try { Directory.Move(Game, card); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // Windows does not let it go while that file is open
         Assert.StartsWith("Se ha quedado a medias.", (await Assert.ThrowsAsync<ModException>(() => installing)).Message);
@@ -272,7 +272,7 @@ public class ModInstallerTests : InFolder
         Write("m/data/a.bin", "mod");
         var (before, mod) = (Snapshot(), In("game").Install("X", Unpacked("m")));
         File.Delete(Path.Combine(Game, "data", "a.bin"));
-        Write("game/data/a.bin.sorakami", "orig"); // all that there is of it
+        Write("game/data/a.bin.omnikami", "orig"); // all that there is of it
         Directory.Move(Game, Path.Combine(_root, "moved"));
         Assert.Empty(In("moved").Uninstall(mod.Id));
         Directory.Move(Path.Combine(_root, "moved"), Game);

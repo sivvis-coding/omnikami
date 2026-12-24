@@ -26,8 +26,8 @@ internal static class EntryPoint
         App.ShowWidget = args.Contains("--widget");
         if (App.Demo || !OperatingSystem.IsWindows()) return Run(args);
 
-        // Two copies would fight over the driver. The second one calls the first and leaves.
-        using var again = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SoraKami.Again", out bool first);
+        // Two copies would fight over the driver. The second one calls the first and leaves, also when that one is still called OmniKami.
+        using var again = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OmniKami.Again", out bool first);
         if (!first) { FrontWindow.LetOthers(); again.Set(); return 0; }
         App.Again = again;
         return Run(args);

@@ -95,8 +95,18 @@ public sealed class WindowsHandheld : IHandheld
     internal static string Home(string place)
     {
         string home = Path.Combine(place, "SoraKami"), before = Path.Combine(place, "OmniKami");
-        if (Directory.Exists(home) || !Directory.Exists(before)) return home;
-        try { Directory.Move(before, home); return home; }
+        if (!Directory.Exists(before) || File.Exists(Path.Combine(home, "games.json"))) return home;
+        try
+        {
+            // The player may have put something there already. The old one is always whole: if this stops half way, it is the one used.
+            if (Directory.Exists(home))
+            {
+                foreach (var put in Directory.GetFileSystemEntries(home)) Directory.Move(put, Path.Combine(before, Path.GetFileName(put)));
+                Directory.Delete(home);
+            }
+            Directory.Move(before, home);
+            return home;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return before; }
     }
 

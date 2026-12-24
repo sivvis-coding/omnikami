@@ -28,6 +28,26 @@ public class HomeTests : InFolder
     }
 
     [Fact]
+    public void What_the_player_has_put_there_does_not_hide_what_was_kept()
+    {
+        foreach (var file in new[] { Path.Combine(Before, "games.json"), Path.Combine(Home, "games", "mine", "game.json"), Path.Combine(Home, "nexus-key.txt") })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "x");
+        }
+        Assert.Equal(Home, WindowsHandheld.Home(_root));
+        foreach (var file in new[] { "games.json", "games/mine/game.json", "nexus-key.txt" }) Assert.True(File.Exists(Path.Combine(Home, file)), file);
+    }
+
+    [Fact]
+    public void What_is_twice_is_not_written_over()
+    {
+        foreach (var folder in new[] { Before, Home }) File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "games")).FullName, "a.json"), folder);
+        Assert.Equal(Before, WindowsHandheld.Home(_root));
+        foreach (var folder in new[] { Before, Home }) Assert.Equal(folder, File.ReadAllText(Path.Combine(folder, "games", "a.json")));
+    }
+
+    [Fact]
     public void While_Windows_does_not_let_go_of_it_it_is_used_where_it_is()
     {
         if (!OperatingSystem.IsWindows()) return; // the others let it be moved

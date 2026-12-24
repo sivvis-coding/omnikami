@@ -256,7 +256,7 @@ public class FoundModsTests : InFolder
     [Fact]
     public void Nothing_of_what_is_taken_out_is_lost()
     {
-        Write($"{Program}/ue4ss/UE4SS.dll", $"{Program}/ue4ss/Mods/One/notes.sorakami"); // as the files that are half written
+        Write($"{Program}/ue4ss/UE4SS.dll", $"{Program}/ue4ss/Mods/One/notes.omnikami"); // as the files that are half written
         var before = Snapshot();
         _mods.TakeOut(Get("UE4SS"));
         _mods.GiveBack(_mods.Away().Single().Id);

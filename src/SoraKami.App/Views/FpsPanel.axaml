@@ -10,8 +10,10 @@
         </Panel>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
           <StackPanel Spacing="2"><TextBlock Classes="title" FontSize="20" Text="{Binding Headline}" /><TextBlock Text="{Binding Detail}" /></StackPanel>
-          <v:Graph Height="44" Values="{Binding Recent}" Target="{Binding Wanted}" IsVisible="{Binding Recent.Count}" />
-          <TextBlock Classes="note" Text="{Binding CapText}" IsVisible="{Binding HasNumbers}" />
+          <StackPanel Spacing="10" IsVisible="{Binding HasNumbers}">
+            <v:Graph Height="44" Values="{Binding Recent}" Target="{Binding Wanted}" IsVisible="{Binding Recent.Count}" />
+            <TextBlock Classes="note" Text="{Binding CapText}" />
+          </StackPanel>
         </StackPanel>
       </Grid>
     </Border>

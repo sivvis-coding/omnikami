@@ -507,7 +507,7 @@ public class HubTests
     {
         using var s = Playing();
         var (saved, driver) = (s.Hub.Saved("full"), s.Handheld.Amd.State);
-        var full = Directory.CreateDirectory(Path.Combine(s.Handheld.DataFolder, "games.json.sorakami")); // as if the disk were
+        var full = Directory.CreateDirectory(Path.Combine(s.Handheld.DataFolder, "games.json.omnikami")); // as if the disk were
         Assert.True(Trouble.Expected(Assert.ThrowsAny<Exception>(() => Agree(s, ("limite", "40"), ("motionBlur", "0")))));
         Assert.Equal((saved, driver), (s.Hub.Saved("full"), s.Handheld.Amd.State));
         full.Delete();
