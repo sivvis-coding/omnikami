@@ -36,9 +36,11 @@ public class DiagnosisTests : InFolder
     [Theory, InlineData("32.0.1", "100"), InlineData("?", "100"), InlineData("32.0.1", null)] // or nobody could read it
     public void Does_not_invent_a_cause(string driver, string? build)
     {
-        var v = Diagnosis.Explain(Play(9, 30, Good with { GpuDriver = driver, GameBuild = build }), GoodDays);
+        var read = Good with { GpuDriver = driver, GameBuild = build };
+        var v = Diagnosis.Explain(Play(9, 30, read), GoodDays);
         Assert.Empty(v.Differences);
         Assert.Contains("No veo nada distinto", v.Summary);
+        Assert.Empty(Diagnosis.Explain(Play(9, 30), [.. GoodDays.Select(d => d with { Conditions = read })]).Differences); // then, or now
     }
 
     [Fact]

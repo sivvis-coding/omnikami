@@ -84,7 +84,7 @@ public sealed class GameSession
             _windows.Clear();
             _back |= back;
             Apply(plan.Driver ?? new(), _back);
-            try { _scaled = _driver?.Read().Scales == true; }
+            try { _scaled = _driver?.Read().Rsr?.On ?? _scaled; }
             catch (DriverException) { } // the next look will tell
             Tell(same ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
         }
@@ -148,7 +148,11 @@ public sealed class GameSession
         try
         {
             var now = _conditions();
-            if (_machine is { } then && Diagnosis.Apart(now, then) is not null) _again++;
+            if (_machine is { } then)
+            {
+                if (Diagnosis.Apart(now, then) is not null) _again++;
+                now = now with { Driver = now.Driver.Or(then.Driver) }; // what the driver does not let us read is as it was, as far as we know
+            }
             (_machine, _scaled) = (now, now.Driver.Scales);
             if (_driver is not null) _still = _plan.Without(_driver.Theirs(now.Driver));
         }

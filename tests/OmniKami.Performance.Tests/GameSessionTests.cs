@@ -90,6 +90,38 @@ public class GameSessionTests : InFolder
         Assert.Equal(60, s.WithThis.AvgFps, 0); // and what was measured with the other one does not count
     }
 
+    [Theory, InlineData(6), InlineData(0)]
+    public void Going_back_to_when_another_program_had_the_limit_gives_it_back(double seconds)
+    {
+        var s = Session(new(60));
+        _amd.Now = _amd.Now with { Cap = new(true, 90) };
+        Play(s, 80, seconds);
+        Limited(40, 40, ours: true, limit: false);
+        Limited(30, 30, ours: true, limit: false);
+        Limited(40, 40, ours: true, limit: false, back: true); // step by step
+        Limited(60, 90, ours: false, limit: false, back: true);
+
+        Limited(40, 40, ours: true, limit: false);
+        Limited(60, 60, ours: true, limit: false); // somebody has now said yes to this one
+        Limited(30, 30, ours: true, limit: false);
+        Limited(60, 60, ours: true, limit: false, back: true);
+
+        _amd.Now = _amd.Now with { Cap = new(true, 90) };
+        Limited(60, 60, ours: true, limit: true); // or has asked for it
+        Limited(40, 40, ours: true, limit: false);
+        Limited(60, 60, ours: true, limit: false, back: true);
+
+        Limited(40, 40, ours: true, limit: false);
+        _amd.Now = _amd.Now with { Cap = new(true, 70) }; // the last one to touch it is another program
+        Limited(60, 70, ours: false, limit: false, back: true);
+
+        void Limited(int plan, int now, bool ours, bool limit, bool back = false)
+        {
+            s.SetPlan(new(plan), limit, back);
+            Assert.Equal((new Setting(true, now), ours), (_amd.Now.Cap!.Value, s.Limits));
+        }
+    }
+
     [Fact]
     public void What_is_measured_after_a_change_is_not_mixed_with_what_came_before()
     {
@@ -156,6 +188,10 @@ public class GameSessionTests : InFolder
         Assert.Single(s.Lately()!.Minutes);
         _amd.Deaf = true;
         Assert.Single(s.Lately()!.Minutes); // as far as anybody knows, nothing has changed
+        _amd.Deaf = false;
+        _amd.Dying = () => _amd.Deaf = true; // it does it, and then it says nothing
+        s.SetPlan(Sharp, limit: false);
+        Assert.Equal((null, 50), (s.Failed, _amd.Now.Ris!.Value.Value));
     }
 
     [Fact]
@@ -295,8 +331,13 @@ public class GameSessionTests : InFolder
         Assert.Empty(s.Lately()!.Minutes);
         Play(s, 58, 70);
         Assert.Equal(58, Assert.Single(s.Lately()!.Minutes).AvgFps, 0);
+        _amd.Now = _amd.Now with { Rsr = null }; // it cannot be read for a while
+        s.SetPlan(new(60, false, new(Ris: new(true, 80))), limit: false);
+        s.SetPlan(Sharp with { Auto = false }, limit: false, back: true);
+        Play(s, 58, 120);
+        Assert.Equal((3, 58, true), (s.Lately()!.Minutes.Count, Math.Round(s.Lately()!.Minutes[^1].AvgFps), s.Lately()!.Conditions.Driver.Rsr!.Value.On));
         _amd.Now = _amd.Now with { Rsr = new(false, 80) };
-        Assert.Equal(2, s.Lately()!.Minutes.Count);
+        Assert.Equal((2, 50, false), (s.Lately()!.Minutes.Count, Math.Round(s.Lately()!.Minutes[^1].AvgFps), s.Lately()!.Conditions.Driver.Rsr!.Value.On));
         s.SetPlan(new(60, false, new(Rsr: new(true, 80))), limit: false); // and if it was asked for here, it counts from the first moment
         Play(s, 58, 65);
         Assert.Single(s.Lately()!.Minutes);
@@ -372,8 +413,9 @@ public class GameSessionTests : InFolder
         Assert.Equal(before, _amd.Now);
     }
 
-    [Theory, InlineData(false), InlineData(true)] // before the driver has done it, or after
-    public void Dying_in_the_middle_of_a_second_change_does_not_lose_the_way_back(bool done)
+    [Theory] // before the driver has done it, or after
+    [InlineData(false, false)] [InlineData(true, false)] [InlineData(false, true)] [InlineData(true, true)]
+    public void Dying_in_the_middle_of_a_second_change_does_not_lose_the_way_back(bool done, bool notAtOnce)
     {
         var before = _amd.Now;
         var guard = Guard();
@@ -381,8 +423,40 @@ public class GameSessionTests : InFolder
         _amd.Dying = () => { if (done) _amd.Now = _amd.Now with { Cap = new(true, 40) }; throw new InvalidOperationException("the power goes off"); };
         Assert.Throws<InvalidOperationException>(() => guard.Write(new(new(true, 40))));
         _amd.Dying = () => { };
+        if (notAtOnce)
+        {
+            Guard().Write(new()); // the game is still open
+            _amd.HideCap = true;
+            Assert.False(Guard().Restore());
+            _amd.HideCap = false;
+        }
         Assert.True(Guard().Restore()); // the app opens again
         Assert.Equal(before, _amd.Now);
+    }
+
+    [Fact]
+    public void Nor_does_a_driver_that_refuses_and_then_says_nothing()
+    {
+        var (before, guard) = (_amd.Now, Guard());
+        guard.Write(new(new(true, 60)));
+        _amd.Dying = () => { _amd.Deaf = true; throw new DriverException("no"); };
+        Assert.Throws<DriverException>(() => guard.Write(new(new(true, 40))));
+        (_amd.Dying, _amd.Deaf) = (() => { }, false);
+        Assert.True(guard.Restore());
+        Assert.Equal(before, _amd.Now);
+    }
+
+    [Fact]
+    public void What_somebody_else_puts_after_the_driver_has_refused_is_theirs_although_it_was_so_before()
+    {
+        var guard = Guard();
+        guard.Write(new(new(true, 60)));
+        _amd.Halfway = true; // it takes the limit and nothing else
+        Assert.Throws<DriverException>(() => guard.Write(new(new(true, 40), new(true, 80))));
+        _amd.Halfway = false;
+        _amd.Now = _amd.Now with { Cap = new(true, 60) };
+        Assert.True(guard.Restore());
+        Assert.Equal(new Setting(true, 60), _amd.Now.Cap);
     }
 
     [Fact]

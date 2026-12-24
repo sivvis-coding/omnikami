@@ -79,9 +79,15 @@ public class GameSettingsTests : InFolder
     public void A_change_that_could_not_be_written_does_not_lose_what_the_player_had(SettingsFormat format, string text)
     {
         var s = Make(format, text);
+        var had = s.Read();
+        Directory.CreateDirectory(File_ + ".omnikami");
+        Assert.ThrowsAny<Exception>(() => s.Apply(Set("LIGHT", "60")));
+        Assert.False(s.CanRestore); // nothing has changed
+        Directory.Delete(File_ + ".omnikami");
         s.Apply(Set("LIGHT", "60"));
         Directory.CreateDirectory(File_ + ".omnikami"); // the disk is full, or somebody has the file open
         Assert.ThrowsAny<Exception>(() => s.Apply(Set("LIGHT", "70")));
+        Assert.Equal(had, s.Read(restored: true));
         Directory.Delete(File_ + ".omnikami");
         s.Apply(Set("LIGHT", "70")); // it is tried again when the next game is closed
         s.Restore();
@@ -170,6 +176,7 @@ public class GameSettingsTests : InFolder
     [InlineData("%DOCUMENTS%/My Games/Game/config.xml", "My Games/Game/config.xml")]
     [InlineData("%LOCALAPPDATA%/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json", "Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json")]
     [InlineData("%LOCALAPPDATA%\\packages\\Other.Program\\LocalState\\a\\settings.json", "Other.Program/…/settings.json")]
+    [InlineData("%LOCALAPPDATA%/Programs/Other Program/resources/app/settings.json", "Other Program/…/settings.json")]
     public void Says_whose_file_it_is(string written, string told) =>
         Assert.Equal(told, new GameSettings(new(written, SettingsFormat.Ini, new Dictionary<Option, OptionMap>()), File_, _root, () => false).Where);
 
