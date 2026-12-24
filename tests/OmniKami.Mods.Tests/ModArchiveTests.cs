@@ -79,6 +79,25 @@ public class ModArchiveTests : InFolder
     public void A_name_that_Windows_would_change_is_refused(string name) =>
         Assert.Contains("nombre no permitido", Assert.Throws<ModException>(() => ModArchive.List(Zip("a.zip", (name, "x")))).Message);
 
+    [Theory]
+    [InlineData("data", "Data/x.dll")]
+    [InlineData("a/b/x.dll", "a/b")]
+    public void A_file_that_is_also_a_folder_is_refused_before_copying_anything(string one, string other)
+    {
+        var path = Zip("a.zip", ("fix.ini", ""), (one, "x"), (other, "x"));
+        Assert.Contains("a la vez", Assert.Throws<ModException>(() => ModArchive.List(path)).Message);
+        Assert.Contains("a la vez", Assert.Throws<ModException>(() => ModArchive.Extract(path, Out)).Message);
+        Assert.Empty(Directory.GetFileSystemEntries(Out));
+    }
+
+    [Fact]
+    public void Names_that_no_game_could_open_are_refused_before_going_through_their_folders()
+    {
+        var path = Zip("a.zip", [.. Enumerable.Range(0, 5).Select(i => ($"{i}/" + string.Concat(Enumerable.Repeat("a/", 30_000)) + "x_P.pak", "x"))]);
+        Assert.Contains("demasiado largo", Assert.Throws<ModException>(() => ModArchive.List(path)).Message);
+        Assert.Single(ModArchive.List(Zip("b.zip", (new string('a', 200) + "/x.dll", "x"))));
+    }
+
     [Fact]
     public void A_damaged_download_is_explained()
     {

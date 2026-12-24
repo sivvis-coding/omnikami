@@ -10,6 +10,7 @@ public static class ModArchive
     public static readonly string[] Extensions = [".zip", ".7z", ".rar"];
     private const long MaxBytes = 4L << 30; // more than any graphics mod, less than what would fill the disk
     private const int MaxFiles = 20_000;
+    private const int LongestName = 260; // what most programs can open, with the folder of the game and all
 
     public static bool IsArchive(string path) => Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
@@ -39,11 +40,15 @@ public static class ModArchive
 
     private const string TooBig = "El archivo es demasiado grande para ser un mod.";
 
-    // Stops counting as soon as there are too many: an archive can claim to have millions.
+    // Stops counting as soon as there are too many: an archive can claim to have millions. And no disk could have a file that is also a folder.
     private static IArchiveEntry[] Few(IArchive a)
     {
         var some = a.Entries.Take(MaxFiles + 1).ToArray();
-        return some.Length > MaxFiles ? throw new ModException(TooBig) : [.. some.Where(e => !e.IsDirectory)];
+        if (some.Length > MaxFiles) throw new ModException(TooBig);
+        IArchiveEntry[] files = [.. some.Where(e => !e.IsDirectory)];
+        string[] names = [.. files.Select(e => Clean(e.Key ?? ""))];
+        var folders = names.SelectMany(n => Folders.Steps(Folders.Of(n)).Skip(1)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return names.FirstOrDefault(folders.Contains) is { } both ? throw new ModException($"El archivo trae «{both}» como fichero y como carpeta a la vez. No lo instalo.") : files;
     }
 
     /// <summary>Unpacks into an empty folder what is for the game. Refuses links, encrypted files and anything that would land outside.</summary>
@@ -102,6 +107,7 @@ public static class ModArchive
     // Empty and "." steps mean nothing, and Windows changes some names ("a.exe::$DATA" is "a.exe"): what is checked must be what ends up on the disk.
     private static string Clean(string key)
     {
+        if (key.Length > LongestName) throw new ModException($"El archivo trae un nombre demasiado largo ({key[..40]}…). No lo instalo.");
         var steps = key.Replace('\\', '/').Split('/').Where(s => s is not ("" or ".")).ToArray();
         return steps.All(s => s == ".." || (SafePath.IsOrdinary(s) && !s.Contains(':'))) ? string.Join('/', steps) : throw new ModException($"El archivo trae un nombre no permitido ({key}). No lo instalo.");
     }

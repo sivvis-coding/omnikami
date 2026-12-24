@@ -626,7 +626,7 @@ public class ModInstallerTests : InFolder
         var before = Snapshot();
         string[] notes = ["README.txt", "x/Read me first.txt", "LÉEME.txt", "readme", "readme.html", "License.txt", "LICENCE", "Changelog.txt", "change log v2.txt", "credits.txt", "Install instructions.txt", "INSTRUCCIONES.txt",
             "how to install.txt", "EXTRACT_TO_GAME_FOLDER", "!! README_EXTRACT ALL FILES TO GAME FOLDER !!.txt", "notes.md", "Guide.pdf", "Nexus.url", "modinfo.ini", "Preview.png", "screenshot_2.jpg"];
-        string[] own = ["fix.asi", "fix.ini", "enabled.txt", "mods.txt", "textures/wall.png", "ui/item_preview.png", "ui/install.html", "readme/a.dat", "info.ini"];
+        string[] own = ["fix.asi", "fix.ini", "enabled.txt", "mods.txt", "textures/wall.png", "ui/item_preview.png", "ui/install.html", "x/readme/a.dat", "info.ini"];
         string[] Of(int mod) => [.. own.Select(f => f.Replace(".", $"{mod}."))];
         PutArchive("One", [.. notes, .. Of(1)]);
         PutArchive("Two", [.. notes, .. Of(2)]); // no two mods with a readme could be together
