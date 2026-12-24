@@ -74,6 +74,10 @@ dotnet run --project src/OmniKami.App -- --demo
 
 It is a modular monolith: one program made of modules that cannot reach into each other, and tests that make sure of it. [`AGENTS.md`](AGENTS.md) is the map.
 
+## Contribute
+
+Anybody can. Adding a game is the easiest way in, and it needs no code: [`CONTRIBUTING.md`](CONTRIBUTING.md) says how.
+
 ## Thanks
 
 [PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [Silero](https://github.com/snakers4/silero-vad) understand speech, thanks to [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [Whisper.net](https://github.com/sandrohanea/whisper.net). Typefaces: Zen Dots, Chakra Petch, M PLUS 1 and DSEG. All of it, with its licences, in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
