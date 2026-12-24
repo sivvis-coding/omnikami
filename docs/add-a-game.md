@@ -50,7 +50,6 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
 - **Common names** (`renderScale`, `shadows`, `upscaler`…) are the ones listed in [`schemas/game.schema.json`](../schemas/game.schema.json), each with its meaning. Map only those the game has.
 - **Values** go exactly as the game writes them in its file, from lowest to highest, always as text. The player reads the usual words in Spanish (`LOW`, `MEDIUM`, `VERY_HIGH`…, also after a prefix that all of them share) and any other as it is.
 - **`off`** is the value that turns an option off, and the player reads "no": write it whenever there is one. **`on`** is the one that turns it on, or the best of them.
-- **Claude can propose** those values too, except for `preset`, `displayMode`, `hdr`, `frameCap` and `dynamicFps`. Of an option with `on` and `off`, only those two: the others may be for another graphics card. `frameGeneration` without `on` can only be turned off.
 - OmniKami only changes keys that already exist in the player's file. It never adds new ones.
 - **Keys** in an INI are `Section/Key`, and the last slash separates them: `/Script/MyGame.MySettings/bUseVSync` is right. Values packed inside another one, like `(bBlur=False,Grain=0)`, cannot be reached: explain those in a recipe instead.
 - `%GAME%` is the folder of the exe. `..` is not allowed, nor are empty folder names or ones that end in a dot or a space.

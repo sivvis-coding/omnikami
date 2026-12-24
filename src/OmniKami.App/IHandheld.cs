@@ -1,4 +1,3 @@
-using OmniKami.Assistant;
 using OmniKami.Mods;
 using OmniKami.Performance;
 using OmniKami.Reports;
@@ -59,8 +58,6 @@ public interface IHandheld : IDisposable
     /// <param name="voice">Null for the first one.</param>
     IMouth OpenMouth(string? voice);
     ISpeaker Speaker { get; }
-    /// <inheritdoc cref="RunClaude"/>
-    Task<(int Code, string Error)>? Claude(IReadOnlyList<string> arguments, Task<string> input, Action<string> line, CancellationToken stop);
     /// <inheritdoc cref="RunGitHub"/>
     Task<(int Code, string Output, string Error)>? GitHub(IReadOnlyList<string> arguments, string input);
 }
@@ -140,18 +137,6 @@ public sealed class WindowsHandheld : IHandheld
     public IReadOnlyList<string> Voices() => WindowsMouth.Voices();
     public IMouth OpenMouth(string? voice) => new WindowsMouth(voice);
     public ISpeaker Speaker { get; } = new Speaker();
-
-    public Task<(int Code, string Error)>? Claude(IReadOnlyList<string> arguments, Task<string> input, Action<string> line, CancellationToken stop)
-    {
-        // It may not be in the PATH: the installer of its maker leaves it in one place, and winget in another.
-        string Under(Environment.SpecialFolder folder, string path) => Path.Combine(Environment.GetFolderPath(folder), path);
-        var packages = Under(Environment.SpecialFolder.LocalApplicationData, @"Microsoft\WinGet\Packages");
-        IEnumerable<string> winget = Directory.Exists(packages) ? Directory.EnumerateDirectories(packages, "Anthropic.ClaudeCode_*") : [];
-        if (Tool.Find("claude.exe", [Under(Environment.SpecialFolder.UserProfile, @".local\bin"), .. winget]) is not { } claude) return null;
-        // In a folder with nothing in it, so there is nothing around for it to read. Away from the screen, because Windows may want to
-        // look at the program before starting it.
-        return Task.Run(() => Tool.Follow(claude, arguments, Path.Combine(DataFolder, "claude"), input, line, stop, Assistant.Claude.Quietly), stop);
-    }
 
     public Task<(int Code, string Output, string Error)>? GitHub(IReadOnlyList<string> arguments, string input) =>
         Tool.Find("gh.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI")) is { } gh

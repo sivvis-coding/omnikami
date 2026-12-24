@@ -522,14 +522,8 @@ public class ScreenTests
         Assert.Equal("Hablar", s.Widget.Assistant.Main.Text);
         WalkEverywhere(s, () => { });
         AllInside(s, "Voz");
-        s.Press(Pad.RB, Pad.LB, Pad.Down, Pad.Right, Pad.A);
-        Assert.Equal("Activar", s.Widget.Assistant.Main.Text);
-        WalkEverywhere(s, () => { });
-        AllInside(s, "Activar");
         s.Press(Pad.B);
-        Assert.Equal((true, "Hablar"), (s.Window!.IsVisible, s.Widget.Assistant.Main.Text));
-        s.Press(Pad.B);
-        Assert.False(s.Window.IsVisible);
+        Assert.False(s.Window!.IsVisible);
     }
 
     [AvaloniaFact]

@@ -14,16 +14,14 @@ namespace OmniKami.App.Models;
 /// <param name="speak">The button to say something.</param>
 public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> tell, Choice speak)
 {
-    /// <param name="alone">There is nobody else to ask unless the player decides to.</param>
-    /// <param name="claude">The button to ask Claude for the same, given what the player has already seen.</param>
-    /// <returns>Null if it is for somebody who understands it better.</returns>
-    public Page? Obey(KnownGame game, string words, bool alone, Func<string?, Choice> claude)
+    /// <returns>Null if it is something else.</returns>
+    public Page? Obey(KnownGame game, string words)
     {
         var title = $"«{words}»";
         return Orders.Understand(words) switch
         {
             Order.Cap { Fps: var fps } => Limit(game, title, fps),
-            Order.Help { Symptom: var symptom } => Help(game, title, symptom, alone, claude),
+            Order.Help { Symptom: var symptom } => Help(game, title, symptom),
             Order.Undo when !hub.CanUndo(game) => new(title, "No he cambiado nada en este juego.", speak),
             Order.Undo => new(title, $"¿Dejo {game.Profile.Name} como estaba antes de mis cambios? Vuelven el límite, el driver y sus gráficos. Los mods se quedan.",
                 To(game, "Deshacer todo", () => Done(title, hub.Undo(game))), Right: No, Stands: Stands(game)),
@@ -43,10 +41,6 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
         var file = later.Count > 0 ? hub.SettingsOf(game)?.Where : null;
         return [.. new Changes[] { new("Al momento", string.Join('\n', atOnce)), new($"Al cerrar el juego, en {file}", string.Join('\n', later)) }.Where(c => c.What.Length > 0)];
     }
-
-    /// <summary>What Claude is going to propose, for the game as it is now.</summary>
-    /// <param name="game">Null if none is open.</param>
-    public Offer Offer(KnownGame? game) => new(hub, this, say, game);
 
     /// <summary>Whether the last change has helped, and whether that is sure. Null while it cannot be told.</summary>
     public (Page Page, bool Sure)? Verdict(KnownGame game)
@@ -74,22 +68,21 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
     }
 
     /// <summary>One idea at a time, so that the player can tell which one helps.</summary>
-    private Page? Help(KnownGame game, string title, Symptom symptom, bool alone, Func<string?, Choice> claude)
+    private Page Help(KnownGame game, string title, Symptom symptom)
     {
         var now = hub.SituationOf(game, say);
         var all = Advisor.Advise(now, symptom);
         var ideas = all.Select(a => (Advice: a, What: Proposal.Of(a, symptom, now))).Where(i => i.What is not null).ToArray();
         if (ideas.Length > 0) return Idea(0);
-        if (!alone) return null;
         var why = now.Stats.Frames > 0 ? Diagnosis.WhatLimits(now.Stats, now.Target) : NotAllowed ?? "Aún no he medido cómo va: juega un minuto y pídemelo otra vez.";
         var more = all.Count > 0 ? $" En la pestaña FPS, pulsa «{(symptom == Symptom.Blurry ? "Se ve borroso" : "Va a tirones")}» y verás más ideas." : "";
-        return new(title, $"No me queda nada que cambiar desde aquí. {why}{more}", speak, claude(null));
+        return new(title, $"No me queda nada que cambiar desde aquí. {why}{more}", speak);
 
         Page Idea(int i)
         {
             var (advice, what) = ideas[i];
             return Agree(game, title, $"{advice.Title}. {advice.Why}{(advice.Tested ? "" : " Está por probar en esta consola.")}", what!, now,
-                i + 1 < ideas.Length ? To(game, "Otra idea", () => Idea(i + 1)) : claude($"Ideas de OmniKami que ya ha visto y no quiere: {string.Join("; ", ideas.Select(x => x.Advice.Title))}."));
+                i + 1 < ideas.Length ? To(game, "Otra idea", () => Idea(i + 1)) : null);
         }
     }
 

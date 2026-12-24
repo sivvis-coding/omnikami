@@ -204,7 +204,7 @@ public class NexusTests
         await nexus.SearchCommand.ExecuteAsync(null);
         Assert.Equal("Nexus no acepta tu clave. Copia la de tu cuenta otra vez.", nexus.Status);
         nexus.Found.Clear();
-        var facts = string.Join("\n", Facts.Now(s.Hub).Concat(Facts.Of(s.Game, null)));
+        var facts = string.Join("\n", Facts.Now(s.Hub));
         Assert.DoesNotContain(Key, facts);
         Assert.DoesNotContain("camera", facts);
     }

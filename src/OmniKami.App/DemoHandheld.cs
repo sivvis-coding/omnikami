@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using OmniKami.Assistant;
 using OmniKami.Games;
 using OmniKami.Mods;
 using OmniKami.Performance;
@@ -70,8 +69,7 @@ public sealed class DemoHandheld : IHandheld
         foreach (var g in games) d.Library.Add(new(g.SteamAppId!.Value, g.Name, Path.Combine(d.DataFolder, g.Id), null));
         d.Library.Add(new(1, "Otro juego", Path.Combine(d.DataFolder, "other"), null));
         if (games.Length > 0) d.Running.Add(new(1, Path.Combine(d.DataFolder, games[0].Id, games[0].Exe), 1, true, true));
-        d.Voice.Says = "Haz que vaya más estable.";
-        d.ClaudeWrites = _ => Answering("""<propuesta>{"para":"fluidez","limite":"40"}</propuesta>Te pongo el límite en cuarenta. Pierdes unos pocos FPS, pero va igual de fino todo el rato.""");
+        d.Voice.Says = "Va a tirones.";
         return d;
     }
 
@@ -232,47 +230,6 @@ public sealed class DemoHandheld : IHandheld
         return Mouth;
     }
     public ISpeaker Speaker => Mouth;
-
-    /// <summary>What Claude Code writes, given what it reads. Null when it is not installed.</summary>
-    public Func<string, IEnumerable<string>>? ClaudeWrites { get; set; } = _ => Answering("Va a tirones porque la gráfica no llega a los sesenta que le pides. Ponle el límite a cuarenta en la pestaña FPS y verás que se queda estable.");
-    public string ClaudeStatus { get; set; } = """{"loggedIn":true,"authMethod":"claude.ai"}""";
-    private int _claudes;
-    /// <summary>How many are running.</summary>
-    public int Claudes => Volatile.Read(ref _claudes);
-    public int TimesClaude { get; private set; }
-
-    /// <summary>The lines of an answer, that comes word by word.</summary>
-    public static IEnumerable<string> Answering(string text) =>
-    [
-        """{"type":"system","subtype":"init"}""",
-        """{"type":"stream_event","event":{"type":"message_start"}}""",
-        .. text.Split(' ').Select((word, i) => JsonSerializer.Serialize(new { type = "stream_event", @event = new { delta = new { type = "text_delta", text = i == 0 ? word : " " + word } } })),
-        JsonSerializer.Serialize(new { type = "result", is_error = false, result = text }),
-    ];
-    public static IEnumerable<string> Failing(string error, string said) =>
-        [JsonSerializer.Serialize(new { type = "assistant", error }), JsonSerializer.Serialize(new { type = "result", is_error = true, result = said })];
-
-    public Task<(int Code, string Error)>? Claude(IReadOnlyList<string> arguments, Task<string> input, Action<string> line, CancellationToken stop)
-    {
-        return ClaudeWrites is { } writes ? Task.Run(Run) : null;
-        async Task<(int, string)> Run()
-        {
-            if (arguments[0] == "auth")
-            {
-                line(ClaudeStatus);
-                return (ClaudeStatus.Contains("true") ? 0 : 1, "");
-            }
-            Interlocked.Increment(ref _claudes);
-            TimesClaude++;
-            try
-            {
-                using var asked = JsonDocument.Parse(await input.WaitAsync(stop));
-                foreach (var l in writes(asked.RootElement.GetProperty("message").GetProperty("content").GetString()!)) { await Task.Delay(60 / Voice.Speed, stop); line(l); }
-                return (0, "");
-            }
-            finally { Interlocked.Decrement(ref _claudes); }
-        }
-    }
 
     /// <summary>What GitHub says. Null when its program is not installed.</summary>
     public Func<string, (int Code, string Output, string Error)>? GitHubSays { get; set; } = _ => (0, $$"""{"html_url":"https://github.com/{{Reports.GitHub.Repository}}/issues/1"}""", "");
