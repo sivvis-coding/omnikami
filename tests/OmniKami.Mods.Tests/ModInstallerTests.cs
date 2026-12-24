@@ -266,6 +266,20 @@ public class ModInstallerTests : InFolder
     }
 
     [Fact]
+    public void With_its_game_somewhere_else_and_cut_while_it_came_out_it_can_be_finished()
+    {
+        ModInstaller In(string top) => new(Path.Combine(_root, top), Path.Combine(_root, "store"));
+        Write("m/data/a.bin", "mod");
+        var (before, mod) = (Snapshot(), In("game").Install("X", Unpacked("m")));
+        File.Delete(Path.Combine(Game, "data", "a.bin"));
+        Write("game/data/a.bin.omnikami", "orig"); // all that there is of it
+        Directory.Move(Game, Path.Combine(_root, "moved"));
+        Assert.Empty(In("moved").Uninstall(mod.Id));
+        Directory.Move(Path.Combine(_root, "moved"), Game);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
     public void A_mod_is_known_and_removed_from_whichever_program_of_the_game()
     {
         ModInstaller From(string folder, string top = "game") => new(Path.Combine(_root, top, folder), Path.Combine(_root, "store"), root: Path.Combine(_root, top));

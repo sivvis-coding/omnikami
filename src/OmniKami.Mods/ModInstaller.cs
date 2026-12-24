@@ -187,7 +187,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     }
 
     private static bool IsIn(string folder, InstalledMod mod, bool asItWent = false) =>
-        mod.Files.Any(f => Path.Combine(folder, f.Path) is var file && File.Exists(file) && (!asItWent || Hash(file) == f.Sha256));
+        mod.Files.Any(f => Path.Combine(folder, f.Path) is var file && (asItWent ? File.Exists(file) && Hash(file) == f.Sha256 : File.Exists(file) || File.Exists(SafeFile.Draft(file)))); // half a file is of when it was cut
 
     /// <summary>The folder that has it as it went in, or null. The game may have files of its own with the same names.</summary>
     private string? WhereIs(InstalledMod mod)
