@@ -10,8 +10,22 @@ namespace OmniKami.App.Views;
 public partial class LibraryView : UserControl { public LibraryView() => InitializeComponent(); }
 public partial class FpsPanel : UserControl { public FpsPanel() => InitializeComponent(); }
 public partial class PerformanceView : UserControl { public PerformanceView() => InitializeComponent(); }
-public partial class ModsView : UserControl { public ModsView() => InitializeComponent(); }
 public partial class TrophiesView : UserControl { public TrophiesView() => InitializeComponent(); }
+
+public partial class ModsView : UserControl
+{
+    public ModsView() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        // Until it has looked there is only the button to look again. Whoever is still on it did not choose it.
+        if (DataContext is ModsModel model) model.PropertyChanged += (_, c) =>
+        {
+            if (c.PropertyName == nameof(model.Ready) && LookButton.IsFocused) (TopLevel.GetTopLevel(this) as PadWindow)?.StartOver();
+        };
+    }
+}
 
 public partial class ListenView : UserControl
 {

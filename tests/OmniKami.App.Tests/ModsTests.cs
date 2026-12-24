@@ -86,6 +86,95 @@ public class ModsTests
         Assert.Equal("Instalado", mods.Recommended.Single().State);
     }
 
+    private static string Beside(Stage s, string file, string text = "mine")
+    {
+        var path = Path.Combine(s.GameFolder, "bin", file);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [AvaloniaFact]
+    public void One_put_by_hand_comes_out_and_goes_back_with_the_gamepad()
+    {
+        using var s = new Stage();
+        var file = Beside(s, "better.dll");
+        var mods = Open(s);
+        void Press(string button)
+        {
+            Assert.Equal(button, (s.Focused as Button)?.Content);
+            s.Press(Pad.A);
+            s.Until(() => !mods.Busy && !mods.Reading);
+            s.Settle();
+        }
+        Press("Quitar");
+        Assert.True(File.Exists(file)); // it only asks
+        Assert.Equal("Sacaré del juego better.dll. Lo guardo, y con «Devolver» vuelve a su sitio. No sé qué había antes. Si falta algo, repara el juego desde su tienda: en Steam, «Verificar integridad de los archivos». "
+            + "Pulsa otra vez para quitarlo.", s.Main.Toast);
+        s.Shot("mods-taking-out");
+        Press("Sí, quitar");
+        Assert.False(File.Exists(file));
+        Assert.Equal("Better quitado y guardado. Con «Devolver» vuelve al juego.", s.Main.Toast);
+        var card = mods.Recommended.Single();
+        Assert.Equal(($"Quitado el {DateTime.Today:d} y guardado.", false, true, true), (card.State, card.CanRemove, card.CanGiveBack, card.CanOpen));
+        s.Shot("mods-taken-out");
+        Press("Devolver");
+        Assert.Equal(("mine", "Better vuelve a estar en el juego.", "Puesto a mano."), (File.ReadAllText(file), s.Main.Toast, mods.Recommended.Single().State));
+    }
+
+    [AvaloniaFact]
+    public async Task What_is_kept_is_always_there_to_give_back()
+    {
+        using var s = new Stage();
+        var (better, other) = (Beside(s, "better.dll"), Beside(s, "dxgi.dll"));
+        var mods = Open(s);
+        foreach (var card in mods.Recommended.Concat(mods.Others).ToArray())
+            for (int i = 0; i < 2; i++) await card.RemoveCommand.ExecuteAsync(null);
+        Assert.Equal((false, false), (File.Exists(better), File.Exists(other)));
+        Assert.Equal(("dxgi.dll", "1 fichero", true), (mods.Others.Single().Name, mods.Others.Single().What, mods.Others.Single().CanGiveBack));
+
+        s.Download("better-1.zip", "better.dll");
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal($"Quitado el {DateTime.Today:d} y guardado. También has descargado better-1.zip.", mods.Recommended.Single().State);
+        await mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        Assert.Equal(["dxgi.dll", "Better"], mods.Others.Select(c => c.Name)); // with a new one in its place, the old one is one more
+        await mods.Others[1].GiveBackCommand.ExecuteAsync(null);
+        Assert.Equal("En su sitio está «Better». Quita ese primero.", s.Main.Toast);
+        foreach (var card in mods.Others.ToArray().SkipLast(1)) await card.GiveBackCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(other));
+    }
+
+    [AvaloniaTheory, InlineData(true), InlineData(false)]
+    public async Task What_Vortex_has_put_is_for_Vortex_to_take_out(bool here)
+    {
+        using var s = new Stage();
+        s.Handheld.HasVortex = here;
+        foreach (var f in new[] { "better.dll", "dxgi.dll", "version.dll", "winmm.dll" }) Beside(s, f);
+        Beside(s, "vortex.deployment.json", """
+            {"files":[{"relPath":"better.dll","source":"Better-1-1700000000"},{"relPath":"dxgi.dll","source":"Colours-2-1-1700000000"},{"relPath":"version.dll","source":"Loader-3-1700000000"}]}
+            """);
+        s.Download("better-1.zip", "better.dll");
+        var mods = Open(s);
+        var card = mods.Recommended.Single();
+        s.Shot($"mods-vortex-{(here ? "here" : "gone")}");
+        Assert.Equal((!here, !here, false), (card.CanRemove, card.CanInstall, card.CanOpen));
+        if (here)
+        {
+            Assert.Equal("Puesto con Vortex. Para quitarlo, abre Vortex, desactívalo y pulsa «Deploy Mods».", card.State);
+            Assert.Equal([("winmm.dll", "Puesto a mano.", true), ("Puestos con Vortex", "Para quitar uno, abre Vortex, desactívalo y pulsa «Deploy Mods».", false)], mods.Others.Select(c => (c.Name, c.State, c.CanRemove)));
+            Assert.Equal("Colours, Loader", mods.Others[1].What);
+            return;
+        }
+        Assert.Equal("Lo puso Vortex, que ya no está instalado. Si instalas el que has descargado (better-1.zip), al quitarlo volverá este.", card.State);
+        Assert.Equal(["Colours", "Loader", "winmm.dll"], mods.Others.Select(c => c.Name));
+        for (int i = 0; i < 2; i++) await mods.Others[0].RemoveCommand.ExecuteAsync(null);
+        Assert.Equal("Colours quitado y guardado. Con «Devolver» vuelve al juego.", s.Main.Toast);
+        // It is installed while the player looks at the list.
+        s.Handheld.HasVortex = true;
+        await mods.Others[0].RemoveCommand.ExecuteAsync(null);
+        Assert.Equal("Lo ha puesto Vortex. Para quitarlo, abre Vortex, desactívalo y pulsa «Deploy Mods».", s.Main.Toast);
+        Assert.Equal("Puestos con Vortex", mods.Others.First(c => c.WithVortex).Name);
+    }
+
     [AvaloniaFact]
     public async Task Says_so_when_there_is_nothing_else()
     {

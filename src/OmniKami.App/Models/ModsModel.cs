@@ -7,7 +7,7 @@ using OmniKami.Windows;
 
 namespace OmniKami.App.Models;
 
-/// <summary>A mod: recommended, installed, or an archive found in Downloads.</summary>
+/// <summary>A mod: recommended, in the game, taken out of it, or an archive found in Downloads.</summary>
 public sealed partial class ModCard(ModsModel owner) : ObservableObject
 {
     public required string Name { get; init; }
@@ -20,29 +20,37 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public string? NotFor { get; init; }
     public ModInfo? Info { get; init; }
     public InstalledMod? Installed { get; init; }
-    /// <summary>Where the player put it without this app, to be able to take it out.</summary>
-    public string? Folder { get; init; }
+    /// <summary>It is in the game, and this app did not put it there.</summary>
+    public FoundMod? Found { get; init; }
+    /// <summary>Vortex has it, and is the one that has to take it out.</summary>
+    public bool WithVortex { get; init; }
+    /// <summary>It was taken out of the game, and is kept.</summary>
+    public AwayMod? Away { get; init; }
 
-    public bool CanOpen => Url is not null && Installed is null && Folder is null;
-    public bool CanInstall => Archive is not null && Installed is null;
-    public bool CanRemove => Installed is not null;
-    public bool CanOpenFolder => Folder is not null && Installed is null;
+    public bool CanOpen => Url is not null && Installed is null && Found is null;
+    public bool CanInstall => Archive is not null && Installed is null && !WithVortex;
+    public bool CanRemove => Installed is not null || Found is not null && !WithVortex;
+    public bool CanGiveBack => Away is not null;
     // The name of the download is there because anything with the right files inside passes for the mod.
     public string State => Installed is { Complete: false } ? "Se quedó a medias. Quítalo y vuelve a instalarlo."
         : Installed is not null ? "Instalado"
-        : CanOpenFolder && CanInstall ? $"Ya lo tienes, puesto a mano. Si instalas el que has descargado ({Path.GetFileName(Archive)}), al quitarlo volverá el tuyo."
-        : CanOpenFolder ? "Puesto a mano. No sé qué había antes, así que solo puedes quitarlo tú."
+        : WithVortex ? $"{(Found is null ? "Para quitar uno" : "Puesto con Vortex. Para quitarlo")}, {ModInstaller.WithVortex}"
+        : Found is not null ? (Found.Vortex ? "Lo puso Vortex, que ya no está instalado." : "Puesto a mano.") + (CanInstall ? $" Si instalas el que has descargado ({Path.GetFileName(Archive)}), al quitarlo volverá este." : "")
+        : Away is not null ? (Away.Complete ? $"Quitado el {Away.Taken:d} y guardado." : "Se quedó a medias. Pulsa «Devolver».") + (CanInstall ? $" También has descargado {Path.GetFileName(Archive)}." : "")
         : CanInstall && Info is null ? NotFor ?? "No sé para qué juego es."
         : CanInstall ? $"Descargado, listo para instalar: {Path.GetFileName(Archive)}" : "Descárgalo desde su página y vuelve aquí";
     /// <summary>What the player has been told to think about before installing it.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InstallText))] public partial string? Asked { get; set; }
     public string InstallText => Asked is null ? "Instalar" : "Sí, instalar";
+    /// <summary>The same, before taking it out.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RemoveText))] public partial string? AskedOut { get; set; }
+    public string RemoveText => AskedOut is null ? "Quitar" : "Sí, quitar";
 
     [RelayCommand] private void Open() => owner.Open(this);
-    [RelayCommand] private void OpenFolder() => owner.OpenFolder(this);
     // Concurrent, or the button would lose the focus while it works, and a second press would fall on the next one.
     [RelayCommand(AllowConcurrentExecutions = true)] private Task Install() => owner.Install(this);
     [RelayCommand(AllowConcurrentExecutions = true)] private Task Remove() => owner.Remove(this);
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task GiveBack() => owner.GiveBack(this);
 }
 
 public sealed partial class ModsModel : ObservableObject
@@ -65,6 +73,8 @@ public sealed partial class ModsModel : ObservableObject
     [ObservableProperty] public partial bool HasRecommended { get; private set; }
     [ObservableProperty] public partial bool HasOthers { get; private set; }
     [ObservableProperty] public partial bool Empty { get; private set; }
+    /// <summary>It has looked once.</summary>
+    [ObservableProperty] public partial bool Ready { get; private set; }
     /// <summary>The button to see more of what is in Downloads, or null if that is all.</summary>
     [ObservableProperty] public partial string? MoreText { get; private set; }
 
@@ -74,14 +84,16 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>True while it looks through the disk.</summary>
     public bool Reading { get; private set; }
 
-    private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> ByHand, IReadOnlyList<string?> Downloads, IReadOnlyList<OtherDownload> Archives, string? Problem);
+    private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> Found, bool Vortex, IReadOnlyList<AwayMod> Away,
+        IReadOnlyList<string?> Downloads, IReadOnlyList<OtherDownload> Archives, string? Problem);
 
     // Everything slow, away from the screen: a big game and a full downloads folder take a while.
     private Findings Look(bool others)
     {
         var antiCheat = AntiCheatScan.Check(_game.Profile, null);
         IReadOnlyList<InstalledMod> installed = [];
-        IReadOnlyList<FoundMod> byHand = [];
+        IReadOnlyList<FoundMod> found = [];
+        IReadOnlyList<AwayMod> away = [];
         int damaged = 0;
         string? problem = null;
         var downloads = new string?[_game.Profile.Mods.Count];
@@ -90,12 +102,12 @@ public sealed partial class ModsModel : ObservableObject
         {
             var program = _hub.ProgramFolder(_game);
             antiCheat = AntiCheatScan.Check(_game.Profile, _game.Folder ?? program);
-            if (_hub.ModsOf(_game) is { } installer) (installed, damaged, byHand) = (installer.Installed(), installer.Damaged, installer.ByHand(_game.Profile.Mods));
+            if (_hub.ModsOf(_game) is { } installer) (installed, damaged, away, found) = (installer.Installed(), installer.Damaged, installer.Away(), installer.Found(_game.Profile.Mods));
             downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
             if (others) archives = DownloadFinder.Others(_hub.Handheld.Downloads, _game.Profile, _hub.Games.Select(g => g.Profile), program, _game.Folder);
         }
         catch (Exception e) when (Trouble.Expected(e)) { problem = Trouble.Text(e); }
-        return new(antiCheat, installed, damaged, byHand, downloads, archives, problem);
+        return new(antiCheat, installed, damaged, found, found.Any(m => m.Vortex) && _hub.Handheld.HasVortex, away, downloads, archives, problem);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)] // or its button would lose the focus while it works
@@ -122,21 +134,24 @@ public sealed partial class ModsModel : ObservableObject
         Others.Clear();
         foreach (var (mod, archive) in _game.Profile.Mods.Zip(seen.Downloads))
         {
+            var (installed, found) = (seen.Installed.FirstOrDefault(i => i.ModId == mod.Id), seen.Found.FirstOrDefault(m => m.Mod == mod));
             Recommended.Add(new(this)
             {
                 Name = mod.Name, What = mod.What, Url = mod.Url, Archive = archive, Info = mod,
                 Risk = string.Join(" ", new[] { mod.TestedWith is { } v ? $"Probado con la versión {v}." : null, mod.Risk }.OfType<string>()),
-                Installed = seen.Installed.FirstOrDefault(i => i.ModId == mod.Id),
-                Folder = seen.ByHand.FirstOrDefault(m => m.Mod == mod)?.Folder,
+                Installed = installed, Found = found, WithVortex = seen.Vortex && found?.Vortex == true,
+                Away = installed is null && found is null ? seen.Away.FirstOrDefault(m => m.ModId == mod.Id) : null,
             });
         }
         foreach (var i in seen.Installed.Where(i => _game.Profile.Mods.All(m => m.Id != i.ModId)))
-            Others.Add(new(this) { Name = i.Name, What = $"{i.Files.Count} ficheros, instalado el {i.Installed:d}", Installed = i });
-        if (seen.ByHand.FirstOrDefault(m => m.Mod is null) is { } unknown)
-        {
-            var names = unknown.Files.Select(Path.GetFileName).ToArray();
-            Others.Add(new(this) { Name = "Otros mods", What = string.Join(", ", names.Take(6)) + (names.Length > 6 ? $" y {names.Length - 6} más" : ""), Folder = unknown.Folder });
-        }
+            Others.Add(new(this) { Name = i.Name, What = $"{Count(i.Files)}, instalado el {i.Installed:d}", Installed = i });
+        var unknown = seen.Found.Where(m => m.Mod is null).ToLookup(m => m.Vortex && seen.Vortex);
+        foreach (var m in unknown[false])
+            Others.Add(new(this) { Name = m.Name, What = $"{Count(m.Files)}{(m.Place.Length > 0 ? $" en {m.Place}" : ", junto al programa del juego")}", Found = m });
+        // There may be a hundred, and nothing to do with them here.
+        if (unknown[true].Select(m => m.Name).ToArray() is { Length: > 0 } names)
+            Others.Add(new(this) { Name = "Puestos con Vortex", What = string.Join(", ", names.Take(8)) + (names.Length > 8 ? $" y {names.Length - 8} más" : ""), WithVortex = true });
+        foreach (var m in seen.Away.Except(Recommended.Select(c => c.Away)).OfType<AwayMod>()) Others.Add(new(this) { Name = m.Name, What = Count(m.Files), Away = m });
         OtherDownload[] theirs = [.. seen.Archives.Where(a => a.NotFor is not null)], more = [.. seen.Archives.Except(theirs)];
         foreach (var a in wanted == Wanted.All ? more.Concat(theirs) : more)
         {
@@ -152,8 +167,11 @@ public sealed partial class ModsModel : ObservableObject
         HasRecommended = Recommended.Count > 0;
         HasOthers = Others.Count > 0;
         Empty = !HasRecommended && !HasOthers;
+        Ready = true;
         return (more.Length, theirs.Length);
     }
+
+    private static string Count<T>(IReadOnlyList<T> files) => files.Count == 1 ? "1 fichero" : $"{files.Count} ficheros";
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task More()
@@ -171,57 +189,65 @@ public sealed partial class ModsModel : ObservableObject
         _say("Descarga el archivo y vuelve aquí: lo encontraré en Descargas.");
     }
 
-    internal void OpenFolder(ModCard card)
+    internal Task Install(ModCard card) => Change(async mods =>
     {
-        _hub.Handheld.OpenFolder(card.Folder!);
-        _say("Borra sus ficheros con el juego cerrado y vuelve aquí.");
-    }
-
-    internal async Task Install(ModCard card)
-    {
-        if (Busy) return;
-        Busy = true;
+        var ask = string.Join(" ", new[] { card.NotFor }.OfType<string>().Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info))));
+        if (ask.Length > 0 && ask != card.Asked)
+        {
+            card.Asked = ask;
+            _say($"{ask} Pulsa otra vez para instalarlo.");
+            return null;
+        }
+        _say($"Instalando {card.Name}…");
         var temp = Path.Combine(_hub.Handheld.DataFolder, "unpack", Guid.NewGuid().ToString("N"));
         try
         {
-            var installer = _hub.ModsOf(_game) ?? throw new ModException("Abre el juego una vez para que sepa dónde está.");
-            var ask = string.Join(" ", new[] { card.NotFor }.OfType<string>().Concat(await Task.Run(() => installer.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info))));
-            if (ask.Length > 0 && ask != card.Asked)
-            {
-                card.Asked = ask;
-                _say($"{ask} Pulsa otra vez para instalarlo.");
-                return;
-            }
-            _say($"Instalando {card.Name}…");
             var done = await Task.Run(() =>
             {
                 ModArchive.Extract(card.Archive!, temp);
-                return installer.Install(card.Name, temp, card.Info?.Into ?? "", card.Info?.Rename, card.Info?.Id);
+                return mods.Install(card.Name, temp, card.Info?.Into ?? "", card.Info?.Rename, card.Info?.Id);
             });
-            var skipped = done.Skipped is { Count: > 0 } s ? $" Traía {s.Count} programas que no he copiado." : "";
-            _say($"{card.Name} instalado. {card.Info?.AfterInstall}{skipped}".Trim());
             _wanted = Wanted.Known; // it has been found
+            return $"{card.Name} instalado. {card.Info?.AfterInstall}{(done.Skipped is { Count: > 0 } s ? $" Traía {s.Count} programas que no he copiado." : "")}".Trim();
         }
-        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
-        finally
-        {
-            try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (Exception e) when (Trouble.Expected(e)) { }
-            Busy = false;
-        }
-        await Refresh();
-        _changed();
-    }
+        finally { try { if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true); } catch (Exception e) when (Trouble.Expected(e)) { } }
+    });
 
-    internal async Task Remove(ModCard card)
+    internal Task Remove(ModCard card) => Change(async mods =>
+    {
+        if (card.Installed is { } installed)
+        {
+            var kept = await Task.Run(() => mods.Uninstall(installed.Id));
+            return kept.Count == 0 ? $"{card.Name} quitado. El juego está como antes."
+                : $"{card.Name} quitado, menos {string.Join(", ", kept)}: ha cambiado desde que lo instalé, quizá por una actualización.";
+        }
+        var ask = await Task.Run(() => mods.AskOut(card.Found!));
+        if (ask != card.AskedOut)
+        {
+            card.AskedOut = ask;
+            _say($"{ask} Pulsa otra vez para quitarlo.");
+            return null;
+        }
+        await Task.Run(() => mods.TakeOut(card.Found!));
+        return $"{card.Name} quitado y guardado. Con «Devolver» vuelve al juego.";
+    });
+
+    internal Task GiveBack(ModCard card) => Change(async mods =>
+    {
+        await Task.Run(() => mods.GiveBack(card.Away!.Id));
+        return $"{card.Name} vuelve a estar en el juego.";
+    });
+
+    /// <summary>One at a time, and then looks again.</summary>
+    /// <param name="what">Returns what to tell the player, or null if there was only something to ask.</param>
+    private async Task Change(Func<ModInstaller, Task<string?>> what)
     {
         if (Busy) return;
         Busy = true;
         try
         {
-            var installer = _hub.ModsOf(_game) ?? throw new ModException("No encuentro la carpeta del juego.");
-            var kept = await Task.Run(() => installer.Uninstall(card.Installed!.Id));
-            _say(kept.Count == 0 ? $"{card.Name} quitado. El juego está como antes."
-                : $"{card.Name} quitado, menos {string.Join(", ", kept)}: ha cambiado desde que lo instalé, quizá por una actualización.");
+            if (await what(_hub.ModsOf(_game) ?? throw new ModException("Abre el juego una vez para que sepa dónde está.")) is not { } done) return;
+            _say(done);
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         finally { Busy = false; }

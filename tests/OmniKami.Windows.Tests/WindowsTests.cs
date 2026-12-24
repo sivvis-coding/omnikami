@@ -113,6 +113,18 @@ public class CaptureTests
     [InlineData("%LOCALAPPDATA%/../a.ini", false)]
     public void Resolves_the_folders_games_may_use(string path, bool works) =>
         Assert.Equal(works, KnownFolders.Resolve(path, null) is not null);
+
+    [Theory]
+    [InlineData(@"""C:\Program Files\Black Tree Gaming Ltd\Vortex\Uninstall Vortex.exe"" /allusers", @"C:\Program Files\Black Tree Gaming Ltd\Vortex")]
+    [InlineData(@"D:\Vortex\Uninstall Vortex.exe /currentuser", @"D:\Vortex")]
+    [InlineData("", null)] [InlineData(null, null)] [InlineData("nothing", null)]
+    public void Knows_where_a_program_is_by_how_it_is_uninstalled(string? command, string? folder) => Assert.Equal(folder, Vortex.FolderOf(command));
+
+    [Fact]
+    public void Can_look_for_Vortex()
+    {
+        if (OperatingSystem.IsWindows()) Vortex.IsHere(); // whatever it says
+    }
 }
 
 public class FrameCaptureTests : InFolder

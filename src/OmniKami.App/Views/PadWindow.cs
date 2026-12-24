@@ -90,8 +90,12 @@ public abstract class PadWindow : Window
 
     private void MoveTab(int by)
     {
-        if (!ChangeTab(by)) return;
-        // What is on the screen is for something else now, even if there are buttons that are still there.
+        if (ChangeTab(by)) StartOver();
+    }
+
+    /// <summary>What is on the screen is for something else now, even if there are buttons that are still there.</summary>
+    public void StartOver()
+    {
         LastFocus = null;
         FocusManager?.Focus(null);
         Dispatcher.UIThread.Post(KeepFocus, DispatcherPriority.Background); // even if nothing has moved

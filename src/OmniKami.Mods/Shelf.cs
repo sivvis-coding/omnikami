@@ -35,7 +35,7 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
     private static string Record(string dir) => Path.Combine(dir, "away.json");
     private static string Kept(string dir) => Path.Combine(dir, "files");
     // Half a file is not one: the whole one is still in the game.
-    private static string[] In(string dir) => [.. Below(Kept(dir)).Where(f => !SafeFile.IsDraft(f)).Select(f => f[(Kept(dir).Length + 1)..]).Order(StringComparer.Ordinal)];
+    private static string[] In(string dir) => [.. Folders.Below(Kept(dir)).Where(f => !SafeFile.IsDraft(f)).Select(f => f[(Kept(dir).Length + 1)..]).Order(StringComparer.Ordinal)];
 
     private AwayMod Read(string dir)
     {
@@ -50,11 +50,11 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
     {
         var mod = new AwayMod($"{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}", name, DateTimeOffset.Now, modId, _top, ofSteam, Complete: false);
         var dir = Path.Combine(_store, mod.Id);
-        foreach (var f in files) NotThroughLinks(Path.Combine(_top, f), _top);
+        foreach (var f in files) Folders.NotThroughLinks(Path.Combine(_top, f), _top);
         SafeFile.Write(Record(dir), mod);
         try { Move([.. files.Select(f => (Path.Combine(_top, f), Path.Combine(Kept(dir), f)))]); }
         catch (ModException) when (In(dir).Length == 0) { Directory.Delete(dir, recursive: true); throw; }
-        foreach (var f in files) DeleteEmptyParents(Path.Combine(_top, f), _top);
+        foreach (var f in files) Folders.DeleteEmptyParents(Path.Combine(_top, f), _top);
         SafeFile.Write(Record(dir), mod with { Complete = true });
     }
 
@@ -68,7 +68,7 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
         var files = mod.Files.Select(f => (From: Path.Combine(Kept(dir), f), To: Path.Combine(home, f))).ToArray();
         foreach (var (from, to) in files)
         {
-            NotThroughLinks(to, home);
+            Folders.NotThroughLinks(to, home);
             if (owner(to) is { } other) throw new ModException($"En su sitio está «{other}». Quita ese primero.");
             if (File.Exists(to) && !Same(from, to)) throw new ModException($"En su sitio hay otro {Path.GetFileName(to)}, y no lo piso. Quita primero el mod que lo trae.");
         }
@@ -77,7 +77,7 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
         try { Move([.. files.Where(f => !File.Exists(f.To))]); }
         catch (ModException) when (In(dir).Length == files.Length)
         {
-            foreach (var (_, to) in files) DeleteEmptyParents(to, home);
+            foreach (var (_, to) in files) Folders.DeleteEmptyParents(to, home);
             SafeFile.Write(Record(dir), mod);
             throw;
         }
@@ -125,32 +125,4 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
     }
 
     private static bool Same(string a, string b) => new FileInfo(a).Length == new FileInfo(b).Length && ModInstaller.Hash(a) == ModInstaller.Hash(b);
-
-    /// <summary>Folders that are links may lead to the files of another game, or of anything.</summary>
-    internal static void NotThroughLinks(string file, string top)
-    {
-        for (var d = Path.GetDirectoryName(file)!; d.Length > top.Length; d = Path.GetDirectoryName(d)!)
-            if (Directory.Exists(d) && File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
-                throw new ModException($"«{Path.GetFileName(d)}» es un enlace a otra carpeta, y no toco lo que hay ahí.");
-    }
-
-    /// <summary>Every file below, without going through links.</summary>
-    internal static IEnumerable<string> Below(string folder) => !Directory.Exists(folder) ? [] :
-        new System.IO.Enumeration.FileSystemEnumerable<string>(folder, (ref System.IO.Enumeration.FileSystemEntry e) => e.ToFullPath(),
-            new() { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true })
-        {
-            ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry e) => !e.IsDirectory,
-            ShouldRecursePredicate = (ref System.IO.Enumeration.FileSystemEntry e) => !e.Attributes.HasFlag(FileAttributes.ReparsePoint),
-        };
-
-    internal static void DeleteEmptyParents(string file, string top)
-    {
-        for (var d = Path.GetDirectoryName(file)!; d.Length > top.Length; d = Path.GetDirectoryName(d)!)
-        {
-            if (!Directory.Exists(d)) continue;
-            if (Directory.EnumerateFileSystemEntries(d).Any()) return;
-            try { Directory.Delete(d); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; } // somebody is in it, and it does no harm
-        }
-    }
 }

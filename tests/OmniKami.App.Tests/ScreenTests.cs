@@ -209,7 +209,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
-    public async Task A_mod_put_by_hand_counts_and_is_not_removed()
+    public async Task A_mod_put_by_hand_counts_and_comes_back_after_another()
     {
         using var s = new Stage();
         File.WriteAllText(Path.Combine(s.GameFolder, "bin", "better.dll"), "mine");
@@ -219,16 +219,14 @@ public class ScreenTests
         s.Game.Performance.FeelCommand.Execute("Blurry");
         Assert.DoesNotContain(s.Game.Performance.Advice, a => a.Advice.ModId is not null); // it is already there
         s.Press(Pad.RB);
-        var card = s.Game.Mods.Recommended.Single();
-        Assert.True(card.CanOpenFolder && !card.CanRemove && !card.CanInstall && !card.CanOpen);
-        Assert.Contains("Puesto a mano", card.State);
-        Assert.Contains("dxgi.dll", s.Game.Mods.Others.Single().What);
-        s.Game.Mods.Others.Single().OpenFolderCommand.Execute(null);
-        Assert.Equal([Path.Combine(s.GameFolder, "bin")], s.Handheld.Opened);
+        var (card, other) = (s.Game.Mods.Recommended.Single(), s.Game.Mods.Others.Single());
+        Assert.Equal(("Puesto a mano.", true, false, false, false), (card.State, card.CanRemove, card.CanInstall, card.CanOpen, card.CanGiveBack));
+        Assert.Equal(("dxgi.dll", "1 fichero, junto al programa del juego", "Puesto a mano.", true), (other.Name, other.What, other.State, other.CanRemove));
         s.Shot("11-mods-by-hand");
 
         s.Download("better-1.zip", "better.dll");
         await s.Game.Mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Puesto a mano. Si instalas el que has descargado (better-1.zip), al quitarlo volverá este.", s.Game.Mods.Recommended.Single().State);
         await s.Game.Mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
         await s.Game.Mods.Recommended.Single().RemoveCommand.ExecuteAsync(null);
         Assert.Equal("mine", File.ReadAllText(Path.Combine(s.GameFolder, "bin", "better.dll")));
@@ -391,6 +389,30 @@ public class ScreenTests
         foreach (var f in s.Handheld.Play(150)) s.Hub.Session!.Add(f);
         s.CloseGame();
         Assert.Equal(["Better", "dxgi.dll", "other.asi"], s.Hub.Log.Read("full").Single().Conditions.ModsByHand!);
+    }
+
+    [AvaloniaFact]
+    public void The_history_calls_the_mods_as_it_always_has()
+    {
+        using var s = new Stage();
+        var game = Path.Combine(s.Root, "steam", "Unreal", "P");
+        foreach (var f in new[]
+        {
+            "Binaries/Win64/P.exe", "Binaries/Win64/dsound.dll", "Binaries/Win64/dsound.ini", "Binaries/Win64/Fix.asi", "Binaries/Win64/Fix.ini",
+            "Binaries/Win64/dwmapi.dll", "Binaries/Win64/ue4ss/UE4SS.dll", "Binaries/Win64/ue4ss/Mods/a/main.lua", "Content/Paks/P.pak",
+            "Content/Paks/~mods/Cool_P.pak", "Content/Paks/~mods/Cool_P.ucas", "Content/Paks/~mods/Cool_P.utoc", "Content/Paks/LogicMods/Logic.pak",
+            "Content/Paks/~mods/Suit/Suit_P.pak", "Content/Paks/~mods/Suit/__folder_managed_by_vortex", "Content/Paks/~mods/vortex.deployment.json",
+        })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(game, f))!);
+            File.WriteAllText(Path.Combine(game, f), f.EndsWith(".json") ? """{"version":1,"files":[{"relPath":"Suit\\Suit_P.pak","source":"Suit-1-1-0-1717171717"}]}""" : "x");
+        }
+        s.Handheld.Library.Add(new(3, "Unreal", Path.GetDirectoryName(game)!, "1"));
+        s.Hub.Reload();
+        s.Handheld.Running.Add(new(8, Path.Combine(game, "Binaries", "Win64", "P.exe"), 1, true, true));
+        s.Hub.Tick();
+        // With other names, every game would seem to have other mods since the last time.
+        Assert.Equal(["Cool_P.pak", "Fix.asi", "Logic.pak", "Suit_P.pak", "dsound.dll", "dwmapi.dll"], s.Hub.Session!.Snapshot().Conditions.ModsByHand!.Order(StringComparer.Ordinal));
     }
 
     [AvaloniaFact]

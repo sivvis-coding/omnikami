@@ -11,9 +11,9 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center" Margin="20,0,0,0">
             <Button Classes="main" Content="{Binding InstallText}" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" HorizontalAlignment="Stretch" />
+            <Button Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" HorizontalAlignment="Stretch" />
+            <Button Content="Devolver" Command="{Binding GiveBackCommand}" IsVisible="{Binding CanGiveBack}" HorizontalAlignment="Stretch" />
             <Button Content="Abrir página" Command="{Binding OpenCommand}" IsVisible="{Binding CanOpen}" HorizontalAlignment="Stretch" />
-            <Button Content="Quitar" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" HorizontalAlignment="Stretch" />
-            <Button Content="Abrir su carpeta" Command="{Binding OpenFolderCommand}" IsVisible="{Binding CanOpenFolder}" HorizontalAlignment="Stretch" />
           </StackPanel>
         </Grid>
       </Border>
@@ -32,7 +32,7 @@
       </StackPanel>
       <TextBlock IsVisible="{Binding Empty}" Text="No hay mods recomendados para este juego. Si has descargado uno en .zip, .7z o .rar, búscalo aquí." />
       <WrapPanel ItemSpacing="12" LineSpacing="12">
-        <Button Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" />
+        <Button x:Name="LookButton" Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" />
         <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </WrapPanel>
     </StackPanel>

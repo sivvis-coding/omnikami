@@ -151,7 +151,7 @@ public class WatchTests
         s.CloseGame();
         Install("second.dll");
         Assert.Equal((true, true), (File.Exists(Path.Combine(top, "bin", "first.dll")), File.Exists(Path.Combine(top, "second.dll"))));
-        Assert.Empty(s.Hub.ModsOf(plain)!.ByHand([]));
+        Assert.Empty(s.Hub.ModsOf(plain)!.Found([]));
 
         foreach (var m in s.Hub.ModsOf(plain)!.Installed()) Assert.Empty(s.Hub.ModsOf(plain)!.Uninstall(m.Id));
         Assert.Empty(Directory.EnumerateFiles(top, "*.dll", SearchOption.AllDirectories));

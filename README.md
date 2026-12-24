@@ -22,7 +22,7 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 **性能 Performance.** Pick 30, 40, 60, any other number or no limit. OmniKami measures the frames while you play. If the game cannot hold your choice, it settles on one it can really keep, and climbs back when things improve. Tell it what bothers you, *it looks blurry* or *it stutters*, and it answers with what to change and why: the game's own settings, RIS, RSR, AFMF, OptiScaler or Lossless Scaling. What it can change itself is one button away.
 
-**改造 Mods.** Download a mod from its page and OmniKami finds it, checks it and installs it. Removing it leaves the game as it was. The ones you had put by hand are noticed too, and never removed. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
+**改造 Mods.** Download a mod from its page and OmniKami finds it, checks it and installs it. Removing it leaves the game as it was. The ones you had put by hand, or with Vortex, are recognised too: you can take them out, and OmniKami keeps them in case you want them back. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 

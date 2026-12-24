@@ -31,7 +31,8 @@ public interface IHandheld : IDisposable
     Task<bool> Grant();
     string? Resolve(string path, string? gameFolder);
     void OpenPage(string url);
-    void OpenFolder(string path);
+    /// <inheritdoc cref="Vortex.IsHere"/>
+    bool HasVortex { get; }
     bool StartsWithWindows { get; set; }
 
     /// <summary>The file that understands speech is here.</summary>
@@ -94,11 +95,7 @@ public sealed class WindowsHandheld : IHandheld
         if (Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps)
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose();
     }
-    public void OpenFolder(string path)
-    {
-        // By its whole path, or one next to the program would come first.
-        if (Directory.Exists(path)) System.Diagnostics.Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), [path]).Dispose();
-    }
+    public bool HasVortex => Vortex.IsHere();
 
     public bool StartsWithWindows { get => StartWithWindows.Get(); set => StartWithWindows.Set(value); }
 

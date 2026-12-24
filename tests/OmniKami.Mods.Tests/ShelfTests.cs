@@ -197,8 +197,8 @@ public class ShelfTests : InFolder
         Link(real);
         Assert.Contains("«~mods» es un enlace", Assert.Throws<ModException>(() => Take()).Message);
         Assert.Empty(Open().All());
-        Assert.DoesNotContain(Shelf.Below(Path.Combine(Game, "Paks")), f => f.Contains("Cool"));
-        Assert.Equal(2, Shelf.Below(mods).Count()); // unless it is what was asked for
+        Assert.DoesNotContain(Folders.Below(Path.Combine(Game, "Paks")), f => f.Contains("Cool"));
+        Assert.Equal(2, Folders.Below(mods).Count()); // unless it is what was asked for
     }
 
     [Fact]

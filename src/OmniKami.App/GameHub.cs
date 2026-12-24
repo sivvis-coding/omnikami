@@ -327,7 +327,7 @@ public sealed class GameHub : IDisposable
     }
 
     public ModInstaller? ModsOf(KnownGame game) =>
-        ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id), () => IsOpen(game), game.Folder) : null;
+        ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id), () => IsOpen(game), game.Folder, () => Handheld.HasVortex) : null;
 
     /// <summary>Ids of the recommended mods that are in the game, whoever put them there.</summary>
     public IReadOnlyList<string> ModIds(KnownGame game) => ModsOf(game)?.Present(game.Profile.Mods) ?? [];
@@ -417,12 +417,7 @@ public sealed class GameHub : IDisposable
         {
             // Without a name to go by it may be a launcher.
             if (running.Game.Profile.Exe.Length > 0 || ProgramFolder(running.Game) is null) Save(id, Saved(id) with { ExePath = running.ExePath });
-            if (ModsOf(running.Game) is { } installer)
-            {
-                mods = [.. installer.Installed().Select(m => m.Name)];
-                // Each unknown file by itself, so that a new one can be told from those that were already there.
-                byHand = [.. installer.ByHand(running.Game.Profile.Mods).SelectMany(m => m.Mod is { } known ? [known.Name] : m.Files.Select(f => Path.GetFileName(f)))];
-            }
+            if (ModsOf(running.Game) is { } installer) (mods, byHand) = ([.. installer.Installed().Select(m => m.Name)], installer.NamesByHand(running.Game.Profile.Mods));
         }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
         (_running, _looks) = (running, 0);
