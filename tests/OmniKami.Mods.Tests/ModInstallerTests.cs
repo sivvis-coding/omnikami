@@ -32,6 +32,8 @@ public class ModInstallerTests : InFolder
     }
     private Dictionary<string, string> Snapshot() => Directory.EnumerateFiles(Game, "*", SearchOption.AllDirectories)
         .ToDictionary(f => Path.GetRelativePath(Game, f), File.ReadAllText);
+    /// <summary>What there was not before, written the same in Windows and in Linux.</summary>
+    private IEnumerable<string> New(Dictionary<string, string> before) => Snapshot().Keys.Except(before.Keys).Select(f => f.Replace('\\', '/')).Order();
 
     [Fact]
     public void Installing_and_removing_leaves_the_game_exactly_as_it_was()
@@ -83,7 +85,7 @@ public class ModInstallerTests : InFolder
         var before = Snapshot();
         foreach (var f in files.Split(',')) Write($"m/{f}", "mod");
         var mod = From("game").Install("X", Unpacked("m"));
-        Assert.Equal(goes.Split(',').Order(), Snapshot().Keys.Except(before.Keys).Order());
+        Assert.Equal(goes.Split(',').Order(), New(before));
         Assert.Contains("Choca con «X»", Assert.Throws<ModException>(() => From("game").Install("Y", Unpacked("m"))).Message);
 
         Directory.Move(Game, Path.Combine(_root, "moved"));
@@ -740,7 +742,7 @@ public class ModInstallerTests : InFolder
         string[] Of(int mod) => [.. own.Select(f => f.Replace(".", $"{mod}."))];
         PutArchive("One", [.. notes, .. Of(1)]);
         PutArchive("Two", [.. notes, .. Of(2)]); // no two mods with a readme could be together
-        Assert.Equal(Of(1).Concat(Of(2)).Order(), Snapshot().Keys.Except(before.Keys).Order());
+        Assert.Equal(Of(1).Concat(Of(2)).Order(), New(before));
     }
 
     [Theory]
@@ -750,7 +752,7 @@ public class ModInstallerTests : InFolder
     {
         var before = Snapshot();
         PutArchive("X", files.Split(','));
-        Assert.Equal(goes.Split(',').Order(), Snapshot().Keys.Except(before.Keys).Order());
+        Assert.Equal(goes.Split(',').Order(), New(before));
     }
 
     [Fact]
