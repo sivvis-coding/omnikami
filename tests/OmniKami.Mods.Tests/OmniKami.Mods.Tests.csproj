@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../src/OmniKami.Mods/OmniKami.Mods.csproj" />
-    <None Include="fixtures/**" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-</Project>

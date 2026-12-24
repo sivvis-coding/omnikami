@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../src/OmniKami.Performance/OmniKami.Performance.csproj" />
-    <None Include="fixtures/**" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-</Project>

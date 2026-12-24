@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SoraKami.App/SoraKami.App.csproj" />
+    <Project Path="src/SoraKami.Assistant/SoraKami.Assistant.csproj" />
+    <Project Path="src/SoraKami.Games/SoraKami.Games.csproj" />
+    <Project Path="src/SoraKami.Mods/SoraKami.Mods.csproj" />
+    <Project Path="src/SoraKami.Performance/SoraKami.Performance.csproj" />
+    <Project Path="src/SoraKami.Reports/SoraKami.Reports.csproj" />
+    <Project Path="src/SoraKami.Trophies/SoraKami.Trophies.csproj" />
+    <Project Path="src/SoraKami.Updates/SoraKami.Updates.csproj" />
+    <Project Path="src/SoraKami.Voice/SoraKami.Voice.csproj" />
+    <Project Path="src/SoraKami.Windows/SoraKami.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SoraKami.App.Tests/SoraKami.App.Tests.csproj" />
+    <Project Path="tests/SoraKami.Architecture.Tests/SoraKami.Architecture.Tests.csproj" />
+    <Project Path="tests/SoraKami.Assistant.Tests/SoraKami.Assistant.Tests.csproj" />
+    <Project Path="tests/SoraKami.Games.Tests/SoraKami.Games.Tests.csproj" />
+    <Project Path="tests/SoraKami.Mods.Tests/SoraKami.Mods.Tests.csproj" />
+    <Project Path="tests/SoraKami.Performance.Tests/SoraKami.Performance.Tests.csproj" />
+    <Project Path="tests/SoraKami.Reports.Tests/SoraKami.Reports.Tests.csproj" />
+    <Project Path="tests/SoraKami.Trophies.Tests/SoraKami.Trophies.Tests.csproj" />
+    <Project Path="tests/SoraKami.Updates.Tests/SoraKami.Updates.Tests.csproj" />
+    <Project Path="tests/SoraKami.Voice.Tests/SoraKami.Voice.Tests.csproj" />
+    <Project Path="tests/SoraKami.Windows.Tests/SoraKami.Windows.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SoraKami.Cli/SoraKami.Cli.csproj" />
+  </Folder>
+</Solution>

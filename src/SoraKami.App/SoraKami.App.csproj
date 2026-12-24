@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SoraKami</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('Assets/sorakami.ico')">Assets/sorakami.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- One file to download and open. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>embedded</DebugType>
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The game folders travel inside the program. -->
+    <EmbeddedResource Include="../../games/**/*.json" LogicalName="games/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="SoraKami.App.Tests" />
+    <!-- 1 GB, many times what it uses. A few bytes in Downloads can say that they are millions of files, and opening them would leave the game without memory. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="1073741824" />
+    <AvaloniaResource Include="Assets/MPlus1-*.ttf;Assets/*.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SoraKami.Games/SoraKami.Games.csproj" />
+    <ProjectReference Include="../SoraKami.Performance/SoraKami.Performance.csproj" />
+    <ProjectReference Include="../SoraKami.Mods/SoraKami.Mods.csproj" />
+    <ProjectReference Include="../SoraKami.Trophies/SoraKami.Trophies.csproj" />
+    <ProjectReference Include="../SoraKami.Voice/SoraKami.Voice.csproj" />
+    <ProjectReference Include="../SoraKami.Reports/SoraKami.Reports.csproj" />
+    <ProjectReference Include="../SoraKami.Assistant/SoraKami.Assistant.csproj" />
+    <ProjectReference Include="../SoraKami.Updates/SoraKami.Updates.csproj" />
+    <ProjectReference Include="../SoraKami.Windows/SoraKami.Windows.csproj" />
+  </ItemGroup>
+</Project>

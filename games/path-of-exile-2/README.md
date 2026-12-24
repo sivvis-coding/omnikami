@@ -51,12 +51,12 @@ If that ever gets cleared up, this is what is known:
 
 ## Good to know
 
-- **The first Path of Exile also runs as `PathOfExileSteam.exe`**, and as `PathOfExile.exe` outside Steam. OmniKami recognises a game by its program, so it can take one for the other.
+- **The first Path of Exile also runs as `PathOfExileSteam.exe`**, and as `PathOfExile.exe` outside Steam. SoraKami recognises a game by its program, so it can take one for the other.
 - **`present` does not mean Easy Anti-Cheat or BattlEye.** Grinding Gear Games says that it has anti-cheat functions, but names no product.
 - `nexusDomain` is left out because nothing from there should be installed.
 - The game's upscaler can be turned off, according to [a player on 1.0](https://github.com/ValveSoftware/Proton/issues/8296). It is in `alwaysHas` because the value for off is not known, and to avoid adding RSR on top of FSR 4.1.
 - The names of the options in the recipes are descriptions, not the exact words in the Spanish menu, which were not found.
-- The menu has its own sharpness option, according to RPG Site. OmniKami cannot see it here and may still suggest RIS: use only one of the two.
+- The menu has its own sharpness option, according to RPG Site. SoraKami cannot see it here and may still suggest RIS: use only one of the two.
 - Vulkan or DirectX 12: sources disagree about which one runs better on AMD, so there is no recipe. The official advice is to change to DirectX 12 if the game crashes on opening with Vulkan.
 
 ## Still to be confirmed

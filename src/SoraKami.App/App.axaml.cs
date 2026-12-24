@@ -1,0 +1,115 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using SoraKami.App.Models;
+using SoraKami.App.Views;
+using SoraKami.Windows;
+
+namespace SoraKami.App;
+
+public sealed class App : Application
+{
+    internal static bool Demo { get; set; }
+    /// <summary>Started by Windows: stay by the clock.</summary>
+    internal static bool Background { get; set; }
+    /// <summary>Shows the widget after a while, to look at it without a gamepad.</summary>
+    internal static bool ShowWidget { get; set; }
+    /// <summary>A new version could not take the place of this one.</summary>
+    internal static bool NotReplaced { get; set; }
+
+    /// <summary>Signalled by a second copy of the program before it leaves.</summary>
+    internal static WaitHandle? Again { get; set; }
+
+    public override void Initialize()
+    {
+        // The words are in Spanish, so the numbers are too, whatever the language of Windows.
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("es-ES");
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var hub = new GameHub(Demo ? DemoHandheld.Sample() : new WindowsHandheld());
+            Action<Action> onScreen = a => Dispatcher.UIThread.Post(a);
+            var voice = new ListenModel(hub, onScreen);
+            var model = new MainModel(hub, voice, onScreen) { Shown = !Background };
+            var window = new MainWindow { DataContext = model };
+            var widget = new WidgetWindow();
+            widget.DataContext = new WidgetModel(hub, voice, onScreen, widget.Leave, Open);
+            var stop = new CancellationTokenSource();
+            var summon = new Summon();
+            summon.Called += () => onScreen(widget.Toggle);
+            _ = Task.Run(() => hub.Watch(stop.Token));
+            if (OperatingSystem.IsWindows()) summon.Start();
+
+            // Closing the window leaves SoraKami by the clock, or there would be nobody to call from a game.
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            window.Closing += (_, e) =>
+            {
+                if (e.CloseReason != WindowCloseReason.WindowClosing) return; // the app is ending, and closes it itself
+                e.Cancel = true;
+                if (Demo) onScreen(() => desktop.Shutdown());
+                else window.Hide();
+            };
+            model.Library.QuitAsked += () => desktop.Shutdown();
+            model.Wanted += () => widget.Afterwards(Open);
+            var icon = new TrayIcon { ToolTipText = "SoraKami", Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
+            icon.Clicked += (_, _) => Open();
+            Paint();
+            if (PlatformSettings is { } settings) settings.ColorValuesChanged += (_, _) => Paint();
+            TrayIcon.SetIcons(this, [icon]);
+            if (Background) model.Library.OpenedAlone(DateTime.Now);
+            else window.Show();
+            if (NotReplaced) model.Library.Update.Failed();
+            // By then this version works, and the one before is not needed.
+            DispatcherTimer.RunOnce(() => Task.Run(hub.Handheld.Updates.Tidy), TimeSpan.FromMinutes(1));
+            if (ShowWidget) DispatcherTimer.RunOnce(widget.Toggle, TimeSpan.FromSeconds(12));
+            // Opening the program again brings back the one that is by the clock.
+            var again = Again is { } a ? ThreadPool.RegisterWaitForSingleObject(a, (_, _) => onScreen(Open), null, Timeout.Infinite, executeOnlyOnce: false) : null;
+            desktop.Exit += (_, _) => { again?.Unregister(null); icon.Dispose(); stop.Cancel(); summon.Dispose(); };
+
+            // On a dark taskbar the dark one would not be seen.
+            void Paint()
+            {
+                using var file = AssetLoader.Open(new($"avares://SoraKami/Assets/{(OperatingSystem.IsWindows() && Taskbar.IsLight() ? "black" : "white")}.ico"));
+                window.Icon = icon.Icon = new(file);
+            }
+
+            void Open()
+            {
+                window.Show();
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                window.Activate();
+                if (OperatingSystem.IsWindows() && window.TryGetPlatformHandle() is { } me) FrontWindow.Take(me.Handle);
+            }
+
+            // Whatever ends the app, the driver goes back to how it was.
+            desktop.Exit += (_, _) => hub.Dispose();
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => { Log(hub.Handheld.DataFolder, e.ExceptionObject); hub.Dispose(); };
+        }
+        base.OnFrameworkInitializationCompleted();
+
+        static NativeMenuItem Item(string text, Action run)
+        {
+            var item = new NativeMenuItem(text);
+            item.Click += (_, _) => run();
+            return item;
+        }
+
+        static void Log(string folder, object error)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Facts.CrashPath(folder), $"{DateTime.Now:u}\n{error}");
+            }
+            catch (Exception e) when (Trouble.Expected(e)) { }
+        }
+    }
+}

@@ -5,11 +5,11 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
-    <Using Include="OmniKami.Tests" />
+    <Using Include="SoraKami.Tests" />
     <Compile Include="$(MSBuildThisFileDirectory)InFolder.cs" />
   </ItemGroup>
   <!-- The tests of the screens need xunit 3 because Avalonia does. -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'OmniKami.App.Tests'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'SoraKami.App.Tests'">
     <PackageReference Include="xunit" Version="2.9.3" />
   </ItemGroup>
 </Project>

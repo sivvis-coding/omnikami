@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/SoraKami.Assistant/SoraKami.Assistant.csproj" />
+  </ItemGroup>
+</Project>

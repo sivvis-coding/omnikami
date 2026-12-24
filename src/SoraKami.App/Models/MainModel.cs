@@ -1,0 +1,242 @@
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SoraKami.Windows;
+
+namespace SoraKami.App.Models;
+
+public sealed class GameTile(KnownGame game, bool open, Pictures pictures)
+{
+    public KnownGame Game => game;
+    public bool Open => open;
+    public string Name => Game.Profile.Name;
+    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "";
+    /// <summary>Not looked for until the tile is on the screen. Null for games that have none: then the initial stays.</summary>
+    public Task<Bitmap?> Picture => field ??= pictures.Of(game);
+    public string State => Game.Profile.Tailored ? "Con ficha propia" : "";
+}
+
+public sealed record ProgramTile(Program Program)
+{
+    public string Name => Path.GetFileNameWithoutExtension(GameWatcher.FileName(Program.Path));
+    public string Where => Program.Path;
+}
+
+public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open, Action openReports, Action<Action> onScreen) : ObservableObject
+{
+    public UpdateModel Update => field ??= new(hub, onScreen, fresh => { hub.Handheld.GiveWayTo(fresh); Quit(); });
+    public string VersionText => $"SoraKami {Facts.Version}";
+    [ObservableProperty] public partial IReadOnlyList<GameTile> Games { get; private set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<ProgramTile> Programs { get; private set; } = [];
+    [ObservableProperty] public partial bool Choosing { get; private set; }
+    [ObservableProperty] public partial string Problems { get; private set; } = "";
+    /// <summary>Says how many there are, or nothing if there are none.</summary>
+    [ObservableProperty] public partial string ReportsText { get; private set; } = "";
+    [RelayCommand] private void OpenReports() => openReports();
+
+    public void Refresh()
+    {
+        ReportsText = hub.Reports.Pending().Count is > 0 and var noted ? $"Fallos apuntados: {noted}" : "";
+        Games = [.. hub.Games.Select(g => (Game: g, Open: hub.Active?.Profile.Id == g.Profile.Id)).Where(g => g.Open || hub.IsInstalled(g.Game)).Select(g => new GameTile(g.Game, g.Open, pictures))
+            .OrderByDescending(t => t.Open).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
+        Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
+    }
+
+    [RelayCommand] private void Open(GameTile tile) => open(tile.Game);
+
+    [RelayCommand]
+    private void Choose()
+    {
+        Choosing = !Choosing;
+        if (Choosing)
+            Programs = [.. hub.Handheld.Programs().Where(p => p.HasWindow && p.Id != Environment.ProcessId).OrderByDescending(p => p.Memory).Take(12).Select(p => new ProgramTile(p))];
+    }
+
+    [RelayCommand]
+    private void Add(ProgramTile tile)
+    {
+        var game = hub.Add(tile.Program);
+        Choosing = false;
+        Refresh();
+        open(game);
+    }
+
+    /// <summary>Asking Windows takes a moment: not until it is on the screen.</summary>
+    private Startup Startup { get => _startup ??= hub.Handheld.Startup(); }
+    private Startup? _startup;
+    public bool Starts => Startup != Windows.Startup.No;
+    public string StartText => "Arrancar con Windows: " + Startup switch { Windows.Startup.Always => "sí", Windows.Startup.Desktop => "solo en el escritorio", _ => "no" };
+    [RelayCommand]
+    private async Task ToggleStart()
+    {
+        bool on = !Starts;
+        Problems = "";
+        try
+        {
+            await hub.Handheld.OpenWithWindows(on);
+            _startup = null;
+            if (on && !Starts) Problems = "Windows no ha dado permiso, así que SoraKami no arrancará solo. Prueba otra vez.";
+            else if (on && Startup != Windows.Startup.Always) Problems = "Windows no ha dado permiso, así que SoraKami solo se abrirá al entrar en el escritorio. Para el modo Xbox, quítalo y vuelve a ponerlo.";
+            else if (!on && Starts) Problems = "Windows no ha dado permiso, así que SoraKami seguirá arrancando solo. Prueba otra vez.";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { _startup = null; Problems = Trouble.Text(e); }
+        OnPropertyChanged(nameof(StartText));
+        OnPropertyChanged(nameof(Starts));
+    }
+
+    /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
+    [ObservableProperty] public partial string AloneText { get; private set; } = "";
+    public void OpenedAlone(DateTime when) => AloneText = $"Windows ha abierto SoraKami a las {when:HH:mm}{(hub.Handheld.InXboxMode ? ", en el modo Xbox" : "")}.";
+
+    public event Action? QuitAsked;
+    [RelayCommand] private void Quit() => QuitAsked?.Invoke();
+
+    public void StopChoosing() => Choosing = false;
+}
+
+public sealed partial class GameModel : ObservableObject
+{
+    public KnownGame Game { get; }
+    public string Name => Game.Profile.Name;
+    public PerformanceModel Performance { get; }
+    public ModsModel Mods { get; }
+    public TrophiesModel Trophies { get; }
+    [ObservableProperty] public partial Bitmap? Picture { get; private set; }
+    [ObservableProperty] public partial int Tab { get; set; }
+
+    public GameModel(GameHub hub, KnownGame game, Action<string> say, Pictures? pictures = null)
+    {
+        Game = game;
+        if (pictures is not null) _ = Ask(pictures);
+        Performance = new(hub, game, say, () => Tab = 1);
+        Mods = new(hub, game, say, Performance.Refresh);
+        Trophies = new(hub, game, say);
+    }
+
+    private async Task Ask(Pictures pictures) => Picture = await pictures.Of(Game);
+
+    partial void OnTabChanged(int value)
+    {
+        if (value == 0) Performance.Refresh();
+        if (value == 1) _ = Mods.Refresh();
+        if (value == 2) _ = Trophies.Load();
+    }
+
+    public void MoveTab(int by) => Tab = (Tab + by + 3) % 3;
+}
+
+public sealed partial class MainModel : ObservableObject
+{
+    private readonly GameHub _hub;
+    private readonly ListenModel _voice;
+    private readonly Pictures _pictures;
+    private bool _played, _noted; // a game has been open since the list came out, and something was noted
+    private ReportsModel? _reports;
+
+    public LibraryModel Library { get; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
+    public bool InGame => Screen is GameModel;
+    /// <summary>What B does now: stops what is going on, closes the message or goes back. Null when there is nowhere to go back to.</summary>
+    private Action? Way => Screen is ReportsModel { Doing: not (Doing.Nothing or Doing.Sending) } busy ? busy.Stop : Toast.Length > 0 ? CloseToast : Screen switch
+    {
+        LibraryModel l => l.Choosing ? l.StopChoosing : null,
+        _ => ToLibrary,
+    };
+    public bool CanGoBack => Way is not null;
+
+    /// <summary>There is something to look at, whether the window is there or not.</summary>
+    public event Action? Wanted;
+
+    /// <param name="onScreen">Runs something on the thread of the screen: the hub speaks from others.</param>
+    public MainModel(GameHub hub, ListenModel voice, Action<Action> onScreen)
+    {
+        (_hub, _voice, _pictures) = (hub, voice, new(hub));
+        Library = new(hub, _pictures, Open, ToReports, onScreen);
+        Library.Refresh();
+        Library.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(LibraryModel.Choosing)) OnPropertyChanged(nameof(CanGoBack)); };
+        Screen = Library;
+        hub.ActiveChanged += () => onScreen(ActiveChanged);
+        hub.GamesChanged += () => onScreen(() => { if (Shown) Library.Refresh(); });
+        hub.Live += s => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
+        hub.Marked += id => onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
+        hub.Message += m => onScreen(() => Say(m));
+        hub.Noted += () => onScreen(() =>
+        {
+            _noted = _played |= hub.Active is not null;
+            if (hub.Active is null) ActiveChanged(); // the game may have closed while it was being told
+            else if (Shown && Screen == Library) Library.Refresh();
+            (Screen as ReportsModel)?.Refresh();
+        });
+    }
+
+    /// <summary>Hidden by the clock it does nothing: a game that is starting needs the machine for itself.</summary>
+    public bool Shown
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (value) ActiveChanged();
+        }
+    } = true;
+
+    public void Say(string message) { Toast = message; _hub.Remember(message); }
+    [RelayCommand] private void CloseToast() => Toast = "";
+
+    private void Open(KnownGame game) => Screen = new GameModel(_hub, game, Say, _pictures);
+
+    private void ActiveChanged()
+    {
+        _played |= _hub.Active is not null;
+        // What was noted while playing is looked at now, when there is time for it.
+        if (_hub.Active is null && _noted)
+        {
+            _noted = _played = false;
+            ToReports();
+            Wanted?.Invoke();
+            return;
+        }
+        if (!Shown) return;
+        Library.Refresh();
+        if (_hub.Active is null) _ = Library.Update.Look();
+        // Opening a game takes you to it; closing it leaves you there, to read how it went.
+        if (_hub.Active is { } active && (Screen as GameModel)?.Game.Profile.Id != active.Profile.Id) Open(active);
+        else if (Screen is GameModel g) g.Performance.Refresh();
+    }
+
+    /// <returns>False if there is nowhere to go back to.</returns>
+    public bool Back()
+    {
+        var way = Way;
+        way?.Invoke();
+        return way is not null;
+    }
+
+    [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }
+    private void ToReports()
+    {
+        // A new one would not know what this one is still sending or being told.
+        if (_reports is not { Doing: Doing.Sending or Doing.Talking })
+        {
+            _reports = new(_hub, _voice, Say);
+            _reports.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(ReportsModel.Doing)) OnPropertyChanged(nameof(CanGoBack)); };
+        }
+        Screen = _reports;
+    }
+    partial void OnScreenChanging(ObservableObject value) => Away();
+
+    /// <summary>What Y does.</summary>
+    public void Talk() => (Screen as ReportsModel)?.SayAgainCommand.Execute(null);
+    /// <summary>Another window is in front.</summary>
+    public void Away()
+    {
+        if (Screen is not ReportsModel { IsTalking: true }) return;
+        if (_voice.Open) _voice.GiveUp(); // half a sentence must not take the place of a whole one
+        _voice.Leave();
+    }
+
+    /// <returns>False if there are no tabs here.</returns>
+    public bool MoveTab(int by) { (Screen as GameModel)?.MoveTab(by); return InGame; }
+}

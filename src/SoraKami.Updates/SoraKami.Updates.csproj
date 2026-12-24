@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoraKami.Updates.Tests" />
+    <ProjectReference Include="../SoraKami.Games/SoraKami.Games.csproj" />
+  </ItemGroup>
+</Project>

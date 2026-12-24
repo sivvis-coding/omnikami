@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OmniKami game",
+  "title": "SoraKami game",
   "description": "games/<id>/game.json. If you do not know something, leave the field out. Never guess.",
   "type": "object",
   "additionalProperties": false,
@@ -92,7 +92,7 @@
             },
             "frameCap": {
               "$ref": "#/$defs/option",
-              "description": "The game's own frame rate limit. List the values as the game writes them: OmniKami reads the number in each one, so 'FrameLimit_60' is 60. Without a number, or with 0, it means no limit."
+              "description": "The game's own frame rate limit. List the values as the game writes them: SoraKami reads the number in each one, so 'FrameLimit_60' is 60. Without a number, or with 0, it means no limit."
             },
             "dynamicFps": {
               "$ref": "#/$defs/option",
@@ -262,7 +262,7 @@
           "filmGrain"
         ]
       },
-      "description": "What the game always does by itself, with no way to turn it off or no known 'off' value. Typically 'upscaler' or 'sharpness'. OmniKami then stops recommending RSR or RIS on top."
+      "description": "What the game always does by itself, with no way to turn it off or no known 'off' value. Typically 'upscaler' or 'sharpness'. SoraKami then stops recommending RSR or RIS on top."
     },
     "recipes": {
       "type": "object",
