@@ -10,9 +10,10 @@ public sealed record InstalledFile(string Path, string Sha256, bool ReplacedOrig
 /// <param name="Complete">False while copying. If it stays so, the machine died half way.</param>
 /// <param name="Folder">Where it went in, and what the paths of its files start from. Null in what was written before v0.1.5.</param>
 /// <param name="Way">To that folder from the top of the game, if it was known. It is still so when Steam takes the game to another disk.</param>
+/// <param name="Whole">Each of its files went in at one go. In what was written before v0.1.6 one may have been cut in half.</param>
 public sealed record InstalledMod(
     string Id, string Name, DateTimeOffset Installed, IReadOnlyList<InstalledFile> Files, string? ModId = null, IReadOnlyList<string>? Skipped = null, bool Complete = true,
-    string? Folder = null, string? Way = null)
+    string? Folder = null, string? Way = null, bool Whole = false)
 {
     /// <summary>It is where the game does not look: until v0.1.5 everything went next to the program.</summary>
     [JsonIgnore] public bool Lost { get; init; }
@@ -221,7 +222,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
 
         var found = Found(game.Mods);
         if (found.FirstOrDefault(m => m.Vortex && m.Files.Any(f => Has(targets, f))) is { } theirs && hasVortex?.Invoke() == true)
-            throw new ModException($"Ocuparía el sitio de «{theirs.Name}», puesto con Vortex. Para quitarlo, {WithVortex}");
+            throw new ModException($"Ocuparía el sitio de «{theirs.Name}», que ha puesto Vortex. Para quitarlo, {WithVortex}");
 
         // Libraries and scripts are code. Those of a recommended one are known, and what else came with it matters if the game loads it by itself.
         string[] code = [.. plan.Files.Select(f => Path.GetFileName(f.Target)).Where(f => Path.GetExtension(f).ToLowerInvariant() is var e && (e == ".asi" || e is ".dll" or ".lua" && (mod is null || IsDoor(f))))
@@ -305,7 +306,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         var dir = Path.Combine(store, id);
         var mod = new InstalledMod(id, name, DateTimeOffset.Now,
             [.. files.Select(f => new InstalledFile(f.Target, Hash(Path.Combine(unpacked, f.Name)), File.Exists(Places.Inside(f.Target, at))))],
-            modId, skipped, Complete: false, at, Way(at));
+            modId, skipped, Complete: false, at, Way(at), Whole: true);
 
         foreach (var f in mod.Files.Where(f => f.ReplacedOriginal)) SafeFile.Copy(Places.Inside(f.Path, at), Path.Combine(dir, "original", f.Path));
         Write(mod);
@@ -317,7 +318,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Undo(mod, at, force: true);
+            Undo(mod, at);
             throw new ModException($"No he podido copiar el mod y lo he dejado todo como estaba. ¿Hay espacio en el disco? ¿Está el juego abierto? Detalle técnico: {e.Message}");
         }
         return mod;
@@ -338,32 +339,47 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         if (Directory.Exists(at))
         {
             foreach (var f in mod.Files.DistinctBy(f => Path.GetDirectoryName(f.Path))) Folders.NotThroughLinks(Places.Inside(f.Path, at), at);
-            return Undo(mod, at, force: !mod.Complete);
+            return Undo(mod, at);
         }
         if (!Directory.Exists(Path.GetPathRoot(at))) throw new ModException($"Ese mod está en un disco que ahora no veo ({Path.GetPathRoot(at)}). Conéctalo y prueba otra vez.");
         Forget(mod); // the game is no longer there
         return [];
     }
 
-    private IReadOnlyList<string> Undo(InstalledMod mod, string at, bool force)
+    private IReadOnlyList<string> Undo(InstalledMod mod, string at)
     {
         var dir = Path.Combine(store, mod.Id);
         var kept = new List<InstalledFile>();
-        foreach (var f in mod.Files)
+        bool cut = mod is { Complete: false, Whole: false }; // then a file that nobody has changed looks as if somebody had
+        try
         {
-            var full = Places.Inside(f.Path, at);
-            var original = Path.Combine(dir, "original", f.Path);
-            var now = File.Exists(full) ? Hash(full) : null;
-            // Removing it was interrupted, or Windows did not even let it be replaced. It would not let it be put back either.
-            bool untouched = f.ReplacedOriginal && now is not null && now == Hash(original);
-            if (!force && now is not null && now != f.Sha256 && !untouched) { kept.Add(f); continue; }
-            if (force) SafeFile.Remove(SafeFile.Draft(full)); // the one that was being copied
-            if (untouched) continue;
-            if (f.ReplacedOriginal) SafeFile.Copy(original, full);
-            else { SafeFile.Remove(full); Folders.DeleteEmptyParents(full, at); }
+            // First the ones that only make room, and then from the last one that went in: that way each one fits, because it did then.
+            foreach (var f in mod.Files.Reverse().OrderBy(f => f.ReplacedOriginal))
+            {
+                var full = Places.Inside(f.Path, at);
+                var original = Path.Combine(dir, "original", f.Path);
+                SafeFile.Remove(SafeFile.Draft(full)); // the one that was being copied when it was cut
+                var now = File.Exists(full) ? Hash(full) : null;
+                // Removing it was interrupted, or Windows did not even let it be replaced. It would not let it be put back either.
+                if (f.ReplacedOriginal && now is not null && now == Hash(original)) continue;
+                if (!cut && now is not null && now != f.Sha256) { kept.Add(f); continue; }
+                if (f.ReplacedOriginal) SafeFile.Copy(original, full);
+                else { SafeFile.Remove(full); Folders.DeleteEmptyParents(full, at); }
+            }
+            if (!Directory.Exists(at)) throw new DirectoryNotFoundException(at); // its card is out, and what seems to be gone is in there
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (mod.Complete) Write(mod with { Complete = false, Whole = true });
+            throw new ModException($"Se ha quedado a medias. Cierra el juego, mira que su disco esté conectado y tenga sitio, y pulsa «Quitar». Detalle técnico: {e.Message}");
         }
         // Keep the saved originals if anything was skipped: they may still be needed.
-        if (kept.Count == 0) Directory.Delete(dir, recursive: true); else Forget(mod with { Files = kept });
+        if (kept.Count > 0) Forget(mod with { Files = kept });
+        else
+        {
+            File.Delete(Path.Combine(dir, "mod.json")); // before what it replaced, or it could never be taken out
+            Folders.Delete(dir);
+        }
         return [.. kept.Select(f => f.Path)];
     }
 

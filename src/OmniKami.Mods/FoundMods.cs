@@ -47,8 +47,8 @@ internal sealed class FoundMods(string program, string top)
         [
             .. mine.Select(m => new FoundMod(m.Mod, m.Mod.Name, m.Files, Place(m.Files), m.Files.Any(vortex.HasPut), Doubtful(m.Mod, m.Files), 0)),
             .. all.Where(f => !VortexLists.IsOwn(f)).GroupBy(Which)
-                // A text that somebody left there is not a mod.
-                .Where(g => g.Key.Source is not null || g.Any(f => loose.Contains(f) || IsUe4ss(f) || Unreal.IsPacked(f)))
+                // A text that somebody left there is not a mod, nor is what UE4SS writes while it runs.
+                .Where(g => g.Key.Source is not null || g.Any(f => loose.Contains(f) || Unreal.IsPacked(f) || IsUe4ss(f) && (f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || Folders.Has(Path.Combine(_ue4ss, "Mods"), f))))
                 .Select(g => Unknown(g.Key.Source, [.. g.Order(Paths)])).OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
 
@@ -63,7 +63,7 @@ internal sealed class FoundMods(string program, string top)
         FoundMod Unknown(string? source, string[] files) => new(null,
             source is not null ? DownloadFinder.NameOf(source) : files.Any(IsUe4ss) ? "UE4SS" : files.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Path.GetFileName(door) : SafePath.Shown(Path.GetFileNameWithoutExtension(files[0]), 100),
             files, Place(files), files.Any(vortex.HasPut), source is null ? [] : [.. files.Where(f => vortex.SourceOf(f) is null)],
-            vortex.FilesOf(source).Count(f => !files.Contains(f, Paths) && !named.Contains(f) && !taken(f) && SafePath.Inside(top, f) is not null && File.Exists(f)));
+            vortex.FilesOf(source).Count(f => !files.Contains(f, Paths) && !named.Contains(f) && !taken(f) && File.Exists(f) && SafePath.Inside(top, f) is not null)); // its names can be anything
     }
 
     private bool IsUe4ss(string file) => Folders.Has(_ue4ss, file) || Path.GetFileName(file).Equals("dwmapi.dll", StringComparison.OrdinalIgnoreCase) && Directory.Exists(_ue4ss);

@@ -88,7 +88,7 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
             SafeFile.Write(Record(dir), mod);
             throw;
         }
-        Directory.Delete(dir, recursive: true);
+        Folders.Delete(dir);
     }
 
     /// <summary>All of them or none.</summary>

@@ -1,4 +1,5 @@
 using System.IO.Enumeration;
+using OmniKami.Games;
 
 namespace OmniKami.Mods;
 
@@ -43,6 +44,13 @@ internal static class Folders
             try { Directory.Delete(d); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; } // somebody is in it, and it does no harm
         }
+    }
+
+    /// <summary>With everything in it, also what is read-only, which Windows does not delete.</summary>
+    public static void Delete(string folder)
+    {
+        foreach (var f in Below(folder).ToArray()) SafeFile.Remove(f);
+        Directory.Delete(folder, recursive: true);
     }
 
     /// <summary>From the one of the file up, without the top one.</summary>

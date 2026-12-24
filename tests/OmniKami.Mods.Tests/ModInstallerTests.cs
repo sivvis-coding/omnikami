@@ -122,6 +122,17 @@ public class ModInstallerTests : InFolder
     }
 
     [Fact]
+    public void What_gets_in_under_another_name_goes_next_to_the_program_too()
+    {
+        foreach (var f in new[] { "tool/bin/x64/Game.exe", "licenses/a.bin" }) Write($"game/{f}", "game");
+        foreach (var f in new[] { "Scaler.dll", "Scaler.ini", "licenses/b.bin" }) Write($"m/{f}", "mod");
+        var before = Snapshot();
+        new ModInstaller(Path.Combine(Game, "tool/bin/x64"), Path.Combine(_root, "store"), root: Game)
+            .Install("X", Unpacked("m"), rename: new Dictionary<string, string> { ["Scaler.dll"] = "dxgi.dll" }, modId: "x");
+        Assert.Equal(["licenses/b.bin", "tool/bin/x64/Scaler.ini", "tool/bin/x64/dxgi.dll"], Snapshot().Keys.Except(before.Keys).Select(f => f.Replace('\\', '/')).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Does_not_overwrite_a_file_the_game_updated_later()
     {
         Write("m/data/a.bin", "modded");
@@ -147,8 +158,8 @@ public class ModInstallerTests : InFolder
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_root, "store")));
     }
 
-    [Fact]
-    public void An_install_cut_half_way_can_be_undone()
+    [Theory, InlineData(true), InlineData(false)] // until v0.1.5 a file could be cut in half too
+    public void An_install_cut_half_way_can_be_undone(bool whole)
     {
         var before = Snapshot();
         Write("m/data/a.bin", "modded");
@@ -158,8 +169,8 @@ public class ModInstallerTests : InFolder
         Directory.Delete(Path.Combine(Game, "then"), recursive: true);
         // As if the battery had died while copying.
         var record = Path.Combine(_root, "store", mod.Id, "mod.json");
-        File.WriteAllText(record, File.ReadAllText(record).Replace("\"Complete\":true", "\"Complete\":false"));
-        Write("game/data/a.bin", "mod");
+        File.WriteAllText(record, File.ReadAllText(record).Replace("\"Complete\":true", "\"Complete\":false").Replace("\"Whole\":true", $"\"Whole\":{(whole ? "true" : "false")}"));
+        if (!whole) Write("game/data/a.bin", "mod");
         File.Delete(Path.Combine(Game, "sub", "fix.dll"));
         Write("game/sub/fix.dll.omnikami", "lib");
 
@@ -167,6 +178,76 @@ public class ModInstallerTests : InFolder
         Assert.Empty(_mods.Uninstall(mod.Id));
         Assert.Equal(before, Snapshot());
         Assert.Equal(["data"], Directory.GetDirectories(Game).Select(d => Path.GetFileName(d)));
+    }
+
+    [Fact]
+    public void What_somebody_put_after_it_was_cut_half_way_stays()
+    {
+        Write("m/data/a.bin", "modded");
+        Write("m/dxgi.dll", "mod");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Complete = false }); // the battery died,
+        Write("game/data/a.bin", "updated by Steam"); // and nobody looked at the mods again for a while
+        Write("game/dxgi.dll", "mine");
+        Assert.Equal(["a.bin", "dxgi.dll"], _mods.Uninstall(mod.Id).Select(f => Path.GetFileName(f)).Order());
+        Assert.Equal(("updated by Steam", "mine"), (Snapshot()[Path.Combine("data", "a.bin")], Snapshot()["dxgi.dll"]));
+    }
+
+    [Fact]
+    public void Half_a_file_does_not_stay_when_somebody_has_changed_the_whole_one()
+    {
+        Write("m/data/a.bin", "modded");
+        var mod = _mods.Install("X", Unpacked("m"));
+        Write("game/data/a.bin.omnikami", "orig"); // the battery died while it was coming out
+        Write("game/data/a.bin", "updated by Steam");
+        Assert.Single(_mods.Uninstall(mod.Id));
+        Assert.Equal(["a.bin"], Directory.GetFiles(Path.Combine(Game, "data")).Select(f => Path.GetFileName(f)));
+    }
+
+    [Fact]
+    public void One_that_is_left_half_out_says_so_and_can_be_finished()
+    {
+        Write("game/a.bin", "original too");
+        var before = Snapshot();
+        var mod = Put("X", "a.bin", "data/a.bin", "new.dll");
+        var inUse = Directory.CreateDirectory(Path.Combine(Game, "a.bin.omnikami")); // nobody can write that one
+        Assert.StartsWith("Se ha quedado a medias.", Assert.Throws<ModException>(() => _mods.Uninstall(mod.Id)).Message);
+        Assert.False(_mods.Installed().Single().Complete);
+        // It went in before the others, so it is the last one out. Any other way there might be no room for all of them.
+        Assert.Equal(before.Keys.Order(), Snapshot().Keys.Order());
+        Assert.Equal(("x", "original"), (Snapshot()["a.bin"], Snapshot()[Path.Combine("data", "a.bin")]));
+        inUse.Delete();
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public async Task With_its_card_pulled_out_half_way_it_is_not_forgotten()
+    {
+        var (before, card) = (Snapshot(), Path.Combine(_root, "card"));
+        Write("m/a.dll", "mod");
+        Write("m/new/b.dll", "mod");
+        Directory.CreateDirectory(Path.Combine(Game, "new", "b.dll")); // that one cannot go in, and it takes a second to give up
+        var installing = Task.Run(() => _mods.Install("X", Unpacked("m")));
+        while (!File.Exists(Path.Combine(Game, "new", "b.dll.omnikami"))) await Task.Delay(1);
+        for (bool there = true; there; there = Directory.Exists(Game))
+            try { Directory.Move(Game, card); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // Windows does not let it go while that file is open
+        Assert.StartsWith("Se ha quedado a medias.", (await Assert.ThrowsAsync<ModException>(() => installing)).Message);
+        Directory.Move(card, Game);
+        Assert.True(File.Exists(Path.Combine(Game, "a.dll")));
+        Assert.Empty(_mods.Uninstall(_mods.Installed().Single().Id));
+        Directory.Delete(Path.Combine(Game, "new"), recursive: true);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void Nothing_of_it_is_left_behind_though_the_game_has_it_read_only()
+    {
+        File.SetAttributes(Path.Combine(Game, "data", "a.bin"), FileAttributes.ReadOnly);
+        Write("m/data/a.bin", "modded");
+        Assert.Empty(_mods.Uninstall(_mods.Install("X", Unpacked("m")).Id)); // Windows does not delete what is read-only
+        Assert.Equal(("original", true), (Snapshot()[Path.Combine("data", "a.bin")], File.GetAttributes(Path.Combine(Game, "data", "a.bin")).HasFlag(FileAttributes.ReadOnly)));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_root, "store")));
     }
 
     [Fact]
@@ -291,7 +372,7 @@ public class ModInstallerTests : InFolder
         Write("m/data/a.bin", "modded");
         Write("m/new.bin", "new");
         var mod = _mods.Install("X", Unpacked("m"));
-        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null, Way = null, Complete = false });
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null, Way = null, Complete = false, Whole = false });
         Write("game/data/a.bin", "mod"); // cut in half,
         File.Delete(Path.Combine(Game, "new.bin")); // and this one not even that
         Assert.Empty(_mods.Uninstall(mod.Id));

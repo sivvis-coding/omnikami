@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using OmniKami.Games;
 using OmniKami.Mods;
 
@@ -73,6 +74,17 @@ public class FoundModsTests : InFolder
     }
 
     [Fact]
+    public void What_UE4SS_writes_while_it_runs_is_not_another_one()
+    {
+        foreach (var f in new[] { "dwmapi.dll", "ue4ss/UE4SS.dll" }) SafeFile.Write(Path.Combine(_root, "m", f), "mod"u8.ToArray());
+        var mod = _mods.Install("UE4SS", Path.Combine(_root, "m"));
+        Write($"{Program}/ue4ss/UE4SS.log");
+        Assert.Empty(All());
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Empty(All());
+    }
+
+    [Fact]
     public void The_library_that_others_need_stays()
     {
         Write($"{Program}/dsound.dll", $"{Program}/Fix.asi", $"{Program}/Fix.ini", $"{Program}/Other.asi");
@@ -137,7 +149,7 @@ public class FoundModsTests : InFolder
         Write($"{Paks}/~mods/A_P.pak");
         File.WriteAllText(Path.Combine(_root, "outside.txt"), "x");
         var inside = new[] { "A_P.pak", "../pakchunk0.pak", "..\\pakchunk0.ucas", "../../../Binaries/Win64/P.exe" };
-        List($"{Paks}/~mods", [.. inside.Concat(["../../../../../outside.txt", Path.Combine(_root, "outside.txt"), "/etc/hostname", "C:/Windows/win.ini"]).Select(f => (f, "Evil-1-1700000000"))]);
+        List($"{Paks}/~mods", [.. inside.Concat(["../../../../../outside.txt", Path.Combine(_root, "outside.txt"), "/etc/hostname", "C:/Windows/win.ini", "no\0name"]).Select(f => (f, "Evil-1-1700000000"))]);
         var evil = Assert.Single(_mods.Found([]));
         Assert.Equal(("A_P.pak", 3), (Files(evil.Files).Single(), evil.Elsewhere));
         var before = Snapshot();
@@ -180,6 +192,24 @@ public class FoundModsTests : InFolder
     {
         Write(Path.Combine(place.Length > 0 ? place : Program, Path.GetFileName(file)));
         Assert.Equal([$"any [{place}]: {Path.GetFileName(file)}"], All(Known("any", file)));
+    }
+
+    [Fact]
+    public void Nothing_takes_the_place_of_what_Vortex_has_put()
+    {
+        Write($"{Paks}/~mods/A_P.pak", $"{Program}/version.dll");
+        List($"{Paks}/~mods", ("A_P.pak", "Cool-1-1700000000"));
+        string Ask(string file)
+        {
+            var archive = Path.Combine(_root, $"{Guid.NewGuid():N}.zip");
+            using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create)) zip.CreateEntry(file);
+            return string.Join(" ", _mods.Ask(GameProfile.Generic("G", "P.exe", 1), new(false, ""), archive, null));
+        }
+        _vortex = true;
+        Assert.Equal("Ocuparía el sitio de «Cool», que ha puesto Vortex. Para quitarlo, abre Vortex, desactívalo y pulsa «Deploy Mods».", Assert.Throws<ModException>(() => Ask("A_P.pak")).Message);
+        Assert.Contains("que pusiste a mano (version.dll)", Ask("version.dll"));
+        _vortex = false; // it was uninstalled and left everything there
+        Assert.Contains("Ocupará el sitio de otro mod", Ask("A_P.pak"));
     }
 
     [Fact]
@@ -285,19 +315,6 @@ public class FoundModsTests : InFolder
         Write($"{Paks}/~mods/A_P.pak");
         _mods.TakeOut(theirs);
         Assert.Equal(["Cool", "version.dll"], _mods.Away().Select(m => m.Name));
-    }
-
-    [Fact]
-    public void Nothing_goes_in_over_what_Vortex_has_put()
-    {
-        Write($"{Paks}/~mods/A_P.pak", $"{Paks}/~mods/A_P.ucas");
-        List($"{Paks}/~mods", ("A_P.pak", "Cool-1-1700000000"), ("A_P.ucas", "Cool-1-1700000000"));
-        var zip = Path.Combine(_root, "x.zip");
-        using (var a = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create)) a.CreateEntry("A_P.ucas").Open().Dispose();
-        string Ask() => string.Join(" ", _mods.Ask(GameProfile.Generic("G", "P.exe", 1), new(false, ""), zip, null));
-        Assert.Contains("Ocupará el sitio de otro mod", Ask()); // it is not here any more
-        _vortex = true;
-        Assert.Contains("el sitio de «Cool», puesto con Vortex. Para quitarlo, abre Vortex", Assert.Throws<ModException>(Ask).Message);
     }
 
     [Fact]
