@@ -554,6 +554,18 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void What_the_player_turns_on_by_themselves_is_not_thanks_to_the_change()
+    {
+        using var s = Playing();
+        Play(s, 240);
+        Agree(s, ("para", "fluidez"), ("ris", "50")); // which cannot make it any faster
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Rsr = new(true, 80) }; // in the panel of AMD or in the one of the console
+        s.Handheld.Capable = 58; // because of that
+        Play(s, 240);
+        Assert.Equal("No puedo compararlo", s.Hub.Judge(Full(s.Hub))?.Title);
+    }
+
+    [AvaloniaFact]
     public void The_options_of_the_game_are_judged_the_next_time_it_is_played()
     {
         using var s = Playing();

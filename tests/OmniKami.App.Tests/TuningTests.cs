@@ -511,6 +511,23 @@ public class TuningTests
     }
 
     [AvaloniaFact]
+    public void What_was_measured_without_the_change_says_nothing_about_it()
+    {
+        using var s = Playing(claude: true);
+        Say(s, "Va a tirones");
+        Press(s, "Aplicar");
+        s.Toggle();
+        foreach (var (on, minutes) in new[] { (true, 4), (false, 10), (true, 2) }) // to see the difference, in the panel of AMD
+        {
+            s.Handheld.Amd.State = s.Handheld.Amd.State with { Rsr = new(on, 80) };
+            s.Handheld.Capable = on ? 60 : 48;
+            Play(s, minutes * 60);
+        }
+        s.Toggle();
+        Assert.Equal("Va más fluido", It(s).Title);
+    }
+
+    [AvaloniaFact]
     public void What_may_be_chance_is_told_again_once_it_is_sure()
     {
         using var s = Playing(claude: true);
@@ -540,6 +557,65 @@ public class TuningTests
             s.Toggle();
             Assert.Equal((title, seconds == 600), (It(s).Title, s.Widget.OnAssistant)); // there only to hear something new
         }
+    }
+
+    [AvaloniaFact]
+    public void What_the_player_already_knows_does_not_bring_them_back_to_this_tab()
+    {
+        using var s = Playing(claude: true);
+        Say(s, "Va a tirones");
+        Press(s, "Aplicar");
+        var seen = new List<(string Title, bool There)>();
+        foreach (var (seconds, fps) in new[] { (200, 60d), (60, 30d), (1500, 60d) })
+        {
+            s.Toggle();
+            s.Handheld.Capable = fps;
+            Play(s, seconds);
+            s.Toggle();
+            seen.Add((It(s).Title, s.Widget.OnAssistant));
+            s.Press(Pad.RB); // back to the FPS
+        }
+        Assert.Equal([("Va más fluido", true), ("Puede que vaya mejor", false), ("Va más fluido", false)], seen);
+    }
+
+    [AvaloniaFact]
+    public void What_could_not_be_compared_is_told_as_soon_as_it_can()
+    {
+        using var s = Playing(claude: true);
+        s.Handheld.Capable = 60;
+        Say(s, "Va a tirones");
+        Press(s, "Aplicar"); // "Juega unos minutos, vuelve a abrirme y te enseño el antes y el después."
+        var seen = new List<(string Title, bool There)>();
+        foreach (bool battery in new[] { true, false })
+        {
+            s.Toggle();
+            s.Handheld.OnBattery = battery;
+            Play(s, 250);
+            s.Toggle();
+            seen.Add((It(s).Title, s.Widget.OnAssistant));
+            s.Press(Pad.RB); // back to the FPS
+        }
+        Assert.Equal([("No puedo compararlo", true), ("Va más fluido", true)], seen);
+    }
+
+    [AvaloniaFact]
+    public void That_it_can_no_longer_be_compared_is_no_news()
+    {
+        using var s = Playing(claude: true);
+        Say(s, "Va a tirones");
+        Press(s, "Aplicar");
+        s.Toggle();
+        Play(s, 100);
+        s.Handheld.Capable = 60;
+        Play(s, 100);
+        s.Toggle();
+        Assert.Equal(("Puede que vaya mejor", true), (It(s).Title, s.Widget.OnAssistant));
+        s.Press(Pad.RB); // back to the FPS
+        s.Toggle();
+        s.Handheld.OnBattery = true;
+        Play(s, 250);
+        s.Toggle();
+        Assert.Equal(("No puedo compararlo", false), (It(s).Title, s.Widget.OnAssistant));
     }
 
     [AvaloniaFact]

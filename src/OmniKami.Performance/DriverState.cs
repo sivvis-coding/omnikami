@@ -14,6 +14,9 @@ public sealed record DriverState(Setting? Cap = null, Setting? Rsr = null, Setti
     /// <summary>This one, and where it says nothing, the other.</summary>
     public DriverState Or(DriverState other) => new(Cap ?? other.Cap, Rsr ?? other.Rsr, Ris ?? other.Ris, Afmf ?? other.Afmf);
 
+    /// <summary>It scales the image, so the game runs in another way, whoever has turned it on.</summary>
+    internal bool Scales => Rsr is { On: true };
+
     /// <summary>Only the options that the other one mentions.</summary>
     internal DriverState Only(DriverState other) => Where(of => of(other) is not null);
 

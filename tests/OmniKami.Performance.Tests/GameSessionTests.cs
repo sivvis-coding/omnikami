@@ -280,8 +280,26 @@ public class GameSessionTests : InFolder
         Assert.Equal(2, s.Lately()!.Minutes.Count);
         _amd.Now = _amd.Now with { Ris = new(false, 50) };
         Assert.Null(s.Lately());
-        _amd.Now = _amd.Now with { Ris = new(true, 50), Rsr = new(true, 80) }; // the plan says nothing about RSR
+        Play(s, 40, 70);
+        _amd.Now = _amd.Now with { Ris = new(true, 50) };
+        Assert.All(s.Lately()!.Minutes, m => Assert.Equal(50, m.AvgFps, 0)); // only while it was as the plan says
         Assert.Equal(2, s.Lately()!.Minutes.Count);
+    }
+
+    [Fact]
+    public void Scaled_by_the_driver_it_runs_in_another_way_although_the_plan_says_nothing_about_it()
+    {
+        var s = Session(Sharp with { Auto = false });
+        Play(s, 50, 130);
+        _amd.Now = _amd.Now with { Rsr = new(true, 80) }; // in the panel of AMD
+        Assert.Empty(s.Lately()!.Minutes);
+        Play(s, 58, 70);
+        Assert.Equal(58, Assert.Single(s.Lately()!.Minutes).AvgFps, 0);
+        _amd.Now = _amd.Now with { Rsr = new(false, 80) };
+        Assert.Equal(2, s.Lately()!.Minutes.Count);
+        s.SetPlan(new(60, false, new(Rsr: new(true, 80))), limit: false); // and if it was asked for here, it counts from the first moment
+        Play(s, 58, 65);
+        Assert.Single(s.Lately()!.Minutes);
     }
 
     [Fact]

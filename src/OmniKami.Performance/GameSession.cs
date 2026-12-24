@@ -33,13 +33,15 @@ public sealed class GameSession
     private readonly DateTimeOffset _start;
     private readonly Lock _lock = new();
     private readonly FrameWindows _windows = new();
-    private readonly List<((GamePlan, int?, Limiter, int) With, FrameStats Stats)> _history = [];
+    private readonly List<((GamePlan, int?, Limiter, int, bool) With, FrameStats Stats)> _history = [];
 
     private GamePlan _plan;
+    private GamePlan _still; // what of it was so, the last time that anybody looked
     private TargetKeeper _keeper;
     private Limiter _limiter;
     private Conditions? _machine; // the last time that anybody looked
     private int _again; // times that what had been measured has stopped counting
+    private bool _scaled; // by the driver, whoever has asked for it
     private string _message = "";
     private string? _failed;
     private bool _back, _ended; // what the plan says nothing about has yet to go back
@@ -55,7 +57,7 @@ public sealed class GameSession
     /// <param name="driver">Null when there is no AMD driver: it still measures and advises.</param>
     public GameSession(string game, GamePlan plan, DriverGuard? driver, SessionLog log, Func<Conditions> conditions, int refreshHz = 120)
     {
-        (_game, _plan, _driver, _log, _conditions, _refreshHz, _start) = (game, plan, driver, log, conditions, refreshHz, DateTimeOffset.Now);
+        (_game, _plan, _still, _driver, _log, _conditions, _refreshHz, _start) = (game, plan, plan, driver, log, conditions, refreshHz, DateTimeOffset.Now);
         _keeper = new(plan.Target, refreshHz);
         State = new(FrameStats.Empty, plan, _keeper.Cap, "");
     }
@@ -78,10 +80,12 @@ public sealed class GameSession
             if (!same && !back) _given = limit ? null : theirs ? _plan : given ? null : _given;
             // Going back is not asking for a limit: it is of whoever had it then, or has put it since.
             if (!same || _limiter == Limiter.Nobody) _limiter = back && (theirs || given) ? Limiter.Another : Limiter.Us;
-            (_plan, _message, _failed) = (plan, "", null);
+            (_plan, _still, _message, _failed) = (plan, plan, "", null);
             _windows.Clear();
             _back |= back;
             Apply(plan.Driver ?? new(), _back);
+            try { _scaled = _driver?.Read().Scales == true; }
+            catch (DriverException) { } // the next look will tell
             Tell(same ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
         }
     }
@@ -127,25 +131,26 @@ public sealed class GameSession
         lock (_lock)
         {
             Look();
-            if (_machine is not { } now || _limiter != Limiter.Us || _keeper.Rising) return null;
-            if (_driver is not null && _plan.Without(_driver.Theirs(now.Driver)) != _plan) return null;
+            if (_machine is not { } now || _limiter != Limiter.Us || _keeper.Rising || _still != _plan) return null;
             return new([.. Alike.Chunk(PerMinute).Where(m => m.Length == PerMinute).Select(FrameStats.Combine)], _plan.Target, _keeper.Cap, now);
         }
     }
     private const int PerMinute = 60 / FrameWindows.Seconds;
 
     // The limit may go down and up again, and a change be taken back: what was measured before that counts again.
-    private (GamePlan, int?, Limiter, int) AsNow => (_plan, _keeper.Cap, _limiter, _again);
+    private (GamePlan, int?, Limiter, int, bool) AsNow => (_still, _keeper.Cap, _limiter, _again, _scaled);
     private IEnumerable<FrameStats> Alike => _history.Where(w => w.With == AsNow).Select(w => w.Stats);
 
-    // Without the charger it is another machine, so what was measured with it stops counting. Once a minute, because it takes a while.
+    // Without the charger it is another machine, so what was measured with it stops counting. And so does what is measured while somebody
+    // else has changed what the plan says of the driver. Once a minute, because it takes a while.
     private void Look()
     {
         try
         {
             var now = _conditions();
             if (_machine is { } then && Diagnosis.Apart(now, then) is not null) _again++;
-            _machine = now;
+            (_machine, _scaled) = (now, now.Driver.Scales);
+            if (_driver is not null) _still = _plan.Without(_driver.Theirs(now.Driver));
         }
         catch (DriverException) { } // as far as we know, it is as it was
     }

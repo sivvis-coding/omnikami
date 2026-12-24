@@ -20,7 +20,8 @@ public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What
     private const int AtMost = 10; // the last ones are the most alike
 
     /// <summary>Whether measuring says anything about it. Generated frames look smoother while the game itself runs a little worse.</summary>
-    public static bool CanTell(Proposal proposal, Situation now) => proposal.Goal != Goal.Other && Advisor.Generates(now) == Advisor.Generates(proposal.On(now));
+    public static bool CanTell(Proposal proposal, Situation now) => proposal.Goal != Goal.Other && Generating(now) == Generating(proposal.On(now));
+    private static (bool, bool) Generating(Situation s) => (Advisor.Generates(s), s.Driver.Afmf is { On: true }); // there may be two at once
 
     /// <summary>Null if there would be no telling whether it has helped, or there was not enough play before.</summary>
     /// <param name="measured">With the plan there is now.</param>
@@ -30,7 +31,9 @@ public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What
         if ((earlier?.Before ?? measured) is not { } before || before.Minutes.Count < Enough || !CanTell(proposal, now)) return null;
         var (atOnce, later) = Proposals.Changes(proposal, now);
         var set = proposal.Set.Keys.Where(now.Settings.ContainsKey).ToDictionary(o => o, o => now.Settings[o]);
-        return new(proposal.Goal, before with { Minutes = [.. before.Minutes.TakeLast(AtMost)] }, [.. earlier?.What ?? [], .. atOnce, .. later], earlier?.OldPlan ?? now.Plan, set.With(earlier?.OldSet));
+        // With the driver as it is going to be: if it is in another way when this is judged, that is not because of the change.
+        var conditions = before.Conditions with { Driver = (proposal.Plan.Driver ?? new()).Or(before.Conditions.Driver) };
+        return new(proposal.Goal, before with { Minutes = [.. before.Minutes.TakeLast(AtMost)], Conditions = conditions }, [.. earlier?.What ?? [], .. atOnce, .. later], earlier?.OldPlan ?? now.Plan, set.With(earlier?.OldSet));
     }
 
     /// <returns>Null while there is not enough to tell.</returns>
@@ -39,19 +42,19 @@ public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What
         if (after.Minutes.Count < Enough) return null;
         bool sameWish = Before.Wanted == after.Wanted;
         var numbers = $"Antes: {Say(Before)}.\nAhora: {Say(after)}.";
-        if (Diagnosis.Apart(after.Conditions, Before.Conditions) is { } apart) return new(true, "No puedo compararlo", $"{apart} Eso cuenta más que el cambio.\n{numbers}");
+        if ((Diagnosis.Apart(after.Conditions, Before.Conditions) ?? (after.Conditions.Driver.Scales != Before.Conditions.Driver.Scales ? "Ha cambiado el escalador del driver (RSR)." : null)) is { } apart)
+            return new(true, "No puedo compararlo", $"{apart} Eso cuenta más que el cambio.\n{numbers}", Sure: false);
         if (sameWish && after.Cap < Before.Cap)
             return new(false, $"Ya no aguanta {Before.Cap}", $"He bajado el límite a {after.Cap} para que vaya estable. Puede ser por el cambio o por la zona del juego.\n{numbers}");
         if (sameWish && after.Cap > Before.Cap) numbers = $"He podido subir el límite de {Before.Cap} a {after.Cap}.\n{numbers}";
 
         bool smoother = Goal == Goal.Smoothness; // how it looks is not for us to say, only what it costs
-        var (better, worse) = Compare(after, sure: true);
+        var ((better, worse), perhaps) = (Compare(after, sure: true), Compare(after, sure: false));
         if (worse) return new(false, smoother ? "No ha mejorado" : "Mira si te compensa", numbers);
-        if (better && smoother) return new(true, "Va más fluido", numbers);
-        var perhaps = Compare(after, sure: false);
+        if (better && smoother && !perhaps.Worse) return new(true, "Va más fluido", numbers); // faster, but perhaps with more stutters, is not
         if (perhaps.Worse || perhaps.Better && smoother)
             return new(!perhaps.Worse, $"Puede que vaya {(perhaps.Worse ? "peor" : "mejor")}",
-                $"De un minuto a otro cambia tanto que puede ser casualidad.{(after.Minutes.Count < AtMost ? " Juega un rato más y vuelve a abrirme." : "")}\n{numbers}", Sure: false);
+                $"{(better ? "Unas cosas van mejor y otras quizá peor. " : "")}De un minuto a otro cambia tanto que puede ser casualidad.{(after.Minutes.Count < AtMost ? " Juega un rato más y vuelve a abrirme." : "")}\n{numbers}", Sure: false);
         return smoother ? new(false, "No noto diferencia", numbers) : new(true, "No te cuesta fluidez", numbers);
     }
 
@@ -85,5 +88,5 @@ public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What
 }
 
 /// <param name="Good">There is no reason to go back.</param>
-/// <param name="Sure">False if it may be chance, and playing a little more would tell.</param>
+/// <param name="Sure">False if later it could be told better: it may be chance, or it runs now on another machine.</param>
 public sealed record Outcome(bool Good, string Title, string Text, bool Sure = true);

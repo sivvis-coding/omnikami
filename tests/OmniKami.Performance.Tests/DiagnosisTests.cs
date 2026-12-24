@@ -33,10 +33,10 @@ public class DiagnosisTests : InFolder
         Assert.Contains("OptiScaler", Assert.Single(Diagnosis.Explain(bad, [.. GoodDays.Select(d => d with { Conditions = Good with { ModsByHand = [] } })]).Differences));
     }
 
-    [Fact]
-    public void Does_not_invent_a_cause()
+    [Theory, InlineData("32.0.1", "100"), InlineData("?", "100"), InlineData("32.0.1", null)] // or nobody could read it
+    public void Does_not_invent_a_cause(string driver, string? build)
     {
-        var v = Diagnosis.Explain(Play(9, 30), GoodDays);
+        var v = Diagnosis.Explain(Play(9, 30, Good with { GpuDriver = driver, GameBuild = build }), GoodDays);
         Assert.Empty(v.Differences);
         Assert.Contains("No veo nada distinto", v.Summary);
     }

@@ -309,9 +309,10 @@ public sealed partial class AssistantModel : ObservableObject
     public bool Judge()
     {
         if (_missing is not null || _game()?.Game is not { } game || _hub.Saved(game.Profile.Id).Trial is not { } trial || _tuning.Verdict(game) is not var (page, sure)) return false;
-        bool news = _verdict is not { } known || known.Trial != trial || sure && !known.Sure;
+        var known = _verdict?.Trial == trial ? _verdict : null;
+        bool news = known is null || sure && !known.Value.Sure;
         if (!news && _last is not null && _last != _verdict?.Page) return false; // they are reading something else
-        (_verdict, _last) = ((trial, page, sure), page);
+        (_verdict, _last) = ((trial, page, sure || known?.Sure == true), page); // once it has been told for sure, it is no longer new
         Rest();
         return news;
     }

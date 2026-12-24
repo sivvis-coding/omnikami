@@ -45,14 +45,17 @@ public static class Diagnosis
     internal static string? Apart(Conditions now, Conditions then)
     {
         return now.OnBattery != then.OnBattery ? now.OnBattery ? "Ahora juegas con batería y antes con el cargador." : "Ahora juegas con el cargador y antes con batería."
-            : now.PowerMode != then.PowerMode ? $"El modo de energía es «{now.PowerMode}» y era «{then.PowerMode}»."
+            : Another(now.PowerMode, then.PowerMode) ? $"El modo de energía es «{now.PowerMode}» y era «{then.PowerMode}»."
             : !SameFrameGeneration(now, then) ? "Ha cambiado la generación de fotogramas."
             : !same(now.GameMods, then.GameMods) || !same(now.ModsByHand, then.ModsByHand) ? "Han cambiado los mods del juego."
-            : now.GpuDriver != then.GpuDriver ? "Ha cambiado el driver de la gráfica."
-            : now.GameBuild != then.GameBuild ? "El juego se ha actualizado." : null;
+            : Another(now.GpuDriver, then.GpuDriver) ? "Ha cambiado el driver de la gráfica."
+            : Another(now.GameBuild, then.GameBuild) ? "El juego se ha actualizado." : null;
 
         static bool same(IReadOnlyList<string>? a, IReadOnlyList<string>? b) => (a ?? []).Order().SequenceEqual((b ?? []).Order());
     }
+
+    // What nobody could read may be the same.
+    private static bool Another(string? a, string? b) => a != b && a is not (null or "?") && b is not (null or "?");
 
     private static bool SameFrameGeneration(Conditions a, Conditions b) =>
         (a.Driver.Afmf?.On ?? false) == (b.Driver.Afmf?.On ?? false)
@@ -62,10 +65,10 @@ public static class Diagnosis
     {
         var c = new List<string>();
         if (now.OnBattery && !then.OnBattery) c.Add("hoy juegas con batería y antes con cargador.");
-        if (now.PowerMode != then.PowerMode) c.Add($"el modo de energía es «{now.PowerMode}» y era «{then.PowerMode}».");
+        if (Another(now.PowerMode, then.PowerMode)) c.Add($"el modo de energía es «{now.PowerMode}» y era «{then.PowerMode}».");
         if (now.SleptSinceBoot && !then.SleptSinceBoot) c.Add("la consola ha estado suspendida desde el último arranque. Prueba a reiniciarla.");
-        if (now.GpuDriver != then.GpuDriver) c.Add($"el driver de la gráfica ha cambiado ({then.GpuDriver} → {now.GpuDriver}).");
-        if (now.GameBuild != then.GameBuild) c.Add("el juego se ha actualizado.");
+        if (Another(now.GpuDriver, then.GpuDriver)) c.Add($"el driver de la gráfica ha cambiado ({then.GpuDriver} → {now.GpuDriver}).");
+        if (Another(now.GameBuild, then.GameBuild)) c.Add("el juego se ha actualizado.");
         // Days from before anybody looked for the ones put by hand say nothing about them.
         var byHand = then.ModsByHand is { } known ? (now.ModsByHand ?? []).Except(known) : [];
         foreach (var m in now.GameMods.Except(then.GameMods).Concat(byHand)) c.Add($"hay un mod nuevo: {m}.");

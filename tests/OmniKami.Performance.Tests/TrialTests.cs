@@ -70,6 +70,15 @@ public class TrialTests
     }
 
     [Fact]
+    public void Faster_but_perhaps_rougher_is_not_for_sure_more_fluid()
+    {
+        var after = Ran(60, 38, 0) with { Minutes = [.. new[] { 5, 12, 25, 14 }.Select(n => FrameStats.Empty with { AvgFps = 60, Low1Fps = 38, StuttersPerMinute = n })] };
+        var said = Trying(Goal.Smoothness).Judge(after)!;
+        Assert.Equal((false, false, "Puede que vaya peor"), (said.Good, said.Sure, said.Title));
+        Assert.StartsWith("Unas cosas van mejor y otras quizá peor. De un minuto a otro cambia tanto", said.Text);
+    }
+
+    [Fact]
     public void Of_a_better_image_it_only_tells_the_cost()
     {
         var trial = Trying(Goal.Image);
@@ -116,19 +125,24 @@ public class TrialTests
         { "Han cambiado los mods del juego.", Usual with { ModsByHand = ["a.dll"] } },
         { "Ha cambiado el driver de la gráfica.", Usual with { GpuDriver = "26.2" } },
         { "El juego se ha actualizado.", Usual with { GameBuild = "101" } },
+        { "Ha cambiado el escalador del driver (RSR).", Usual with { Driver = new(Rsr: new(true, 80)) } },
     };
 
     [Theory, MemberData(nameof(Others))]
     public void What_else_has_changed_counts_more_than_the_change(string why, Conditions now)
     {
         var said = Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = now })!;
-        Assert.Equal((true, "No puedo compararlo"), (said.Good, said.Title)); // nothing to take back because of this
+        Assert.Equal((true, "No puedo compararlo", false), (said.Good, said.Title, said.Sure)); // nothing to take back because of this, and later it may be told
         Assert.StartsWith($"{why} Eso cuenta más que el cambio.\nAntes: 48 FPS", said.Text);
     }
 
     [Fact]
     public void What_makes_little_difference_or_none_does_not_get_in_the_way() => Assert.Equal("No ha mejorado",
         Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = Usual with { SleptSinceBoot = true, FreeMemoryMb = 900, GameMods = ["Otro", "Mod"], ModsByHand = null } })!.Title);
+
+    [Theory, InlineData("?", "100"), InlineData("26.1", null)]
+    public void What_nobody_could_read_has_not_changed(string driver, string? build) => Assert.Equal("No ha mejorado",
+        Trying(Goal.Smoothness).Judge(Ran(20, 10, 30) with { Conditions = Usual with { GpuDriver = driver, GameBuild = build } })!.Title);
 
     [Fact]
     public void Plugged_in_again_is_also_another_machine() =>
@@ -156,6 +170,8 @@ public class TrialTests
     {
         Assert.Null(Trial.Of(Change(new(60, Driver: new(Afmf: new(true, 0)))), Now, Before));
         Assert.Null(Trial.Of(Change(new(60, Driver: new(Afmf: new(false, 0)))), Now with { Driver = new(Afmf: new(true, 0)) }, Before));
+        var both = Now with { Driver = new(Afmf: new(true, 0)), Helpers = [Helper.LosslessScaling] };
+        Assert.False(Trial.CanTell(Change(new(60, Driver: new(Afmf: new(false, 0)))), both)); // nor with one of two
     }
 
     [Fact]
