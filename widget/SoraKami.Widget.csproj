@@ -29,6 +29,7 @@
     <PackageDownload Include="Microsoft.Gaming.XboxGameBar" Version="[$(GameBarKit)]" />
   </ItemGroup>
   <ItemGroup>
+    <Content Remove="Assets/*.png;GameBar/Icons/*.png" />
     <Content Include="Assets/*.png;GameBar/Icons/*.png" />
   </ItemGroup>
   <!-- Inside a target because where the packages are is not known until they have been restored. -->
@@ -38,7 +39,8 @@
     </PropertyGroup>
     <ItemGroup>
       <CsWinRTInputs Include="$(GameBarKitFolder)lib/uap10.0/Microsoft.Gaming.XboxGameBar.winmd" />
-      <Content Include="$(GameBarKitFolder)lib/uap10.0/Microsoft.Gaming.XboxGameBar.winmd;$(GameBarKitFolder)private/Microsoft.Gaming.XboxGameBar.Private.winmd;$(GameBarKitFolder)runtimes/win10-x64/native/Microsoft.Gaming.XboxGameBar.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <GameBarKitFile Include="$(GameBarKitFolder)lib/uap10.0/Microsoft.Gaming.XboxGameBar.winmd;$(GameBarKitFolder)private/Microsoft.Gaming.XboxGameBar.Private.winmd;$(GameBarKitFolder)runtimes/win10-x64/native/Microsoft.Gaming.XboxGameBar.dll" />
+      <Content Include="@(GameBarKitFile)" Link="%(GameBarKitFile.Filename)%(GameBarKitFile.Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 </Project>
