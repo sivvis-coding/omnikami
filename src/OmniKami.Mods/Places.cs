@@ -12,7 +12,7 @@ internal sealed class Places(string program, string top)
 {
     // Games do not bring these, and what loads the mods looks in them.
     private static readonly string[] OfLoaders = ["mods", "plugins", "scripts", "natives", "reframework", "BepInEx", "MelonLoader", "reshade-shaders"];
-    private static bool IsOfLoaders(string folder) => OfLoaders.Contains(folder, StringComparer.OrdinalIgnoreCase);
+    public static bool IsOfLoaders(string folder) => OfLoaders.Contains(folder, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The folder of the program and the ones that it is in, up to the top one.</summary>
     public IEnumerable<string> Levels
@@ -36,7 +36,7 @@ internal sealed class Places(string program, string top)
         if (into.Length > 0) return [.. names.Select(n => Plain(Renamed(n[cut..]), Path.Combine(program, into)))];
 
         // The program only looks for these in its own folder, so that is what the one that they come in stands for.
-        var doors = names.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Folders.Of(door[cut..]) : null;
+        var doors = names.FirstOrDefault(n => ModInstaller.IsDoor(Renamed(n[cut..]))) is { } door ? Folders.Of(door[cut..]) : null;
         Func<string, (string Folder, string Path)?> unreal = Unreal.Is(program) ? Unreal.Places(program, names, cut) : _ => null;
         return
         [

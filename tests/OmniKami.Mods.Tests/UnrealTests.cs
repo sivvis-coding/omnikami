@@ -71,6 +71,7 @@ public class UnrealTests : InFolder
     [InlineData("dxgi.dll", $"{Program}dxgi.dll")]
     [InlineData("My mod/reshade/x.fx", $"{Program}x.fx")]
     [InlineData("My mod/dlls/x.bin", $"{Program}x.bin")]
+    [InlineData("My mod/plugins/x.asi", $"{Program}plugins/x.asi")] // those of the project have each one its folder
     [InlineData("ue4ss/UE4SS.dll", $"{Program}ue4ss/UE4SS.dll")]
     [InlineData("UE4SS v3/ue4ss/Mods/A/Content/x.lua", $"{Program}ue4ss/Mods/A/Content/x.lua")]
     public void Each_file_goes_where_the_game_looks_for_it(string file, string goes)
@@ -126,6 +127,27 @@ public class UnrealTests : InFolder
         var before = Snapshot();
         Put(Mods(), ["M/a/x_P.pak", "M/a/x_P.ucas", "M/a/x_P.utoc", "M/a/x_P.json", "M/a/dxgi.dll", "M/b.cfg"]);
         Assert.Equal([$"{Program}b.cfg", $"{Program}dxgi.dll", $"{Paks}~mods/a/x_P.json", $"{Paks}~mods/a/x_P.pak", $"{Paks}~mods/a/x_P.ucas", $"{Paks}~mods/a/x_P.utoc"], New(before));
+    }
+
+    [Theory] // some mods look for the settings of others there
+    [InlineData("x_P.pak System/x.json", "~mods/System/x.json ~mods/x_P.pak")]
+    [InlineData("M/x_P.pak M/x_P.ucas M/System/Sub/x.json", "~mods/System/Sub/x.json ~mods/x_P.pak ~mods/x_P.ucas")]
+    // In one that is already there.
+    [InlineData("Theirs/x_P.pak Theirs/x.json", "~mods/Theirs/x.json ~mods/Theirs/x_P.pak")]
+    [InlineData("M/Theirs/x.json", "~mods/Theirs/x.json")]
+    [InlineData("Suit/x_P.pak Theirs/x.json", "~mods/Suit/x_P.pak ~mods/Theirs/x.json")]
+    // These are not for them.
+    [InlineData("x_P.pak dxgi.dll System/x.json", "../../Binaries/Win64/System/x.json ../../Binaries/Win64/dxgi.dll ~mods/x_P.pak")]
+    [InlineData("x_P.pak reshade-shaders/x.fx", "../../Binaries/Win64/reshade-shaders/x.fx ~mods/x_P.pak")]
+    [InlineData("Theirs/fix.asi Theirs/data.bin", "../../Binaries/Win64/data.bin ../../Binaries/Win64/fix.asi")]
+    public void The_folders_that_come_with_a_packed_file_stay_with_it_too(string files, string go)
+    {
+        Write($"game/{Paks}~mods/Theirs/y_P.pak", "by hand");
+        var before = Snapshot();
+        var mod = Put(Mods(), files.Split(' '));
+        Assert.Equal(go.Split(' ').Select(f => (Paks + f).Replace("Content/Paks/../../", "")).Order(StringComparer.Ordinal), New(before));
+        Assert.Empty(Mods().Uninstall(mod.Id));
+        Assert.Equal(before, Snapshot());
     }
 
     [Theory]

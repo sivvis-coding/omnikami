@@ -51,9 +51,12 @@ internal static class Unreal
     /// <param name="cut">How much of their names is only what they come wrapped in.</param>
     public static Func<string, (string Folder, string Path)?> Places(string program, IReadOnlyList<string> names, int cut)
     {
-        var (paks, project) = (Paks(program), Home(program));
+        var (paks, project, forMods) = (Paks(program), Home(program), Path.Combine(Paks(program), "~mods"));
         var (packed, scripted) = (names.Where(IsPacked).Select(Folders.Of).ToHashSet(Paths), Scripted(names));
         var ue4ss = scripted.Count > 0 ? Ue4ss(program) ?? Path.Combine(program, "ue4ss") : "";
+        bool library = names.Any(n => Path.GetExtension(n).ToLowerInvariant() is ".dll" or ".asi");
+        // Some mods have a folder there where they look for what others bring.
+        var there = (library || !Directory.Exists(forMods) ? [] : Directory.EnumerateDirectories(forMods).Select(d => Path.GetFileName(d))).ToHashSet(Paths);
         return name =>
         {
             if (Folders.Steps(Folders.Of(name)).FirstOrDefault(scripted.Contains) is { } mod) return (Path.Combine(ue4ss, "Mods"), name[(mod.LastIndexOf('/') + 1)..]);
@@ -67,6 +70,7 @@ internal static class Unreal
                     // The games of the Xbox store have everything in a folder with this name, and the program in another one than those of Steam.
                     case "content" when steps[(i + 1)..^1].Any(s => s.ToLowerInvariant() is "content" or "binaries" or "engine"): break;
                     case "binaries" when i + 2 < steps.Length && steps[i + 1].StartsWith("Win", StringComparison.OrdinalIgnoreCase): return Below(program, 2);
+                    case "plugins" when i + 2 == steps.Length: break; // each one of the project has a folder, and those of the program do not need it
                     case "content" or "binaries" or "plugins": return Below(project);
                     case "engine": return Below(Path.GetDirectoryName(project)!);
                     case "paks": return Below(Path.GetDirectoryName(paks)!);
@@ -75,8 +79,12 @@ internal static class Unreal
                     case "ue4ss": return Below(program);
                 }
             }
-            // What comes with a packed file is for it, except the libraries and their settings: only the program loads them.
-            return IsPacked(name) || packed.Contains(Folders.Of(name)) && !ForProgram.Contains(Path.GetExtension(name), Paths) ? (Path.Combine(paks, "~mods"), name[cut..]) : null;
+            // What comes with a packed file is for it, except the libraries and their settings: only the program loads them. So are the folders
+            // that come next to it, unless there is a library, that may be the one that looks in them.
+            if (ForProgram.Contains(Path.GetExtension(name), Paths)) return null;
+            if (Array.FindIndex(steps, 0, steps.Length - 1, there.Contains) is >= 0 and var at) return (forMods, string.Join('/', steps[at..]));
+            bool withIt = packed.Contains(Folders.Of(name)) || !library && !steps.Any(Mods.Places.IsOfLoaders) && Folders.Steps(Folders.Of(name)).Any(packed.Contains);
+            return IsPacked(name) || withIt ? (forMods, name[cut..]) : null;
         };
     }
 }
