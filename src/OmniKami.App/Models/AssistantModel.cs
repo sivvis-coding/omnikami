@@ -115,7 +115,7 @@ public sealed partial class AssistantModel : ObservableObject
     private Page Terms(Func<Task>? then = null) => new("Pregunta sin soltar el mando", """
         Preguntas hablando y Claude te contesta en voz alta. Usa el Claude Code que tienes instalado, con tu cuenta, y gasta de tu plan.
 
-        A Anthropic le llega por escrito lo que habláis y cómo va el juego: nombre, FPS, diagnóstico, gráficos, mods y trofeo. Claude Code añade tu cuenta, con su correo, un identificador de la consola y qué sistema usa. El sonido no sale de aquí.
+        A Anthropic le llega por escrito lo que habláis y cómo va el juego: nombre, FPS, diagnóstico, gráficos, mods, opciones del driver, si usas Lossless Scaling y el trofeo que miras. Claude Code añade tu cuenta, con su correo, un identificador de la consola y qué sistema usa. El sonido no sale de aquí.
         """, new("Activar", () => TurnOn(then)));
 
     private void Decide(Func<Task>? then = null)

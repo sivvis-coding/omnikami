@@ -26,7 +26,7 @@ Each module has a short `README.md` with what it offers and what it must not do.
 - Game folders and downloaded mods are untrusted input.
 - Text the player sees is in Spanish, and says what to do. Messages from Windows can follow after "Detalle técnico:". Code, comments and docs are in English.
 - No tokens, keys or passwords, ever. The app does not need any: it asks GitHub and Claude through the programs of their makers, where the player has signed in.
-- The microphone is open only while the player talks to it, and what it hears is never kept. Only what they have seen and agreed to publish leaves the machine and, once they have turned the assistant on, what they ask with the lines of `Facts.Of` and `Proposals.Choices`. If you send more, say so on the screen where they agree, and rename `AssistantChoice.Agreed` so that everybody is asked again.
+- The microphone is open only while the player talks to it, and what it hears is never kept. Only what they have seen and agreed to publish leaves the machine and, once they have turned the assistant on, what they ask with the lines of `Facts.Of` and `Proposals.Choices` and the ideas they have already seen. If you send more, say so on the screen where they agree, and rename `AssistantChoice.Agreed` so that everybody is asked again.
 - Claude has no tools and changes nothing. It gets words, never a file: no `@` reaches it, and it runs with `Claude.Quietly`. What it answers is untrusted input too: `Proposals.Read` takes a proposal whole or not at all, and only with what is on the list and allowed by `Advisor`.
 - Talking changes nothing until the player presses a button that says what, except a limit that they have asked for.
 
