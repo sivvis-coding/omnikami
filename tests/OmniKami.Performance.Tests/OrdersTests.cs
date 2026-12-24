@@ -41,6 +41,7 @@ public class OrdersTests
     [InlineData("Con 40 FPS.")] [InlineData("Con el límite a 40.")] // that is how something else begins
     // How much, or of what, and not up to where.
     [InlineData("Pon el límite a 20 más.")] [InlineData("Súbelo 20.")] [InlineData("Bájalo 20 FPS.")] [InlineData("Ponlo en 25 W.")] [InlineData("Ponlo a 40 %.")] [InlineData("Ponlo a 40 y algo.")]
+    [InlineData("Ponlo al 80.")] [InlineData("Déjalo al treinta.")] [InlineData("Súbelo al 60.")]
     // Cut short.
     [InlineData("Ponlo a.")] [InlineData("Ponlo a...")] [InlineData("Límite.")] [InlineData("Quiero.")] [InlineData("Pon el límite a.")]
     // Nothing to do with it, or not clear enough.

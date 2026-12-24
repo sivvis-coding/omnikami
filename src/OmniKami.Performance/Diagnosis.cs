@@ -37,8 +37,8 @@ public static class Diagnosis
     {
         Limit.Gpu => "Lo que frena es la gráfica: bajar resolución o calidad sí ayuda.",
         Limit.Cpu => "Lo que frena es el procesador: bajar la resolución no ayudará.",
-        Limit.Cap => "Mantiene el objetivo.",
-        _ => "No hay un único culpable claro.",
+        Limit.Cap => "Llega a los FPS que has pedido.",
+        _ => "No veo qué lo frena: ni la gráfica ni el procesador van al máximo.",
     };
 
     /// <summary>What makes such a difference that nothing else can be told by comparing both, or null.</summary>

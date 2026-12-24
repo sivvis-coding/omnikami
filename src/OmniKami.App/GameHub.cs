@@ -290,14 +290,14 @@ public sealed class GameHub : IDisposable
             if (IsOpen(game)) { _waiting = true; continue; } // out of sight, or nobody would be asking
             try
             {
-                if (SettingsOf(game) is not { } settings) throw new SettingsException("No encuentro dónde los guarda.");
+                if (SettingsOf(game) is not { } settings) throw new SettingsException("Abre el juego una vez para que sepa dónde está.");
                 if (saved.Restore) settings.Restore();
                 bool none = saved.Later is { } set && settings.Apply(set).Count == set.Count;
                 Save(id, saved with { Restore = false, Later = null, Trial = none || saved.Restore ? null : saved.Trial }); // with two things changed, nobody could tell
                 Tell(none ? $"Esta versión de {name} no tiene los ajustes que íbamos a cambiar."
                     : saved.Later is null ? $"Los gráficos de {name} vuelven a estar como antes." : $"Ya he cambiado los gráficos de {name}. Lo verás la próxima vez que lo abras.");
             }
-            catch (Exception e) when (Trouble.Expected(e)) { Tell($"No he podido cambiar los gráficos de {name}. {Trouble.Text(e)} Lo intentaré otra vez al cerrar el próximo juego."); }
+            catch (Exception e) when (Trouble.Expected(e)) { Tell($"No he podido cambiar los gráficos de {name}. Lo intentaré otra vez al cerrar el próximo juego. {Trouble.Text(e)}"); }
         }
     }
 

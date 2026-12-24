@@ -104,7 +104,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
     {
         if (!Exists) throw new SettingsException("El juego aún no ha creado sus ajustes. Ábrelo una vez y ciérralo.");
         if (gameIsOpen()) throw new SettingsException("Cierra el juego primero: al salir borraría estos cambios.");
-        if (new FileInfo(path).IsReadOnly) throw new SettingsException("El fichero de ajustes está protegido como «solo lectura».");
+        if (new FileInfo(path).IsReadOnly) throw new SettingsException("El fichero de ajustes está protegido como «solo lectura». Quítale esa marca en sus propiedades.");
     }
 
     private static SettingsException Cannot(string value) => new($"No sé poner «{value}» en este juego. Cámbialo en su propio menú.");

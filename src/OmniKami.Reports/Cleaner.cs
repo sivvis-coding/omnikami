@@ -47,7 +47,7 @@ public sealed partial class Cleaner(string user, string machine, string home)
     private static partial Regex QuotedPath();
     // Of a path only the name of the file stays: it helps, and the folders say whose machine it is.
     // A folder can have spaces, so everything up to the last slash goes. Better to lose a word than to tell a name.
-    [GeneratedRegex("""(?:(?<![A-Za-z])[A-Za-z]:|\\\\[^\\/\s'"«»]+|\(tu carpeta\))(?:[\\/]+[^\\/:*?"<>|'«»\r\n]+)*[\\/]+(?:(?<file>[^\\/:*?"<>|'«»\r\n]*?\.[A-Za-z0-9]{1,8})(?![A-Za-z0-9])|[^\\/:*?"<>|'«»\s]*)""")]
+    [GeneratedRegex("""(?:(?<![A-Za-z])[A-Za-z]:|\\\\[^\\/\s'"«»]+|\(tu carpeta\))(?:[\\/]+(?:[^\\/:*?"<>|'«»\r\n]|(?<=\p{L})'(?=\p{L}))+)*[\\/]+(?:(?<file>[^\\/:*?"<>|'«»\r\n]*?\.[A-Za-z0-9]{1,8})(?![A-Za-z0-9])|[^\\/:*?"<>|'«»\s]*)""")]
     private static partial Regex AnyPath();
     [GeneratedRegex(@"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")] private static partial Regex Mail();
     [GeneratedRegex(@"\b(?:gh[a-z]_|github_pat_|sk-)[\w-]{10,}")] private static partial Regex Key();

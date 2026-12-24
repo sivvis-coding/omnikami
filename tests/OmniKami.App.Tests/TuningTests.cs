@@ -746,8 +746,11 @@ public class TuningTests
         using var s = Playing();
         Say(s, "Ponlo a cuarenta");
         var full = Directory.CreateDirectory(Path.Combine(s.Handheld.DataFolder, "games.json.omnikami")); // as if the disk were
+        s.Handheld.Mouth.Said.Clear();
         Press(s, "Deshacer");
         Assert.Equal(("No ha podido ser", "Hablar · Deshacer", new Setting(true, 40)), (It(s).Title, Buttons(s), s.Handheld.Amd.State.Cap!.Value));
+        Assert.Contains("Detalle técnico: ", It(s).Text);
+        Assert.Equal("Windows no me deja hacerlo.", Assert.Single(s.Handheld.Mouth.Said));
         full.Delete();
         Press(s, "Deshacer");
         Assert.Equal(("Vuelve a estar como antes.", new Setting(true, 60)), (It(s).Text, s.Handheld.Amd.State.Cap!.Value));

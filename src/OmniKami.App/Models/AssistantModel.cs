@@ -140,7 +140,9 @@ public sealed partial class AssistantModel : ObservableObject
         var stop = Begin();
         _last = page;
         Rest();
-        return _last is null ? Task.CompletedTask : Say(new Sentences().Next(_last.Text, whole: true).ToAsyncEnumerable(), Aloud(stop));
+        if (_last is null) return Task.CompletedTask;
+        var text = _last.Text.Split("Detalle técnico:")[0]; // that is only to be read: it is in English and full of folders
+        return Say(new Sentences().Next(text, whole: true).ToAsyncEnumerable(), Aloud(stop));
     }
 
     /// <summary>What was going on ends here, whatever it was.</summary>

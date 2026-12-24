@@ -112,6 +112,7 @@ public static partial class Orders
 
     [GeneratedRegex(@"[.,;:!¡]+")] private static partial Regex Pieces();
     [GeneratedRegex(@"\b(?:oye|vale|venga|anda|bueno|porfa|por favor)\b")] private static partial Regex Manners();
-    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta)\b")] private static partial Regex Turns(); // "como está" is to leave it alone; "como estaba", to go back
+    // "Como está" is to leave it alone; "como estaba", to go back. "Al 80" may be of anything that goes up to 100.
+    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta|al)\b")] private static partial Regex Turns();
     [GeneratedRegex("[0-9]+")] private static partial Regex Number();
 }

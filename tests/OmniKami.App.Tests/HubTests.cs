@@ -372,7 +372,7 @@ public class HubTests
         File.SetAttributes(s.SettingsPath, FileAttributes.ReadOnly);
         Close(s);
         s.Hub.Tick();
-        Assert.Equal(["No he podido cambiar los gráficos de Full. El fichero de ajustes está protegido como «solo lectura». Lo intentaré otra vez al cerrar el próximo juego."], told); // once
+        Assert.Equal(["No he podido cambiar los gráficos de Full. Lo intentaré otra vez al cerrar el próximo juego. El fichero de ajustes está protegido como «solo lectura». Quítale esa marca en sus propiedades."], told); // once
         File.SetAttributes(s.SettingsPath, FileAttributes.Normal);
         s.StartGame("Full");
         Close(s);
