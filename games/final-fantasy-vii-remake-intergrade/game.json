@@ -1,0 +1,71 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "final-fantasy-vii-remake-intergrade",
+  "name": "FINAL FANTASY VII REMAKE INTERGRADE",
+  "exe": "ff7remake_.exe",
+  "steamAppId": 1462040,
+  "nexusDomain": "finalfantasy7remake",
+  "antiCheat": "unknown",
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Comprueba que juegas a 1080p",
+        "why": "Es la resolución de tu pantalla: elige 1920x1080 en los gráficos del juego. La versión de Xbox va a 1080p en esta misma consola, con gráficos altos y entre 30 y 50 FPS o más.",
+        "source": "https://www.windowscentral.com/gaming/xbox/ive-been-playing-final-fantasy-7-remake-on-xbox-its-officially-the-best-version"
+      },
+      {
+        "title": "Pon el límite del juego en 90 FPS",
+        "why": "Con 30 o 60, el juego baja la resolución por su cuenta para llegar. Con 90 o 120 ya no la baja, así que se ve más nítido pero pierdes FPS. Si no te compensa, vuelve a 60.",
+        "when": {
+          "realFpsAtLeast": 50
+        },
+        "source": "https://www.pcgamingwiki.com/wiki/Final_Fantasy_VII_Remake_Intergrade"
+      },
+      {
+        "title": "Prueba Luma",
+        "why": "El juego no trae FSR, y este mod se lo pone: la imagen queda más nítida. También te deja quitar la resolución dinámica o decidir hasta dónde baja.",
+        "mod": "luma",
+        "source": "https://www.nexusmods.com/finalfantasy7remake/mods/1974"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Limita los FPS desde fuera del juego",
+        "why": "El límite del juego por sí solo reparte mal los fotogramas. Pon otro fuera, por ejemplo en AMD Software, y deja encendida la frecuencia variable de la pantalla (VRR).",
+        "source": "https://www.pcgamingwiki.com/wiki/Final_Fantasy_VII_Remake_Intergrade"
+      },
+      {
+        "title": "Baja las texturas",
+        "why": "En alto, con 8 GB de memoria gráfica o menos, los FPS pueden hundirse de golpe. Déjalas en bajo, o ponlas en bajo y otra vez en alto para vaciar la memoria.",
+        "source": "https://www.pcgamingwiki.com/wiki/Final_Fantasy_VII_Remake_Intergrade"
+      },
+      {
+        "title": "Baja las sombras",
+        "why": "Con las sombras en bajo y lo demás en alto, una ROG Ally anterior se quedó en unos 55 FPS a 1080p.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://rogally.games/game/final-fantasy-vii-remake-3030-49974"
+      },
+      {
+        "title": "Muestra menos personajes",
+        "why": "En los gráficos del juego puedes elegir cuántos personajes se ven a la vez. Una guía para Steam Deck lo deja en 2.",
+        "when": {
+          "limitedBy": "cpu"
+        },
+        "source": "https://www.nexusmods.com/finalfantasy7remake/mods/1851"
+      },
+      {
+        "title": "Abre el juego con DirectX 11",
+        "why": "Redujo los tirones en zonas con mucha gente, como la barriada del capítulo 3. En Steam: Propiedades › Parámetros de lanzamiento, y escribe -dx11. Apaga antes el HDR, porque así deja de funcionar bien.",
+        "source": "https://www.pcgamer.com/final-fantasy-7-remake-stuttering-fix"
+      },
+      {
+        "title": "Prueba Luma",
+        "why": "Arregla parte de los tirones al pasar de una zona a otra. Si te sobra memoria, activa también «Preload Area» en su menú.",
+        "mod": "luma",
+        "source": "https://www.nexusmods.com/finalfantasy7remake/mods/1974"
+      }
+    ]
+  }
+}

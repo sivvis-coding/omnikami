@@ -56,6 +56,18 @@ public sealed class UpdaterTests : InFolder
         Assert.Equal("OmniKami", _hub.Asked.Single().Headers.UserAgent.ToString()); // and nothing about who asks
     }
 
+    [Theory]
+    [InlineData("omnikami", "OmniKami.exe")]
+    [InlineData("omnikami", "SoraKami.exe")]
+    [InlineData("sorakami", "SoraKami.exe")]
+    [InlineData("sorakami", "OmniKami.exe")]
+    public async Task Finds_it_with_the_name_it_is_going_to_have(string repository, string name)
+    {
+        var address = $"https://github.com/sivvis-coding/{repository}/releases/download/v0.2.0/{name}";
+        _hub.Releases = $"[{Release("v0.2.0", name: name, address: address)}]";
+        Assert.Equal(address, (await Updater().Look())?.Address.ToString());
+    }
+
     [Fact]
     public async Task What_cannot_be_trusted_is_not_there()
     {
@@ -65,6 +77,7 @@ public sealed class UpdaterTests : InFolder
             Release("v0.2.0", digest: ""), Release("v0.2.0", digest: "md5:" + Hash), Release("v0.2.0", digest: "sha256:abc"),
             Release("v0.2.0", address: "https://example.com/OmniKami.exe"), Release("v0.2.0", address: From + "v0.1.0/OmniKami.exe"),
             Release("v0.2.0", address: From + "v0.2.0/../../../../../other/OmniKami.exe"),
+            Release("v0.2.0", address: "https://github.com/sivvis-coding/other/releases/download/v0.2.0/OmniKami.exe"), Release("v0.2.0", address: From + "v0.2.0/SoraKami.exe"),
             Release("v0.2.0", draft: true), Release("v0.2.0", name: "Other.exe"), Release("v0.2.0", size: 0), Release("v0.2.0", size: 900_000_000),
             Release("0.2.0"), Release("v0.2"), Release("v0.2.0-beta"), Release("v99999999999.0.0"), "null", "{}", """{"tag_name":"v0.2.0","assets":[null]}""",
         ];
