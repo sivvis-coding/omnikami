@@ -1,0 +1,176 @@
+{
+  "$schema": "../../schemas/trophies.schema.json",
+  "trophies": {
+    "FRAct1Complete": {
+      "name": "The Mad Wolf",
+      "how": "Termina el acto 1. El último jefe es el conde Geonor, en la mansión de Ogham. Es parte de la historia: sale solo.",
+      "when": "Historia, acto 1",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-campaign-acts-zones-bosses/"
+    },
+    "FRAct2Complete": {
+      "name": "The Faridun King",
+      "how": "Termina el acto 2. El último jefe es Jamanra, la Abominación, en el Acorazado. Es parte de la historia: sale solo.",
+      "when": "Historia, acto 2",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-campaign-acts-zones-bosses/"
+    },
+    "FRAct3Complete": {
+      "name": "The Royal Thaumaturge",
+      "how": "Termina el acto 3. El último jefe es Doryani, Taumaturgo real, en las cámaras negras. Es parte de la historia: sale solo.",
+      "when": "Historia, acto 3",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-campaign-acts-zones-bosses/"
+    },
+    "FRAct4Complete": {
+      "name": "Way of the Chieftain",
+      "how": "Termina el acto 4. El último jefe es Tavakai, el Jefe de guerra, en el corazón de la tribu. Es parte de la historia: sale solo.",
+      "when": "Historia, acto 4",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-campaign-acts-zones-bosses/"
+    },
+    "FRAct5Complete": {
+      "name": "The Saviour",
+      "how": "Termina el acto 5. El último jefe es Lumerius, el Salvador, en la plaza del salvador. Es parte de la historia: sale solo.",
+      "when": "Historia, acto 5",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-campaign-acts-zones-bosses/"
+    },
+    "FRAct6Complete": {
+      "name": "The Beast",
+      "how": "Termina el acto 6, el último de la historia. El jefe final es La Bestia, en el Nexo de pesadilla. Es parte de la historia: sale solo.",
+      "when": "Historia, acto 6",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-campaign-acts-zones-bosses/"
+    },
+    "FRAscend1": {
+      "name": "The Ascendant",
+      "how": "Vence a Balbala, la Traidora, en el pasaje de la traidora, y usa la moneda que suelta (Barya de Balbala) en la Prueba de las sekhemas. Al acabar, elige tu ascendencia en el altar antes de salir.",
+      "when": "Acto 2",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trial-of-the-sekhemas-first-ascendancy-1-0/"
+    },
+    "FRAscend2": {
+      "name": "Transcendance",
+      "how": "Lo más directo es el templo de Caos, junto a los Humedales de las quimerinas: la misión de las Pruebas de Caos te da el Ultimátum inscrito quimérico que hace falta para entrar. También vale una Barya de genio de dos pisos.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trial-of-the-sekhemas-first-ascendancy-1-0/"
+    },
+    "FRAscend3": {
+      "name": "Unlimited Potential",
+      "how": "Usa una Barya de genio de tres pisos, de nivel 60, o un Ultimátum inscrito de diez pruebas, de nivel 75. Con la Barya se entra en la Prueba de las sekhemas y con el Ultimátum, en el templo de Caos.",
+      "when": "Al final de la historia o en los primeros mapas",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    },
+    "FRTrialmasterBoss": {
+      "name": "Controlled Chaos",
+      "how": "Solo se enfrenta a ti cuando tienes los tres destinos: victorioso, cobarde y mortal. Para reunirlos, completa tres Ultimátums inscritos de diez pruebas en el templo de Caos.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    },
+    "FRZarokhBoss": {
+      "name": "Twist of Fate",
+      "how": "Está en el cuarto piso de la Prueba de las sekhemas. Hace falta una Barya de genio de nivel 75 o más, con los cuatro pisos.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    },
+    "FRGemSkull1": {
+      "name": "The Nameless Skull",
+      "how": "Vence al Rey de las nieblas en Villafrey y recoge el cráneo. No basta con cogerlo: úsalo desde el inventario para romperlo. Además te da 30 de espíritu para siempre.",
+      "when": "Acto 1",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    },
+    "FRGemSkull2": {
+      "name": "The Azak Skull",
+      "how": "Vence a Ignagduk, la Bruja del pantano, en el pantano de los azak y recoge el cráneo. Úsalo desde el inventario para romperlo. Te da 30 de espíritu para siempre.",
+      "when": "Acto 3",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-act-3-secrets-gemrot-skull-venom-draught-missables/"
+    },
+    "FRGemSkull3": {
+      "name": "The Templar's Skull",
+      "how": "Desde las Tumbas Santificadas, entra en la Cripta infestada. Busca el origen de la plaga, rompe el corazón, vence al jefe que sale y usa el cráneo desde el inventario. La historia no te lleva hasta allí, así que es fácil saltárselo.",
+      "when": "Acto 5",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-act-5-secrets-lumerius-gemcrust-skull-oriath/"
+    },
+    "FRAbyssHubEntered": {
+      "name": "Into the Abyss",
+      "how": "En el Páramo de los mastodontes, busca la entrada al Pasaje oscuro. Recórrelo hasta el final y entra en el Pozo de las almas. Es una misión opcional.",
+      "when": "Acto 2",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-act-2-secrets-clan-relics-final-letter-missables/"
+    },
+    "FRIncursionTempleEntered": {
+      "name": "Archaeologist"
+    },
+    "FRKalguuranTombAct4Entered": {
+      "name": "Forced Entry",
+      "how": "Sigue la misión «El buscador de runas». Reúne los cuatro trozos de mapa (Isla del clan, Bahía de las anclas, Isla Whakapanu e Isla de los alcaudones) y llévaselos a Dannig. Navega a Punta del botín, detona los explosivos y entra en el Puesto abandonado, que debería ser el sitio que pide el logro.",
+      "when": "Acto 4",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-act-4-secrets-bosses-kingsmarch-missables/"
+    },
+    "FRTier5Map": {
+      "name": "Adventurer",
+      "how": "Completa un mapa con una piedra guía de grado 5. Para conseguir piedras de más grado, elige en el Atlas los mapas que tienen jefe: son los que mejor las sueltan.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-endgame-atlas-guide-waystones/"
+    },
+    "FRTier10Map": {
+      "name": "Journeyman",
+      "how": "Completa un mapa con una piedra guía de grado 10. Sigue eligiendo mapas con jefe para subir de grado, o combina tres piedras del mismo grado para sacar una del siguiente.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-endgame-atlas-guide-waystones/"
+    },
+    "FRTier15Map": {
+      "name": "Pioneer",
+      "how": "Completa un mapa con una piedra guía de grado 15. Te hará falta igualmente para llegar al último jefe, así que sale de camino.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-endgame-atlas-guide-waystones/"
+    },
+    "FREndgamePinnacleBoss": {
+      "name": "Master of the Atlas",
+      "how": "El juego no dice su nombre, pero debería ser el árbitro de divinidad, en lo alto de la torre del origen. Antes tienes que vencer al árbitro de ceniza y conseguir la Chispa y la Cuna del origen, que piden piedras guía de grado 15 o más.",
+      "when": "Al final del Atlas",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-1-0-endgame-atlas-guide-waystones/"
+    },
+    "FRHundredDifferentBosses": {
+      "name": "Liberator",
+      "how": "Tienen que ser distintos: repetir el mismo no suma. No te saltes los jefes opcionales de la historia y, en el Atlas, ve cambiando de mapa. También ayudan los jefes de las pruebas de ascendencia.",
+      "when": "Durante toda la partida",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    },
+    "FRTenUniquesIdentified": {
+      "name": "Illustrious Collector",
+      "how": "Cuenta identificarlos, no recogerlos. Identifica todos los objetos únicos que encuentres, aunque luego los vendas.",
+      "when": "Durante la historia",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    },
+    "FRMillionGold": {
+      "name": "Millionaire",
+      "how": "Se suma el oro que recoges, así que puedes gastarlo. Donde más cae es en los mapas. Si usas un filtro de objetos, comprueba que no te esconda el oro.",
+      "when": "Después de la historia, sin prisa",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    },
+    "FRFiftyRareChests": {
+      "name": "Treasure Hunter",
+      "how": "Abre todos los cofres raros que veas, tanto en la historia como en los mapas.",
+      "when": "Durante toda la partida",
+      "missable": false,
+      "source": "https://outputlag.com/guides/path-of-exile-2-trophy-guide-achievements-list-platinum/"
+    }
+  }
+}

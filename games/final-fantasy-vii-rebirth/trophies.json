@@ -1,0 +1,432 @@
+{
+  "$schema": "../../schemas/trophies.schema.json",
+  "trophies": {
+    "ACH_00": {
+      "name": "The Planet's Hope",
+      "how": "Consigue todos los demás. Necesitas dos partidas: la segunda, en difícil, se juega eligiendo capítulos. Lo que más cuesta son los últimos combates del simulador de Chadley y la colección de Johnny.",
+      "when": "Al final, con dos partidas",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_01": {
+      "name": "Never Meet Your Heroes",
+      "how": "Termina el capítulo «Sefirot, el héroe». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_02": {
+      "name": "Swampy Situation",
+      "how": "Termina el capítulo «Un mundo por descubrir». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_03": {
+      "name": "Make Mine Black",
+      "how": "Termina el capítulo «Caminantes de negro». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_04": {
+      "name": "The President's Commendation",
+      "how": "Termina el capítulo «Cañonazo por una nueva era». Es parte de la historia: sale solo. Antes del desfile tienes otros dos logros: reunir a los infantes y ganar la medalla.",
+      "when": "Historia, capítulo 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_05": {
+      "name": "Cryptic Cameo",
+      "how": "Termina el capítulo «Pesadilla a bordo». Es parte de la historia: sale solo. De paso, gana el torneo de cartas del barco, que tiene su propio logro.",
+      "when": "Historia, capítulo 5",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_06": {
+      "name": "Fun in the Sun",
+      "how": "Termina el capítulo «Fugitivos en la playa». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 6",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_07": {
+      "name": "The Price of Progress",
+      "how": "Termina el capítulo «El peso de la culpa». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 7",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_08": {
+      "name": "Worth the Weight?",
+      "how": "Termina el capítulo «El Gold Saucer». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 8",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_09": {
+      "name": "Crying Out",
+      "how": "Termina el capítulo «En defensa del planeta». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 9",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_10": {
+      "name": "Stars Fell from My Eyes",
+      "how": "Termina el capítulo «Los guerreros del valle». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 10",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_11": {
+      "name": "You're Not Murasaki",
+      "how": "Termina el capítulo «Retorno a lo desconocido». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 11",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_12": {
+      "name": "Hearts Out, Dukes Up",
+      "how": "Termina el capítulo «Tras la piedra angular». Es parte de la historia: sale solo. De paso, haz bien la obra Loveless, que tiene su propio logro.",
+      "when": "Historia, capítulo 12",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_13": {
+      "name": "I'm Here for You",
+      "how": "Termina el capítulo «El Templo de los Ancianos». Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 13",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_14": {
+      "name": "Confluence of Worlds",
+      "how": "Termina el capítulo «El fin de un mundo». Es parte de la historia: sale solo. Guarda en un hueco aparte al terminar: desde ahí podrás volver a cualquier capítulo.",
+      "when": "Historia, capítulo 14",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7re/final-fantasy-vii-rebirth-p15.php"
+    },
+    "ACH_15": {
+      "name": "I Got This",
+      "how": "Sale solo al ganar el segundo combate del juego, camino de Nibel. El del prólogo no cuenta.",
+      "when": "Historia, capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_16": {
+      "name": "Exploitative Practices",
+      "how": "Ataca a un enemigo con el elemento al que es débil. Los primeros de Nibel lo son al fuego, así que basta un hechizo. Como pista, los humanos suelen ser débiles al fuego, los que vuelan al viento y las máquinas al rayo.",
+      "when": "Capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_17": {
+      "name": "Unfettered Friendship",
+      "how": "Cuando un enemigo agarre a un compañero, atácale hasta que lo suelte. El mejor momento es el Guardián de materias, el jefe del capítulo 1: golpea la pata con la que lo sujeta.",
+      "when": "Capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_18": {
+      "name": "Staggered Learning",
+      "how": "Golpea a un enemigo hasta llenar la barra naranja que tiene bajo la vida. El juego te lo enseña en los primeros combates, así que casi seguro que sale solo.",
+      "when": "Capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_19": {
+      "name": "Break It Down",
+      "how": "La barra de Límite se llena al recibir daño y al dejar vulnerables a los enemigos. Cuando esté llena, abre el menú de combate, entra en Límite y elige uno. En los combates largos contra jefes te dará tiempo de sobra.",
+      "when": "En un combate largo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_20": {
+      "name": "Fledgling Summoner",
+      "how": "En algunos combates se va llenando sola la barra morada de invocación, encima de tu vida. Cuando esté completa, elige la invocación en el menú de combate. Si sale en gris, llena antes la barra de BTC.",
+      "when": "En un combate largo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_21": {
+      "name": "Team Player",
+      "how": "Mientras te cubres, pulsa uno de los botones de acción para atacar junto a un compañero. Puedes hacerlo desde que Sefirot se une a ti.",
+      "when": "Capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_22": {
+      "name": "No \"I\" in \"Synergy\"",
+      "how": "El juego te la enseña durante el combate con el Guardián de materias: ábrela en el menú de combate, en las habilidades sincronizadas. Después se cargan usando con dos personajes las acciones que llevan ese icono.",
+      "when": "Capítulo 1, contra el jefe",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_23": {
+      "name": "Entering New Markets",
+      "how": "Los encargos aparecen en verde en el mapa después de la primera carrera de chocobos de la historia. Termina uno cualquiera.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_24": {
+      "name": "Weapons 101",
+      "how": "Cada arma tiene una habilidad propia y pide usarla de una forma concreta: lo lees en Equipamiento y materias. Con los guantes de piel de Tifa es fácil: remata enemigos con su habilidad hasta completar la pericia.",
+      "when": "Desde los primeros capítulos",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_25": {
+      "name": "A Materia World",
+      "how": "Lleva siempre las mismas materias puestas y gana combates: suben solas, aunque no las uses.",
+      "when": "Hacia el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_26": {
+      "name": "New Blood",
+      "how": "Gana a tres jugadores de cartas distintos. Los tienes en el pueblo donde empieza el capítulo 2, al poco de recibir la baraja: dos salen en el mapa y el tercero está en la esquina noreste.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_27": {
+      "name": "Caching In",
+      "how": "Busca en el mapa un icono de cofre blanco. Allí verás un contador con los cofres de la zona, casi siempre dos o tres: ábrelos todos.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_28": {
+      "name": "I Brake for Chocobos",
+      "how": "Son como paradas de autobús azules, siempre junto a los caminos. Acércate al cartel caído y levántalo en tres de ellas. Si ves un polluelo de chocobo, síguelo: te lleva a una.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_29": {
+      "name": "Expert Ex-kweh-vator",
+      "how": "Montado en chocobo, espera a que le salga una interrogación azul en la cabeza. Mantén pulsado el botón de olfatear, gira el joystick derecho hasta ver el rastro y síguelo hasta el final para excavar. Hazlo dos veces.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_30": {
+      "name": "You Work for Me Now",
+      "how": "Entra en el simulador de Chadley y vence a Titán. Si antes examinas los cristales de invocación de la región, será más débil y también cuenta. Puedes bajar la dificultad.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_31": {
+      "name": "Intelligence Aide",
+      "how": "Chadley los abre en el capítulo 2: torres, fuentes vitales, cristales, zonas de caza y demás puntos del mapa. Con cinco objetivos cualesquiera basta.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_32": {
+      "name": "Intelligence Specialist",
+      "how": "Sigue completando puntos de los informes de viaje en cualquier región. Hay 169 en total y necesitas 50, así que sale solo si exploras cada zona al llegar.",
+      "when": "A mitad de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_33": {
+      "name": "Director of Regional Intelligence",
+      "how": "Completa todos los puntos de los informes de viaje de una sola región. Los pastizales, la primera, es la más sencilla.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_34": {
+      "name": "Founder's Bonus",
+      "how": "Haz los cuatro informes de búsqueda de los pastizales, que van seguidos y tratan de unos bandidos. La pista de su guarida está al este de Kalm. Al final te piden 2000 guiles: llévalos encima.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-protorelic-phenomenon-intel-locations/"
+    },
+    "ACH_35": {
+      "name": "Fort Condor Commander",
+      "how": "Haz los cuatro informes de búsqueda de la región de Junon. En ellos juegas a Fuerte Cóndor, donde colocas tropas para defender tu base. Si se te resiste, baja la dificultad del juego.",
+      "when": "Al llegar a la región de Junon",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-protorelic-phenomenon-intel-locations/"
+    },
+    "ACH_36": {
+      "name": "Cactuar Crusher",
+      "how": "Haz los cuatro informes de búsqueda de Corel, que son desafíos contra cactilios. Basta con el rango 1, que son 1000 puntos. Los dos últimos no aparecen hasta el capítulo 12.",
+      "when": "Capítulo 12",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-protorelic-phenomenon-intel-locations/"
+    },
+    "ACH_37": {
+      "name": "Honorary Turk",
+      "how": "Haz los cuatro informes de búsqueda de Gongaga. Son combates virtuales de tres rondas.",
+      "when": "Al llegar a Gongaga",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-protorelic-phenomenon-intel-locations/"
+    },
+    "ACH_38": {
+      "name": "The Gambit Paid Off",
+      "how": "Haz los cuatro informes de búsqueda de Cañón Cosmo, con el minijuego Comando robótico. Hay un botón que prepara los robots por ti: úsalo y envía en cada momento el tipo que indica el icono.",
+      "when": "Al llegar a Cañón Cosmo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-protorelic-phenomenon-intel-locations/"
+    },
+    "ACH_39": {
+      "name": "Professional Handler",
+      "how": "Haz los cuatro informes de búsqueda de Nibel. Acompañas a los hombres de túnica negra y les despejas el camino con las válvulas y el chorro de agua del chocobo.",
+      "when": "Al llegar a Nibel",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-protorelic-phenomenon-intel-locations/"
+    },
+    "ACH_40": {
+      "name": "Bladesman of Legend",
+      "how": "Reúne las protomaterias de las seis regiones y aparecerá una isla al noreste del océano. Allí hay tres combates contra dos invocaciones a la vez, que antes tienes que haber ganado en el simulador, y después Gilgamesh. Guarda una partida aparte antes de él, porque no podrás repetirlo para practicar.",
+      "when": "Capítulo 13",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-gilgamesh-boss-guide/"
+    },
+    "ACH_41": {
+      "name": "Moogle Lover",
+      "how": "Encuentra el hogar moguri de cada región y supera allí el minijuego «Moguritos al corral». Son siete, y cada uno sube un nivel la popularidad del bazar.",
+      "when": "Capítulo 13",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7re/final-fantasy-vii-rebirth_bazar-moguri.php"
+    },
+    "ACH_42": {
+      "name": "Materia Completionist",
+      "how": "Completa los 169 puntos de los informes de viaje y gasta los datos con Chadley. Tienes que desarrollar también las copias repetidas de cada materia: si no sale, repasa región por región.",
+      "when": "Capítulo 13, después de Gilgamesh",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_43": {
+      "name": "7th, Assemble!",
+      "how": "Para seguir la historia bastan cinco grupos, pero aquí necesitas los diez, así que no termines la búsqueda antes. Mira en las tiendas, el centro comercial, la sucursal, los pisos de arriba de las barracas y los dos bares; el del cartel de Rufus te pide una foto.",
+      "when": "Capítulo 4, antes del desfile. Se puede repetir",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7re/final-fantasy-vii-rebirth_desfile-junon.php"
+    },
+    "ACH_44": {
+      "name": "Stealing the Show",
+      "how": "Reúne antes a los diez grupos, guarda y pon esta formación: granaderos, granaderos, incendiarios, antidisturbios, antidisturbios. Necesitas más de 100 000 puntos: rojo es pulsar una vez, amarillo repetir y azul mantener. Si fallas mucho, pausa y reintenta.",
+      "when": "Capítulo 4. Se puede repetir",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7re/final-fantasy-vii-rebirth_desfile-junon.php"
+    },
+    "ACH_45": {
+      "name": "Card Royalty",
+      "how": "Gana a los cinco rivales del torneo de cartas. Si pierdes, puedes volver a retar al mismo antes de comunicar el resultado de la ronda. Guarda después de cada una y compra sobres en recepción si te faltan cartas.",
+      "when": "Capítulo 5. Se puede repetir",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_46": {
+      "name": "Critically Acclaimed",
+      "how": "En la obra Loveless, pulsa cada botón cuando aparezca en pantalla. Puedes fallar varios y aun así sacar la S. Guarda antes de entrar en el teatro para poder repetir enseguida.",
+      "when": "Capítulo 12. Se puede repetir",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_47": {
+      "name": "1-Star Startup",
+      "how": "La colección se abre con el encargo «El Vistamar a toda vela», que empieza en Costa del Sol en el capítulo 7 y no se puede acabar hasta el 9. Lo que hayas reunido antes también cuenta.",
+      "when": "Desde el capítulo 9",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-johnnys-inn-treasure-trove-item-locations/"
+    },
+    "ACH_48": {
+      "name": "3-Star Hotel",
+      "how": "Los artículos se añaden solos a la colección de Johnny cuando los consigues. Salen de encargos, minijuegos, informes de viaje y tesoros enterrados, así que avanza un poco en todo.",
+      "when": "Desde el capítulo 9",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-johnnys-inn-treasure-trove-item-locations/"
+    },
+    "ACH_49": {
+      "name": "5-Star Hotel",
+      "how": "Sigue con encargos, minijuegos, simulador y tesoros enterrados de cada región hasta reunir 60 artículos. Se añaden solos a la colección.",
+      "when": "Capítulo 13",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-all-johnnys-inn-treasure-trove-item-locations/"
+    },
+    "ACH_50": {
+      "name": "7-Star Hotel",
+      "how": "Reúne los 88 artículos y habla con Johnny en Costa del Sol. Te hará falta casi todo el juego: los encargos, los minijuegos con la mejor marca, también en difícil, y los combates más duros del simulador. En el piano basta con el rango A.",
+      "when": "Al final, después del simulador",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_51": {
+      "name": "Polygonal Prizefighter",
+      "how": "Está en el Gold Saucer. Sefirot solo aparece después del último encargo, «El Desafío Jugón». Esquiva con el joystick del lado por el que viene el golpe y pega cuando brille en azul; si pausas al ver que echa el brazo atrás, tendrás tiempo de pensar.",
+      "when": "Desde el final del capítulo 12",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_52": {
+      "name": "Piano Virtuoso",
+      "how": "Encuentra las seis primeras partituras en los pianos de los pueblos, saca un rango A en cada una y habla con Pianolo para cobrar. No necesitas la S. Mueve el joystick en el último momento: cuentan mucho más las notas clavadas.",
+      "when": "Desde que tengas las seis. Capítulo 13",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_53": {
+      "name": "Are You Not Entertained?",
+      "how": "Gana todos los combates del Musculiseo, en el Gold Saucer. Los últimos solo salen después de terminar la historia y volver al capítulo 13. Puedes jugar en fácil o en modo clásico, que pelea casi solo.",
+      "when": "Después de la historia, en el capítulo 13",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_54": {
+      "name": "Hall of Famer",
+      "how": "Gana las 20 carreras del Gold Saucer. Las últimas llegan con el encargo «La Copa de Oro soñada», donde cuentan los puntos de tres carreras y no hace falta ganarlas todas. Para salir con impulso, acelera cuando la cuenta atrás marque el 2.",
+      "when": "Desde el capítulo 12",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7re/final-fantasy-vii-rebirth_carreras-chocobos.php"
+    },
+    "ACH_55": {
+      "name": "My Job Here Is Done",
+      "how": "Son 36, y ninguno se pierde: siguen ahí en el capítulo 13. El último, «El Desafío Jugón», no aparece hasta que acabas los otros 35 y pruebas los minijuegos del Gold Saucer.",
+      "when": "Capítulo 13",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_56": {
+      "name": "Grind It Out",
+      "how": "Sale solo mientras completas encargos, minijuegos y simulador. Si tienes prisa, repite combates en el Musculiseo o en el simulador de Chadley.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_57": {
+      "name": "Staggering Success",
+      "how": "Hazlo con Tifa contra Titán a plena potencia, en el simulador. Cuando esté vulnerable, usa «Técnica secreta», gasta enseguida esa carga con su ataque especial y repítelo cinco veces. No cargues dos veces seguidas, porque sale otro ataque más lento.",
+      "when": "Desde el capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_58": {
+      "name": "Well-Rounded",
+      "how": "Consigue las 49 armas y completa la pericia de cada una; las que te falten se compran en las tiendas del capítulo 13. Después gasta puntos de arma en los manuales de destreza hasta tener todas las habilidades y los límites, que piden nivel de grupo 9.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_59": {
+      "name": "Of Hardy Stock",
+      "how": "El modo difícil se abre al terminar la historia y se juega eligiendo capítulos. No puedes usar objetos y los bancos solo recuperan vida, así que sube antes las materias. Saltando escenas son unas 20 horas.",
+      "when": "Segunda partida",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    },
+    "ACH_60": {
+      "name": "Virtually Renowned",
+      "how": "Lleva la materia que analiza enemigos y úsala con cada uno nuevo desde el principio, porque muchos desafíos se abren así. Los más duros llegan después de Gilgamesh y son dos jefes a la vez, siempre en difícil: déjalos para el final.",
+      "when": "Al final, después de Gilgamesh",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-rebirth-trophy-guide-roadmap/"
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "mortal-shell-ii",
+  "name": "Mortal Shell II",
+  "exe": "MortalShell2-Win64-Shipping.exe",
+  "steamAppId": 2584270,
+  "nexusDomain": "mortalshell2",
+  "antiCheat": "unknown",
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Quita los desenfoques",
+        "why": "En los gráficos del juego, apaga el desenfoque de movimiento, el grano y la aberración cromática. El primero es muy fuerte y ensucia la imagen alrededor de tu personaje al girar la cámara.",
+        "source": "https://wccftech.com/how-to/mortal-shell-ii-pc-performance-analysis-tuning-guide-how-to-get-best-experience-on-pc/"
+      },
+      {
+        "title": "Baja el posprocesado de Ultra a Alto",
+        "why": "Al salir el juego, en Ultra el grano y los bordes de color seguían puestos aunque los apagaras. Un parche posterior arregló opciones de este tipo; si aún los ves, Alto los quita.",
+        "source": "https://wccftech.com/how-to/mortal-shell-ii-pc-performance-analysis-tuning-guide-how-to-get-best-experience-on-pc/"
+      },
+      {
+        "title": "Elige FSR en modo Calidad",
+        "why": "Es el punto de partida que recomienda una guía de PC: parte de una imagen más grande que Equilibrado o Rendimiento, y por eso se ve más definida. Si te faltan FPS, baja a Equilibrado.",
+        "source": "https://wccftech.com/how-to/mortal-shell-ii-pc-performance-analysis-tuning-guide-how-to-get-best-experience-on-pc/"
+      },
+      {
+        "title": "Activa FSR 4.1 en la consola",
+        "why": "Cambia el FSR del juego por uno más nuevo y nítido. Está en pruebas: instala el driver en Armoury Crate (Update Center › Preview Updates), enciende FSR Upscaling y deja FSR puesto en el juego. En este juego está sin confirmar.",
+        "source": "https://rog.asus.com/articles/rog-ally/amd-fsr-upscaling-41-is-coming-to-the-rog-xbox-ally-x-and-x20-in-preview/"
+      },
+      {
+        "title": "Si la niebla se ve con grano, prueba TSR",
+        "why": "Es el otro escalador del juego. En Steam Deck la niebla quedaba mejor con él. Compara los dos y quédate con el que más te guste.",
+        "source": "https://steamdeckhq.com/game-reviews/steam-deck/mortal-shell-2/"
+      },
+      {
+        "title": "Añade un poco de nitidez",
+        "why": "El juego tiene su propio ajuste de nitidez. Con 0,1 gana algo de detalle sin que se note artificial.",
+        "source": "https://www.thegamer.com/mortal-shell-2-pc-graphics-settings/"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Actualiza el juego y espera al empezar",
+        "why": "Los parches han ido quitando tirones: al arrancar, al entrar en mazmorras y al aparecer enemigos. La primera vez, y después de cada parche, deja que termine de preparar los efectos antes de jugar.",
+        "source": "https://steamcommunity.com/games/2584270/announcements/detail/485989418668130856"
+      },
+      {
+        "title": "Descarga a la gráfica",
+        "why": "En los gráficos del juego, pon las sombras en Medio y el entorno en Alto, que en Ultra cuesta mucho y apenas se nota. No bajes la iluminación global a Bajo: deja las mazmorras demasiado claras.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://wccftech.com/how-to/mortal-shell-ii-pc-performance-analysis-tuning-guide-how-to-get-best-experience-on-pc/"
+      },
+      {
+        "title": "Prueba con 30 FPS",
+        "why": "En Steam Deck pasaba de 40, pero caía al correr por el mapa y en los combates grandes. Un límite que se cumple se nota más suave que uno que sube y baja. Está en el menú del juego.",
+        "when": {
+          "realFpsBelow": 40
+        },
+        "source": "https://steamdeckhq.com/game-reviews/steam-deck/mortal-shell-2/"
+      },
+      {
+        "title": "Si se atasca al entrar en mazmorras",
+        "why": "Apaga la carga continua de mazmorras (Seamless Dungeons Loading). A cambio verás una pantalla de carga corta antes de entrar.",
+        "source": "https://wccftech.com/how-to/mortal-shell-ii-pc-performance-analysis-tuning-guide-how-to-get-best-experience-on-pc/"
+      }
+    ]
+  }
+}

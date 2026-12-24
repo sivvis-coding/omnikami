@@ -1,0 +1,91 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "pragmata",
+  "name": "PRAGMATA",
+  "exe": "PRAGMATA.exe",
+  "steamAppId": 3357650,
+  "nexusDomain": "pragmata",
+  "antiCheat": "unknown",
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Cambia FSR 1 por FSR 3",
+        "why": "Es lo que más se nota. Los ajustes automáticos de menos calidad usan FSR 1, que hace parpadear la imagen. En Steam Deck, con FSR 3 desapareció casi todo. Se cambia en los gráficos del juego, en el tipo de escalado.",
+        "source": "https://steamdeckhq.com/game-reviews/pragmata/"
+      },
+      {
+        "title": "Activa FSR 4.1 en la consola",
+        "why": "Cambia el FSR 3 del juego por uno más nuevo y nítido. Está en pruebas: instala el driver en Armoury Crate (Update Center › Preview Updates), enciende FSR Upscaling y deja FSR 3 puesto en el juego. En este juego está sin confirmar.",
+        "source": "https://rog.asus.com/articles/rog-ally/amd-fsr-upscaling-41-is-coming-to-the-rog-xbox-ally-x-and-x20-in-preview/"
+      },
+      {
+        "title": "Comprueba que juegas a 1080p",
+        "why": "Una prueba en esta misma consola, a 25 W, dio entre 40 y 65 FPS a 1080p con FSR 3 en Rendimiento y casi todo lo demás bajo.",
+        "source": "https://www.noobfeed.com/hardware/rog-xbox-ally-x-pragmata-1080p-fsr3-upscaling"
+      },
+      {
+        "title": "Deja apagado el trazado de rayos",
+        "why": "En este juego, algunos reflejos salen más borrosos con él que sin él, y además cuesta FPS.",
+        "source": "https://www.tomshardware.com/video-games/pc-gaming/pragmata-pc-performance-review"
+      },
+      {
+        "title": "Quita los desenfoques",
+        "why": "El desenfoque de movimiento, el de fondo y la distorsión de lente ablandan la imagen. Los tres se apagan en los gráficos del juego, y la distorsión se lleva también los bordes de color.",
+        "source": "https://tech.sportskeeda.com/gaming-news/pragmata-pc-optimization-guide-best-settings-visuals-performance"
+      },
+      {
+        "title": "Sube la calidad de FSR 3",
+        "why": "Si te sobran FPS, pasa de Rendimiento a Equilibrado o Calidad. El juego parte de una imagen más grande y pierde menos detalle.",
+        "when": {
+          "realFpsAtLeast": 60
+        },
+        "source": "https://steamdeckhq.com/game-reviews/pragmata/"
+      },
+      {
+        "title": "Prueba OptiScaler",
+        "why": "Es otra forma de cambiar el FSR 3 del juego por uno más nuevo. Déjalo para el final, si no usas el FSR 4.1 de la consola: necesita también REFramework y puede fallar tras cada actualización del juego.",
+        "mod": "optiscaler",
+        "source": "https://github.com/optiscaler/OptiScaler/wiki/PRAGMATA"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Vigila la memoria gráfica",
+        "why": "El menú de gráficos tiene un medidor de memoria. Si llega al rojo pueden empezar los problemas: baja la calidad de las texturas hasta que salga de ahí.",
+        "source": "https://tech.sportskeeda.com/gaming-news/pragmata-pc-optimization-guide-best-settings-visuals-performance"
+      },
+      {
+        "title": "Deja encendida la caché de sombras",
+        "why": "Sin ella, unas sombras mejores pueden costar hasta un 32 % de rendimiento; con ella, alrededor de un 5 %.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://en.showmetech.com.br/pragmata-no-pc-benchmark-configuracoes-otimizadas/"
+      },
+      {
+        "title": "Descarga a la gráfica",
+        "why": "Pon al mínimo la iluminación global y la volumétrica, y baja el pelo. Es lo que usó la prueba hecha en esta consola.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://www.noobfeed.com/hardware/rog-xbox-ally-x-pragmata-1080p-fsr3-upscaling"
+      },
+      {
+        "title": "Prueba con 40 FPS fijos",
+        "why": "En las zonas abiertas los FPS caen, y un límite que se cumple se nota más suave. El juego solo ofrece 30, 60 o 120, así que pon el de 40 fuera del juego. Es lo que se recomienda en Steam Deck.",
+        "when": {
+          "realFpsBelow": 60
+        },
+        "source": "https://steamdeckhq.com/game-reviews/pragmata/"
+      },
+      {
+        "title": "Activa la generación de fotogramas del juego",
+        "why": "En esta consola dio más fluidez sin que los mandos se notaran lentos. Puede dejar restos en partículas y menús. No la juntes con la del driver.",
+        "when": {
+          "realFpsAtLeast": 40
+        },
+        "source": "https://www.noobfeed.com/hardware/rog-xbox-ally-x-pragmata-1080p-fsr3-upscaling"
+      }
+    ]
+  }
+}

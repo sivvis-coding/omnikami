@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schemas/mods.schema.json",
+  "mods": [
+    {
+      "id": "ff7-rebirth-fix",
+      "name": "FF7RebirthFix",
+      "what": "Mejora las sombras y te deja poner tu propio límite de FPS, agrandar los subtítulos y quitar el borde oscuro de la imagen.",
+      "url": "https://codeberg.org/Lyall/FF7RebirthFix/releases",
+      "files": [
+        "dsound.dll",
+        "FF7RebirthFix.asi",
+        "FF7RebirthFix.ini"
+      ],
+      "testedWith": "1.005",
+      "risk": "No quita los tirones. De serie cambia las sombras, y no se sabe cuántos FPS cuesta en esta consola. Si el juego se actualiza, puede dejar de funcionar hasta que salga otra versión.",
+      "afterInstall": "Se ajusta en FF7RebirthFix.ini, en la carpeta del programa. Para limitar a 40, por ejemplo, pon FPS = 40 y elige 120 FPS en el juego. Si pierdes FPS, pon TweakDistances = false y baja Resolution.",
+      "source": "https://codeberg.org/Lyall/FF7RebirthFix"
+    }
+  ]
+}

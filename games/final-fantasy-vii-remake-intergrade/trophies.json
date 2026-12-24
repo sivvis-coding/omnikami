@@ -1,0 +1,446 @@
+{
+  "$schema": "../../schemas/trophies.schema.json",
+  "trophies": {
+    "ACH_00": {
+      "name": "Master of Fate",
+      "how": "Consigue los demás logros. Necesitas al menos dos vueltas: una normal y otra en difícil, que se abre al acabar la historia. En PlayStation no hacían falta los de INTERmission; en Steam está sin confirmar.",
+      "when": "Al final, con dos vueltas",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_01": {
+      "name": "Onetime Gig",
+      "how": "Termina el capítulo 1. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_02": {
+      "name": "Escape Artist",
+      "how": "Termina el capítulo 2. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_03": {
+      "name": "Mercenary Endeavors",
+      "how": "Termina el capítulo 3. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_04": {
+      "name": "Night on the Town",
+      "how": "Termina el capítulo 4. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_05": {
+      "name": "Plan E",
+      "how": "Termina el capítulo 5. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 5",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_06": {
+      "name": "Lights Out",
+      "how": "Termina el capítulo 6. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 6",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_07": {
+      "name": "Trapped like Sewer Rats",
+      "how": "Termina el capítulo 7. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 7",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_08": {
+      "name": "Reunited",
+      "how": "Termina el capítulo 8. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 8",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_09": {
+      "name": "Never the Bride",
+      "how": "Termina el capítulo 9. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 9",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_10": {
+      "name": "Sewer Survivor",
+      "how": "Termina el capítulo 10. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 10",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_11": {
+      "name": "Paranormal Investigator",
+      "how": "Termina el capítulo 11. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 11",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_12": {
+      "name": "The Collapse",
+      "how": "Termina el capítulo 12. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 12",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_13": {
+      "name": "Broken Dreams",
+      "how": "Termina el capítulo 13. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 13",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_14": {
+      "name": "Picking Up the Pieces",
+      "how": "Termina el capítulo 14. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 14",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_15": {
+      "name": "The Pizza in the Sky",
+      "how": "Termina el capítulo 15. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 15",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_16": {
+      "name": "No Appointment Needed",
+      "how": "Termina el capítulo 16. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 16",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_17": {
+      "name": "Emerging from Chaos",
+      "how": "Termina el capítulo 17. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 17",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_18": {
+      "name": "Destiny's Crossroads",
+      "how": "Termina el último capítulo. Es parte de la historia: sale solo. Guarda la partida cuando te lo pida, porque desde ahí se abren la selección de capítulo y el modo difícil.",
+      "when": "Historia, capítulo 18",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake_post-game.php"
+    },
+    "ACH_19": {
+      "name": "Warming Up",
+      "how": "Gana el primer combate del juego. Es parte de la historia: sale solo.",
+      "when": "Historia, capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_20": {
+      "name": "Weakened Resolve",
+      "how": "Ataca a un enemigo con el elemento al que es débil. Puedes hacerlo ya con el primer jefe: usa el rayo de Barret. Más adelante, la materia de análisis te dice la debilidad de cada uno.",
+      "when": "Desde el capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_21": {
+      "name": "Bonds of Friendship",
+      "how": "Cuando un enemigo agarre a uno de los tuyos, cambia a otro personaje y pégale hasta que lo suelte. El primer jefe ya lo hace si te quedas delante de él.",
+      "when": "Desde el capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_22": {
+      "name": "Staggering Start",
+      "how": "Golpea a un enemigo hasta llenar la barra que tiene bajo la vida y quedará vulnerable. Te saldrá solo en los primeros combates.",
+      "when": "Desde el capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_23": {
+      "name": "Music Collector",
+      "how": "Consigue tres pistas de música. Hay cuatro en el capítulo 3: en la gramola del Séptimo Cielo, en las dos tiendas de objetos y hablando con el DJ que hay junto al bar.",
+      "when": "Capítulo 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-all-music-disc-locations/"
+    },
+    "ACH_24": {
+      "name": "Gotta Start Somewhere",
+      "how": "Termina un encargo cualquiera. Los primeros aparecen en el capítulo 3, y tienes que hacer al menos uno para seguir la historia.",
+      "when": "Capítulo 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_25": {
+      "name": "My First Ability",
+      "how": "Usa en combate la habilidad propia de un arma hasta que su pericia llegue al 100 %. La primera espada de Cloud no cuenta: hazlo con la Espada de hierro, que te dan en el capítulo 3.",
+      "when": "Desde el capítulo 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_26": {
+      "name": "Materia for Beginners",
+      "how": "Lleva siempre materias equipadas: suben de nivel con cada combate, aunque no las uses. Suele salir en el capítulo 3.",
+      "when": "Hacia el capítulo 3",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_27": {
+      "name": "My First Summon",
+      "how": "Equipa la materia de Ifrit, que te dan en el capítulo 3. Solo puedes llamarlo en algunos combates, cuando se llena una barra morada a la derecha. El primero es contra dos robots grandes del capítulo 4.",
+      "when": "Capítulo 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_28": {
+      "name": "Biker Boy",
+      "how": "Llega al final del trayecto en moto con al menos el 80 % de la vida, o sin que te frenen más de dos veces las bombas y descargas. Es más fácil en dificultad fácil. Guarda al acabar el capítulo 3 para poder repetirlo, o vuelve luego con la selección de capítulo.",
+      "when": "Al empezar el capítulo 4",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_29": {
+      "name": "Heavenly Dart Player",
+      "how": "En los dardos del Séptimo Cielo, baja de 301 a 0 con siete dardos como mucho. Lo más corto: cinco al centro y uno al triple 17. Si fallas, sal desde la pausa y empieza otra vez, sin límite de intentos.",
+      "when": "Capítulo 3, en el Séptimo Cielo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_30": {
+      "name": "Cleanup Crew",
+      "how": "Apaga los tres generadores de los focos, pero no subas aún al ascensor de carga: usa el elevador pequeño que hay al oeste. Activa el terminal, vence a todos en un minuto y pulsa el del fondo. La materia está tras el ventilador. Si repites el capítulo, no lo hagas en difícil: ahí hay otro premio.",
+      "when": "Capítulo 6, antes del ascensor de carga",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake-p6.php"
+    },
+    "ACH_31": {
+      "name": "In Lockstep",
+      "how": "Tras abrir la puerta con las tres palancas, usa el terminal de esa misma sala, marcado en morado en el mapa. Tienes que acertar cuatro veces a la vez que tus compañeros. Fíjate en el momento y en la dirección que marca Tifa.",
+      "when": "Capítulo 7, sala de vigilancia",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake-p7.php"
+    },
+    "ACH_32": {
+      "name": "Crate Annihilator",
+      "how": "Haz los encargos «La patrulla pueril» y «De tal caja tal astilla» y consigue 30.000 puntos en el rompecajas. Lleva la Espada de hierro y ve de caja roja en caja roja, que dan tiempo. Rompe las grandes solo si te cortan el paso, con dos usos de «Espiral segadora».",
+      "when": "Capítulo 8",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake_rompecajas.php"
+    },
+    "ACH_33": {
+      "name": "Say It with Flowers",
+      "how": "Al volver a casa de Aeris te enseñan las flores del Hogar Fronda. Es parte de la historia: sale solo.",
+      "when": "Historia, final del capítulo 8",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_34": {
+      "name": "Summon Slayer",
+      "how": "Completa los cuatro primeros informes de combate de Chadley y habla con él en el capítulo 8. Te abrirá un combate en el simulador contra Shiva: gánalo.",
+      "when": "Desde el capítulo 8",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_35": {
+      "name": "Sultan of Squat",
+      "how": "Haz el encargo «El rey de las sentadillas» y gana después a los otros dos rivales del gimnasio. Cuando desaparezcan los botones, sigue pulsándolos al mismo ritmo.",
+      "when": "Capítulo 9, Mercado Muro",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake_sentadillas.php"
+    },
+    "ACH_36": {
+      "name": "Dancing Queen",
+      "how": "En el baile con Andreas, casi todo tiene que salir «¡Genial!»: con 26 geniales y 2 bien funcionó. Solo tienes un intento, así que guarda al entrar en el Honeybee Inn. Si Aeris aplaude por encima de la cabeza, lo has conseguido; si no, carga la partida.",
+      "when": "Capítulo 9, Honeybee Inn",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_37": {
+      "name": "Returning Champion",
+      "how": "Después de vencer a la Casa infernal, vuelve al sótano del coliseo, habla con recepción y gana el desafío más fácil. Si se te pasa, repite el capítulo con la selección de capítulo.",
+      "when": "Capítulo 9, tras la Casa infernal",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_38": {
+      "name": "Snappy Dresser",
+      "how": "Cloud, Tifa y Aeris llevan un traje cada uno al final del capítulo 9. Es parte de la historia: sale solo.",
+      "when": "Historia, final del capítulo 9",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake_vestidos.php"
+    },
+    "ACH_39": {
+      "name": "Dressed to the Nines",
+      "how": "Cada uno tiene tres trajes y solo sale uno por vuelta. El de Tifa depende de la ropa que elijas en el capítulo 3; el de Aeris, de si haces 6, 3 o 0 encargos en el 8; el de Cloud, de qué encargos haces en el 9, o de no hacer ninguno. Repite los capítulos 3, 8 y 9 enteros dos veces más: si sales a medias, no cuenta.",
+      "when": "Tras la historia, repitiendo los capítulos 3, 8 y 9",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-how-to-get-all-dresses-bridal-outfits/"
+    },
+    "ACH_40": {
+      "name": "Whack-a-Box Wunderkind",
+      "how": "Vuelve al rompecajas en el capítulo 14, en el mismo sitio, y consigue 30.000 puntos. Tienes que haber hecho «De tal caja tal astilla» en el capítulo 8. Sirve la misma táctica: tiempo primero y cajas grandes solo si estorban.",
+      "when": "Capítulo 14, barriada del sector 5",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_41": {
+      "name": "Peeress of Pull-Ups",
+      "how": "Haz el encargo «La reina de las dominadas» en el gimnasio y gana después a los otros dos rivales. El orden de los botones cambia en cada ronda. No hace falta ir rápido: lo importante es no fallar.",
+      "when": "Capítulo 14, Mercado Muro",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_42": {
+      "name": "Divine Gratitude",
+      "how": "Haz los 24 encargos que caben en una vuelta. Al final del capítulo 14, antes del muro con el grafiti de Avalancha, encontrarás una carta que brilla en azul: recógela. Acaba los encargos antes de trepar el muro.",
+      "when": "Final del capítulo 14",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_43": {
+      "name": "The Johnny Experience",
+      "how": "Son cinco encuentros con Johnny: uno sale solo en el capítulo 3, dos están en el 9 y dos en el 14. En el 9, persíguelo por el Mercado Muro y haz «Que no pare la fiesta». En el 14, haz «Ladrona a la fuga» y devuélvele la cartera. Si se te pasa, repite el capítulo con la selección de capítulo.",
+      "when": "Capítulos 3, 9 y 14",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake_sucesos-johnny.php"
+    },
+    "ACH_44": {
+      "name": "Best in the Business",
+      "how": "Hay 26 encargos y en una vuelta solo caben 24. En el capítulo 9 haces «Que no pare la fiesta» y «Un cuerpo explosivo», o bien «Impostores de tres al cuarto» y «La venganza de la máquina». Repite ese capítulo para hacer la otra pareja, y acábalo para no perder lo hecho.",
+      "when": "Tras la historia, repitiendo el capítulo 9",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake_encargos.php"
+    },
+    "ACH_45": {
+      "name": "Disc Jockey",
+      "how": "Son 31 pistas. Cuando hay una cerca, la oyes y sale un disco arriba a la izquierda. La más fácil de olvidar es la del ensayo de baile del Honeybee Inn, que pide 10 «¡Genial!». La selección de capítulo te dice cuántas te faltan en cada uno.",
+      "when": "Durante la historia y con la selección de capítulo",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-all-music-disc-locations/"
+    },
+    "ACH_46": {
+      "name": "Building Character",
+      "how": "Al acabar la historia ganas el doble de experiencia. Equipa la materia de experiencia y repite combates del coliseo. En dificultad clásica los personajes pelean solos.",
+      "when": "Después de la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_47": {
+      "name": "Staggering Feat",
+      "how": "Pelea contra el Chocobo gordo en el simulador de Chadley, en normal o difícil, y maneja a Tifa con los Guantes púrpura. Cuando quede vulnerable, repite «Golpe directo» y sigue pegando para recargar. El jefe en moto del capítulo 18 no cuenta.",
+      "when": "Desde el capítulo 16, con los Guantes púrpura",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_48": {
+      "name": "Intelligence Agent",
+      "how": "Completa los 20 informes de Chadley. Muchos salen jugando; los más largos piden analizar 30 tipos de enemigo y subir al máximo las 12 materias mágicas. Entrégaselos a menudo, porque unos abren otros. El último es vencer a Bahamut.",
+      "when": "Desde el capítulo 3; más fácil tras la historia",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-how-to-get-all-battle-intel-reports/"
+    },
+    "ACH_49": {
+      "name": "Weapons Expert",
+      "how": "Son 24 armas, seis por personaje. Usa en combate la habilidad de cada una hasta el 100 %, que suelen ser diez usos. Si te falta algún arma, búscala con la selección de capítulo.",
+      "when": "Durante la historia y después",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-all-weapon-locations-weapon-abilities/"
+    },
+    "ACH_50": {
+      "name": "Master of Mimicry",
+      "how": "Compra la materia de aprendizaje a Chadley tras el informe 16. Llévala en el personaje que manejas y deja que le den estos cuatro ataques: Autodestrucción y Absorbealmas (capítulo 14), Aura glacial (capítulo 15) y Aliento fétido, del molbol, que solo sale en difícil.",
+      "when": "Desde el capítulo 13; el último, en difícil",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-all-enemy-skills-locations/"
+    },
+    "ACH_51": {
+      "name": "That's the Smell",
+      "how": "Repite el capítulo 17 en difícil. Tras el primer combate, Chadley te enseña desafíos nuevos: el molbol es la quinta ronda de «Grupo de tres vs. Monstruos históricos». Lleva la materia de aprendizaje para quedarte también con Aliento fétido.",
+      "when": "Tras la historia, capítulo 17 en difícil",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_52": {
+      "name": "Ultimate Weapon",
+      "how": "Es la última ronda de «Grupo de tres vs. Confidenciales», en el simulador del capítulo 17 en difícil. Antes tienes que ganar todos los desafíos del coliseo y los demás del simulador. Los de Aeris sola en el coliseo están en el capítulo 9, justo después de la Casa infernal.",
+      "when": "Tras la historia, capítulo 17 en difícil",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_53": {
+      "name": "Hardened Veteran",
+      "how": "Repite los 18 capítulos en difícil. No puedes usar objetos y los bancos curan la vida, pero no los PM: guárdalos para los jefes. Las ayudas que llegaron en enero de 2026 no quitaban los trofeos en PlayStation.",
+      "when": "Tras la historia, en difícil",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-trophy-guide-roadmap/"
+    },
+    "ACH_54": {
+      "name": "Takes Two IDs to Tango",
+      "how": "Termina el primer capítulo de la historia de Yuffie. Es parte de la historia: sale solo.",
+      "when": "INTERmission, capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-intermission-yuffie-dlc-trophy-guide-roadmap/"
+    },
+    "ACH_55": {
+      "name": "Out of Darkness's Clutches",
+      "how": "Termina el segundo capítulo de la historia de Yuffie. Es parte de la historia: sale solo.",
+      "when": "INTERmission, capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-intermission-yuffie-dlc-trophy-guide-roadmap/"
+    },
+    "ACH_56": {
+      "name": "The Road to Revenge",
+      "how": "Al acabar INTERmission, repite sus dos capítulos en difícil. Antes sube al nivel 50 con el primer desafío del simulador que aparece al empezar el capítulo 2: se tarda una o dos horas.",
+      "when": "Tras acabar INTERmission, en difícil",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-intermission-yuffie-dlc-trophy-guide-roadmap/"
+    },
+    "ACH_57": {
+      "name": "Turtle-tastic",
+      "how": "Reúne los seis carteles y llévaselos a Don Caparazón. Busca tras las cajas del parque, rompiendo el globo con forma de tortuga, en los apartamentos de Cloud, en el patio de los gatos, en el tablón de la plazoleta del pilar y en la fábrica abandonada. Si se te pasa, repite el capítulo con la selección de capítulo.",
+      "when": "INTERmission, capítulo 1",
+      "missable": false,
+      "source": "https://www.eliteguias.com/guias/f/ff7r/final-fantasy-vii-remake_intermission_carteles-paraiso-tortugas.php"
+    },
+    "ACH_58": {
+      "name": "Game, Set, Master",
+      "how": "Gana a los siete jugadores de Fuerte Cóndor que marca el mapa. Espera a que el rival saque una unidad y responde con la que le gana: rojo a verde, verde a azul y azul a rojo. En fácil sus unidades aguantan menos.",
+      "when": "INTERmission, capítulo 1",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-fort-condor-guide/"
+    },
+    "ACH_59": {
+      "name": "Condor Queen",
+      "how": "Al acabar INTERmission, repite el capítulo 1 en difícil y vuelve a ganar a todos los jugadores de Fuerte Cóndor. Aquí solo ganas si destruyes su cuartel general: las otras bases no cuentan.",
+      "when": "Tras acabar INTERmission, capítulo 1 en difícil",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-intermission-yuffie-dlc-trophy-guide-roadmap/"
+    },
+    "ACH_60": {
+      "name": "Materia Maven",
+      "how": "Consigue 20.000 puntos en el nivel para centinelas y 50.000 en el de Soldados, que pide romper todas las cajas. Para las metálicas, lanza el shuriken una vez y usa «Torbellino». Para la última sala necesitas el arma «Steel Reaper», que está en un cofre del capítulo 1.",
+      "when": "INTERmission, capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-yuffie-shinra-box-buster-challenge-guide/"
+    },
+    "ACH_61": {
+      "name": "Ultimate Weapon 2.0",
+      "how": "Al acabar INTERmission, vuelve al capítulo 2 y gana los dos primeros desafíos del simulador. Se abre «Yuffie y Sonon vs. Superpoderosos»: antes del prototipo te esperan Bahamut con Ifrit y Lamú. Solo se juega en difícil, así que sube antes al nivel 50.",
+      "when": "Tras acabar INTERmission, capítulo 2",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-vii-remake-intermission-yuffie-dlc-trophy-guide-roadmap/"
+    },
+    "ACH_62": {
+      "name": "Corrupter of the Immaculate",
+      "how": "Se abre al acabar INTERmission, pero está en el juego principal: el simulador del capítulo 17, con Cloud, Tifa y Aeris. Esquiva sus ataques cargados y pégale justo después. Quítale media vida la primera vez que quede vulnerable, porque luego se cura. Déjalo para el final.",
+      "when": "Tras INTERmission, capítulo 17 del juego principal",
+      "missable": false,
+      "source": "https://www.powerpyx.com/final-fantasy-7-vii-remake-weiss-boss-guide/"
+    }
+  }
+}

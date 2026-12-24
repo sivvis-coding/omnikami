@@ -1,0 +1,95 @@
+{
+  "$schema": "../../schemas/game.schema.json",
+  "id": "final-fantasy-vii-rebirth",
+  "name": "FINAL FANTASY VII REBIRTH",
+  "exe": "ff7rebirth_.exe",
+  "steamAppId": 2909400,
+  "nexusDomain": "finalfantasy7rebirth",
+  "antiCheat": "unknown",
+  "alwaysHas": [
+    "upscaler"
+  ],
+  "recipes": {
+    "blurry": [
+      {
+        "title": "Elige FSR en los gráficos del juego",
+        "why": "Está en el método de anti-aliasing. Llegó con la versión 1.005, de junio de 2026, y se ve bastante menos borroso que TAA. Si no te sale, actualiza el juego.",
+        "source": "https://www.rpgsite.net/feature/20495-final-fantasy-vii-rebirth-switch-2-vs-ps5-full-game-xbox-rog-ally-steam-deck-ps5-pro-comparison"
+      },
+      {
+        "title": "No bajes la resolución dinámica del 66 %",
+        "why": "Pon la mínima y la máxima en 66 %. Con 50 %, la ROG Ally X anterior se veía demasiado borrosa a 1080p. Esa prueba se hizo con TAAU, antes de que llegara FSR.",
+        "source": "https://www.pcgamer.com/hardware/final-fantasy-7-rebirth-pc-best-settings-performance-analysis/"
+      },
+      {
+        "title": "Comprueba que juegas a 1080p",
+        "why": "A pantalla completa sin bordes, el juego usa la resolución del escritorio de Windows. Ponla en 1920x1080, que es la de tu pantalla.",
+        "source": "https://www.pcgamingwiki.com/wiki/Final_Fantasy_VII_Rebirth"
+      },
+      {
+        "title": "Activa FSR 4.1 en la consola",
+        "why": "Es el FSR más nuevo y nítido. Está en pruebas: instala el driver en Armoury Crate (Update Center › Preview Updates), enciende FSR Upscaling y deja FSR puesto en el juego. En este juego está sin confirmar.",
+        "source": "https://rog.asus.com/articles/rog-ally/amd-fsr-upscaling-41-is-coming-to-the-rog-xbox-ally-x-and-x20-in-preview/"
+      },
+      {
+        "title": "Si te sobran FPS, sube al 100 %",
+        "why": "Con la resolución dinámica mínima y máxima en 100 %, y FSR en el método de anti-aliasing, el juego dibuja a 1080p de verdad y FSR solo suaviza los bordes. Cuesta bastantes FPS.",
+        "when": {
+          "realFpsAtLeast": 60
+        },
+        "source": "https://www.pcgamingwiki.com/wiki/Final_Fantasy_VII_Rebirth"
+      },
+      {
+        "title": "Si te cuesta leer, cambia la letra",
+        "why": "El juego trae una fuente para baja resolución que ayuda a leer los textos en una pantalla pequeña. Está en los ajustes de gráficos.",
+        "source": "https://www.rpgsite.net/feature/16756-final-fantasy-vii-rebirth-steam-deck-recommended-settings-full-game-performance-review-frame-rate"
+      }
+    ],
+    "stutter": [
+      {
+        "title": "Deja que termine la preparación del principio",
+        "why": "El juego prepara los efectos la primera vez, y otra vez después de actualizar el juego o el driver. Se puede saltar, pero el propio juego aconseja no hacerlo.",
+        "source": "https://seasonedgaming.com/2025/01/30/final-fantasy-7-rebirth-pc-performance-review/"
+      },
+      {
+        "title": "Iguala la resolución dinámica mínima y máxima",
+        "why": "Pon las dos en 66 %. Si son distintas, el juego cambia de resolución sobre la marcha, y se nota en pequeños tirones cuando te acercas al límite de FPS.",
+        "source": "https://www.pcgamer.com/hardware/final-fantasy-7-rebirth-pc-best-settings-performance-analysis/"
+      },
+      {
+        "title": "Limita el juego a 30 FPS",
+        "why": "Es el límite que recomienda una guía para Steam Deck. Uno que se cumple se nota más suave que uno que sube y baja. Aun así, puede bajar en pueblos grandes, como Kalm y Junon.",
+        "when": {
+          "realFpsBelow": 45
+        },
+        "source": "https://www.rpgsite.net/feature/16756-final-fantasy-vii-rebirth-steam-deck-recommended-settings-full-game-performance-review-frame-rate"
+      },
+      {
+        "title": "Limita el juego a 60 FPS",
+        "why": "Digital Foundry vio que así los tirones se notan menos, aunque no desaparecen.",
+        "when": {
+          "realFpsAtLeast": 60
+        },
+        "source": "https://multiplayer.it/notizie/la-versione-pc-di-final-fantasy-7-rebirth-ha-tanti-problemi-tecnici-secondo-digital-foundry.html"
+      },
+      {
+        "title": "Baja las texturas y los fondos",
+        "why": "Pon en bajo la resolución de las texturas y la definición de los fondos. En un portátil con poca memoria gráfica, eso quitó los tirones al moverse por el mundo abierto.",
+        "source": "https://www.pcgamer.com/hardware/final-fantasy-7-rebirth-pc-best-settings-performance-analysis/"
+      },
+      {
+        "title": "Vuelve a cargar si una zona va a tirones",
+        "why": "Digital Foundry vio que algunos tirones desaparecen al cargar otra vez la zona donde salen. Prueba a guardar y cargar la partida ahí.",
+        "source": "https://multiplayer.it/notizie/la-versione-pc-di-final-fantasy-7-rebirth-ha-tanti-problemi-tecnici-secondo-digital-foundry.html"
+      },
+      {
+        "title": "Si nada funciona, prueba entre 50 % y 100 %",
+        "why": "Con los gráficos en bajo, a 1080p, y la resolución dinámica entre 50 % y 100 %, una ROG Ally anterior perdió muchos de los tirones del mundo abierto. A cambio, se ve más borroso.",
+        "when": {
+          "limitedBy": "gpu"
+        },
+        "source": "https://www.rpgsite.net/feature/16756-final-fantasy-vii-rebirth-steam-deck-recommended-settings-full-game-performance-review-frame-rate"
+      }
+    ]
+  }
+}
