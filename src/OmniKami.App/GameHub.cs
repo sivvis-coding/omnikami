@@ -464,7 +464,7 @@ public sealed class GameHub : IDisposable
         _measuring?.Dispose();
         _measuring = null;
         try { Session?.End(); }
-        catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"No he podido dejar el driver como estaba. {Trouble.Text(e)}"); }
+        catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"{(Handheld.Driver?.Changed == true ? "No he podido dejar el driver como estaba" : "No he podido guardar cómo ha ido")}. {Trouble.Text(e)}"); }
         (_running, Session, _waiting) = (null, null, true);
     }
 

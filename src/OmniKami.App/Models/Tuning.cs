@@ -101,7 +101,8 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
         bool atOnce = Proposals.Changes(proposal, now).AtOnce.Count > 0, later = proposal.Set.Count > 0;
         var failed = atOnce ? Failed : null;
         if (failed is not null) hub.Keep(game); // there is nothing to judge
-        var text = failed is not null ? failed + (later ? " Los gráficos del juego sí los cambio, en cuanto lo cierres." : "")
+        const string Rest = " Los gráficos del juego sí los cambio, en cuanto lo cierres.", Detail = " Detalle técnico:"; // from there on it is not read aloud
+        var text = failed is not null ? !later ? failed : failed.Contains(Detail) ? failed.Replace(Detail, Rest + Detail) : failed + Rest
             : done ?? string.Join(' ', new[] { What(), Proposals.Mind(proposal, now), Promise() }.Where(t => t.Length > 0));
         return Done(title, text) with { Left = To(game, "Deshacer", () => { hub.Return(game, before); return Back(game, title, "Vuelve a estar como antes."); }), Stands = Stands(game) };
 

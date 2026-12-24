@@ -475,6 +475,34 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void Does_not_say_that_the_driver_is_not_as_it_was_when_it_is()
+    {
+        using var s = Playing();
+        var told = new List<string>();
+        s.Hub.Message += told.Add;
+        Play(s, 190);
+        Directory.CreateDirectory(Path.Combine(s.Handheld.DataFolder, "sessions.jsonl")); // the disk is full
+        Close(s);
+        Assert.False(s.Handheld.Amd.State.Cap!.Value.On); // it is as it was
+        Assert.DoesNotContain(told, t => t.StartsWith("No he podido dejar el driver como estaba"));
+    }
+
+    [AvaloniaFact]
+    public void Nor_on_the_FPS_tab_that_it_is_done_when_the_driver_has_refused()
+    {
+        using var s = Playing();
+        Play(s, 60);
+        var told = new List<string>();
+        var tab = new GameModel(s.Hub, Full(s.Hub), told.Add).Performance;
+        tab.FeelCommand.Execute("Stutter");
+        s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
+        tab.Advice.First(a => a.Advice.Driver is not null).ActCommand.Execute(null);
+        s.Handheld.Amd.Changing = () => { };
+        tab.Advice.First(a => a.Advice.Driver is not null).ActCommand.Execute(null);
+        Assert.Equal(["El driver de AMD no contesta.", "Hecho. Se quitará al cerrar el juego."], told);
+    }
+
+    [AvaloniaFact]
     public void What_cannot_be_written_down_is_not_done()
     {
         using var s = Playing();

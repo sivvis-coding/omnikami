@@ -142,7 +142,7 @@ public sealed partial class PerformanceModel : ObservableObject
             if (card.Advice.Driver is { } driver) _hub.SetPlan(_game, _hub.PlanOf(_game).And(driver), limit: false);
             if (card.Advice.ModId is not null) _showMods();
             else _say(card.Advice.Set is not null ? "Hecho. Lo verás la próxima vez que abras el juego."
-                : Session is null ? "Guardado. Se activará al abrir el juego y se quitará al cerrarlo." : "Hecho. Se quitará al cerrar el juego.");
+                : Session is not { } s ? "Guardado. Se activará al abrir el juego y se quitará al cerrarlo." : s.Failed ?? "Hecho. Se quitará al cerrar el juego.");
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Refresh();

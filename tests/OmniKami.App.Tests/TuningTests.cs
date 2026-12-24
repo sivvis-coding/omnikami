@@ -872,6 +872,20 @@ public class TuningTests
         Assert.StartsWith("Vale. Lo cambio en cuanto cierres el juego.", It(s).Text);
     }
 
+    [AvaloniaFact]
+    public void And_that_is_heard_although_the_technical_detail_is_not()
+    {
+        using var s = Playing(claude: true);
+        s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta. Reinicia la consola. Detalle técnico: ADLX 5.");
+        Proposes(s, """{"para":"imagen","ris":"50","motionBlur":"0"}""");
+        Say(s, "Haz algo con esto");
+        s.Handheld.Mouth.Said.Clear();
+        Press(s, "Aplicar");
+        Assert.Contains("Los gráficos del juego sí los cambio, en cuanto lo cierres.", It(s).Text);
+        Assert.Contains(s.Handheld.Mouth.Said, t => t.Contains("en cuanto lo cierres"));
+        Assert.DoesNotContain(s.Handheld.Mouth.Said, t => t.Contains("ADLX"));
+    }
+
     [AvaloniaTheory, InlineData(0), InlineData(1)] // nothing of it, or only a part
     public void Going_back_is_not_said_to_be_done_until_the_driver_obeys(int obeys)
     {
