@@ -77,7 +77,7 @@ public static partial class Orders
             .Where(p => p.Off == 0 || p.Off <= p.Phrase.Spare && p.Phrase.Turns == turns).OrderBy(p => p.Off).FirstOrDefault().Phrase?.What(fps);
     }
 
-    /// <summary>The words that make it mean the opposite. They are so short that they would pass for a few wrong letters.</summary>
+    /// <summary>The words that make it mean the opposite, or something else. They are so short that they would pass for a few wrong letters.</summary>
     private static string Turning(string words) => string.Join(' ', Turns().Matches(words).Select(m => m.Value));
 
     private static string Plain(string words) =>
@@ -112,7 +112,8 @@ public static partial class Orders
 
     [GeneratedRegex(@"[.,;:!¡]+")] private static partial Regex Pieces();
     [GeneratedRegex(@"\b(?:oye|vale|venga|anda|bueno|porfa|por favor)\b")] private static partial Regex Manners();
-    // "Como está" is to leave it alone; "como estaba", to go back. "Al 80" may be of anything that goes up to 100.
-    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta|al)\b")] private static partial Regex Turns();
+    // "Como está" is to leave it alone; "como estaba", to go back. "Al 80" may be of anything that goes up to 100. There are other limits
+    // than the one of the FPS, and what is heard is not what is seen.
+    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta|al|fps|va|vaya|ve|veo|vea|verlo)\b")] private static partial Regex Turns();
     [GeneratedRegex("[0-9]+")] private static partial Regex Number();
 }

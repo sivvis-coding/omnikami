@@ -14,7 +14,7 @@ public class OrdersTests
     public void A_limit_is_a_number(string heard, int fps) => Assert.Equal(new Order.Cap(fps), Orders.Understand(heard));
 
     [Theory]
-    [InlineData("Sin límite.")] [InlineData("Quítale el límite.")] [InlineData("Sinlímite.")] [InlineData("Sin límites.")] [InlineData("Quita límite.")] [InlineData("Déjalo sin límite.")]
+    [InlineData("Sin límite.")] [InlineData("Quítale el límite.")] [InlineData("Sinlímite.")] [InlineData("Sin límites.")] [InlineData("Quita límite.")] [InlineData("Déjalo sin límite.")] [InlineData("Quita el límite de FPS.")] [InlineData("Quitar el límite de FPS.")]
     public void A_limit_can_be_taken_off(string heard) => Assert.Equal(new Order.Cap(null), Orders.Understand(heard));
 
     [Theory]
@@ -23,7 +23,7 @@ public class OrdersTests
 
     [Theory]
     [InlineData("Va tirones.", Symptom.Stutter)] [InlineData("Me va mal.", Symptom.Stutter)] [InlineData("Quiero más fluidez.", Symptom.Stutter)]
-    [InlineData("Me va mal, quiero más fluidez.", Symptom.Stutter)] [InlineData("No va fluido.", Symptom.Stutter)] [InlineData("Está borroso.", Symptom.Blurry)] [InlineData("Se ve borroso.", Symptom.Blurry)] [InlineData("Se ve mal.", Symptom.Blurry)]
+    [InlineData("Me va mal, quiero más fluidez.", Symptom.Stutter)] [InlineData("No va fluido.", Symptom.Stutter)] [InlineData("Oye, el juego va mal.", Symptom.Stutter)] [InlineData("Quiero más FPS.", Symptom.Stutter)] [InlineData("Está borroso.", Symptom.Blurry)] [InlineData("Se ve borroso.", Symptom.Blurry)] [InlineData("Se ve mal.", Symptom.Blurry)]
     public void It_may_be_what_bothers_the_player(string heard, Symptom symptom) => Assert.Equal(new Order.Help(symptom), Orders.Understand(heard));
 
     [Theory]
@@ -42,6 +42,9 @@ public class OrdersTests
     // How much, or of what, and not up to where.
     [InlineData("Pon el límite a 20 más.")] [InlineData("Súbelo 20.")] [InlineData("Bájalo 20 FPS.")] [InlineData("Ponlo en 25 W.")] [InlineData("Ponlo a 40 %.")] [InlineData("Ponlo a 40 y algo.")]
     [InlineData("Ponlo al 80.")] [InlineData("Déjalo al treinta.")] [InlineData("Súbelo al 60.")]
+    [InlineData("Quita el límite de TDP.")] [InlineData("Quita el límite de la CPU.")] [InlineData("Quita el tope de GPU.")] [InlineData("Quiero más FOV.")]
+    // To be heard, and not seen.
+    [InlineData("El juego se oye mal.")] [InlineData("Se oye mal.")] [InlineData("Quiero oírlo mejor.")] [InlineData("Quiero que se oiga mejor.")] [InlineData("Quiero que suene mejor.")]
     // Cut short.
     [InlineData("Ponlo a.")] [InlineData("Ponlo a...")] [InlineData("Límite.")] [InlineData("Quiero.")] [InlineData("Pon el límite a.")]
     // Nothing to do with it, or not clear enough.
