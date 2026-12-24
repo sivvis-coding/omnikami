@@ -90,7 +90,7 @@ Only mods that improve performance or image, from the author's own page. OmniKam
 }
 ```
 
-`files` are the main files as they end up in the game folder. They are used to recognise the download and to notice that two mods want the same file. At least one has to be the mod's own, like `smooth.ini` here: many mods come with a `dinput8.dll`, so that one alone says nothing. In a game made with Unreal, name `.pak`, `.ucas` and `.utoc` files without a folder: they go to `Content/Paks/~mods` by themselves.
+`files` are the main files, with the names that they end up with. Write the ones that go next to the program without a folder, and the rest from a folder that the game has, like `archive/pc/mod/smooth.archive`. They are used to recognise the download and to notice that two mods want the same file. At least one has to be the mod's own, like `smooth.ini` here: many mods come with a `dinput8.dll`, so that one alone says nothing. In a game made with Unreal, name `.pak`, `.ucas` and `.utoc` files without a folder: they go to `Content/Paks/~mods` by themselves.
 
 ## 4. Explain the trophies (`trophies.json`)
 

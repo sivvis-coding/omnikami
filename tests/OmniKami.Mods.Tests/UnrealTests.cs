@@ -56,6 +56,7 @@ public class UnrealTests : InFolder
     [InlineData("My mod/~mods/Sub/x_P.pak", $"{Paks}~mods/Sub/x_P.pak")]
     [InlineData("LogicMods/x.pak", $"{Paks}LogicMods/x.pak")]
     [InlineData("Paks/~mods/x_P.pak", $"{Paks}~mods/x_P.pak")]
+    [InlineData("Paks/x_P.pak", $"{Paks}x_P.pak")]
     [InlineData("Content/Paks/~mods/x_P.pak", $"{Paks}~mods/x_P.pak")]
     [InlineData("Proj/Content/Paks/~mods/x_P.pak", $"{Paks}~mods/x_P.pak")]
     [InlineData("My mod/Proj/Content/Paks/x_P.pak", $"{Paks}x_P.pak")]
@@ -63,10 +64,13 @@ public class UnrealTests : InFolder
     [InlineData("Proj/Content/Localization/Game/es/Game.locres", "Proj/Content/Localization/Game/es/Game.locres")]
     [InlineData("Proj/Plugins/Foo/Content/Paks/x.pak", "Proj/Plugins/Foo/Content/Paks/x.pak")]
     [InlineData("Engine/Binaries/ThirdParty/x.dll", "Engine/Binaries/ThirdParty/x.dll")]
+    [InlineData("Proj/Binaries/ThirdParty/x.dll", "Proj/Binaries/ThirdParty/x.dll")]
+    [InlineData("Binaries/Windows.bin", "Proj/Binaries/Windows.bin")]
     // Next to the program.
     [InlineData("Proj/Binaries/Win64/dxgi.dll", $"{Program}dxgi.dll")]
     [InlineData("dxgi.dll", $"{Program}dxgi.dll")]
     [InlineData("My mod/reshade/x.fx", $"{Program}x.fx")]
+    [InlineData("My mod/dlls/x.bin", $"{Program}x.bin")]
     [InlineData("ue4ss/UE4SS.dll", $"{Program}ue4ss/UE4SS.dll")]
     [InlineData("UE4SS v3/ue4ss/Mods/A/Content/x.lua", $"{Program}ue4ss/Mods/A/Content/x.lua")]
     public void Each_file_goes_where_the_game_looks_for_it(string file, string goes)
@@ -144,9 +148,11 @@ public class UnrealTests : InFolder
     {
         Write("other/bin/Game.exe", "game");
         var mods = new ModInstaller(Path.Combine(_root, "other/bin"), Store, root: Path.Combine(_root, "other"));
-        Put(mods, ["re_chunk_000.pak.patch_001.pak", "Content/x.pak", "a/same.pak", "b/same.pak"]);
-        Assert.Equal(["Content/x.pak", "Game.exe", "a/same.pak", "b/same.pak", "re_chunk_000.pak.patch_001.pak"],
-            Snapshot("other").Where(f => f.Value.Length > 0).Select(f => f.Key[4..]).Order(StringComparer.Ordinal));
+        string[] files = ["Content/x.pak", "Zoom/scripts/main.lua", "a/same.pak", "b/same.pak", "re_chunk_000.pak.patch_001.pak"];
+        Put(mods, files);
+        Assert.Equal(["Game.exe", .. files], Directory.EnumerateFiles(Path.Combine(_root, "other/bin"), "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(Path.Combine(_root, "other/bin"), f).Replace('\\', '/')).OrderBy(f => f != "Game.exe").ThenBy(f => f, StringComparer.Ordinal));
+        Assert.False(mods.Installed().Single().Lost);
     }
 
     [Fact]
@@ -194,6 +200,7 @@ public class UnrealTests : InFolder
         try { Directory.CreateSymbolicLink(Path.Combine(_root, "game", Paks, "~mods"), Path.Combine(_root, "elsewhere")); }
         catch (IOException) when (OperatingSystem.IsWindows()) { return; } // Windows keeps links for administrators and developers
         Assert.Contains("«~mods» es un enlace", Assert.Throws<ModException>(() => Put(Mods(), ["x_P.pak"])).Message);
+        Assert.Throws<ModException>(() => Mods().Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive("dxgi.dll", "x_P.pak"), null));
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_root, "elsewhere")));
     }
 
@@ -222,6 +229,15 @@ public class UnrealTests : InFolder
             Assert.Empty(mods.Uninstall(mod.Id));
             Assert.Equal(before, Snapshot());
         }
+    }
+
+    [Fact]
+    public void Of_two_UE4SS_the_one_in_its_own_folder_is_the_one_that_starts()
+    {
+        foreach (var f in new[] { "UE4SS.dll", "ue4ss/UE4SS.dll" }) Write($"game/{Program}{f}", "loader");
+        var before = Snapshot();
+        Put(Mods(), ["Zoom/Scripts/main.lua"]);
+        Assert.Equal([$"{Program}ue4ss/Mods/Zoom/Scripts/main.lua"], New(before));
     }
 
     [Fact]
@@ -259,7 +275,8 @@ public class UnrealTests : InFolder
     public void The_settings_of_the_player_are_not_in_the_game()
     {
         var before = Snapshot();
-        Assert.StartsWith("Trae ajustes del motor del juego, y esos no van en su carpeta.", Assert.Throws<ModException>(() => Put(Mods(), ["WindowsNoEditor/Engine.ini", "Scalability.ini"])).Message);
+        foreach (var files in new[] { "WindowsNoEditor/Engine.ini", "Game.ini", "GameUserSettings.ini", "Input.ini", "Scalability.ini", "DeviceProfiles.ini", "Engine.ini setup.exe" })
+            Assert.StartsWith("Trae ajustes del motor del juego, y esos no van en su carpeta.", Assert.Throws<ModException>(() => Put(Mods(), files.Split(' '))).Message);
         Assert.Equal(["Engine.ini", "setup.exe"], Put(Mods(), ["Engine.ini", "setup.exe", "x_P.pak", "fix.ini"]).Skipped!.Order());
         Assert.Equal([$"{Program}fix.ini", $"{Paks}~mods/x_P.pak"], New(before));
         Write("other/Game.exe", "game");
@@ -276,6 +293,7 @@ public class UnrealTests : InFolder
     [InlineData("a/readme.txt b/readme.txt", "")]
     [InlineData("~mods/x.pak LogicMods/x.pak", "")] // the two halves of one
     [InlineData("Black/x_P.pak Black/x_P.utoc Red/X_P.pak Red/x_P.utoc", "Black: Black/x_P.pak Black/x_P.utoc | Red: Red/X_P.pak Red/x_P.utoc")]
+    [InlineData("Red/x.pak Red2/x.pak Red2/y.pak", "Red: Red/x.pak | Red2: Red2/x.pak Red2/y.pak")]
     [InlineData("M/Black/~mods/x.pak M/Black/a.txt M/Red/~mods/x.pak M/all.pak", "Black: M/Black/~mods/x.pak M/Black/a.txt M/all.pak | Red: M/Red/~mods/x.pak M/all.pak")]
     [InlineData("~mods/Black/x.pak ~mods/Red/x.pak", "Black: ~mods/Black/x.pak | Red: ~mods/Red/x.pak")]
     [InlineData("A/~mods/x.pak A/LogicMods/y.pak B/~mods/x.pak B/LogicMods/y.pak", "A: A/~mods/x.pak A/LogicMods/y.pak | B: B/~mods/x.pak B/LogicMods/y.pak")]

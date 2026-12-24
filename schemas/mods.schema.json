@@ -49,7 +49,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Main files it adds, with their final names, relative to where it is installed. Used to recognise the download and to detect clashes, so at least one has to be its own and not a DLL that many mods bring. No programs."
+            "description": "Main files it adds, with their final names: without a folder if they go next to the program, or from a folder that the game has. Used to recognise the download and to detect clashes, so at least one has to be its own and not a DLL that many mods bring. No programs."
           },
           "rename": {
             "type": "object",

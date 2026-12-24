@@ -43,6 +43,19 @@ public class ShelfTests : InFolder
         Assert.Empty(Directory.GetFileSystemEntries(Store));
     }
 
+    [Fact]
+    public void It_really_works_between_disks() // the machine that checks every change has the temporary files in C: and the code in D:
+    {
+        var store = Path.Combine(AppContext.BaseDirectory, Path.GetRandomFileName());
+        var before = Snapshot();
+        Shelf shelf = new(store, Game, ofSteam: false);
+        Take(shelf);
+        Assert.Equal(2, Snapshot().Count);
+        GiveBack(shelf);
+        Assert.Equal(before, Snapshot());
+        Directory.Delete(store);
+    }
+
     [Theory, InlineData(false, false), InlineData(false, true), InlineData(true, false), InlineData(true, true)]
     public void The_machine_can_die_at_any_moment(bool otherDisk, bool givingBack)
     {

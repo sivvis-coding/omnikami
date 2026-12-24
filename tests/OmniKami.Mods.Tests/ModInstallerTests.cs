@@ -74,6 +74,7 @@ public class ModInstallerTests : InFolder
     [InlineData("version.dll,fix.ini,archive/x.archive", "tool/bin/x64/version.dll,tool/bin/x64/fix.ini,tool/archive/x.archive")]
     [InlineData("My mod/version.dll,My mod/fix.ini,My mod/archive/x.archive", "tool/bin/x64/version.dll,tool/bin/x64/fix.ini,tool/archive/x.archive")]
     [InlineData("bin/x64/version.dll,bin/x64/new/x.asi,r6/x.reds", "tool/bin/x64/version.dll,tool/bin/x64/new/x.asi,tool/r6/x.reds")]
+    [InlineData("bin/x64/version.dll,bin/x64_new/a.bin", "tool/bin/x64/version.dll,tool/bin/x64_new/a.bin")]
     [InlineData("fix.ini,Steam/version.dll,Steam/new/x.asi", "tool/bin/x64/fix.ini,tool/bin/x64/version.dll,tool/bin/x64/new/x.asi")]
     public void A_mod_goes_where_the_game_has_the_folders_that_it_brings(string files, string goes)
     {
@@ -92,6 +93,16 @@ public class ModInstallerTests : InFolder
     }
 
     [Fact]
+    public void Two_files_for_the_same_place_are_too_many()
+    {
+        Write("game/tool/bin/x64/Game.exe", "game");
+        foreach (var f in new[] { "version.dll", "Fix.ini", "bin/x64/fix.ini" }) Write($"m/{f}", "mod");
+        ModInstaller mods = new(Path.Combine(Game, "tool/bin/x64"), Path.Combine(_root, "store"), root: Game);
+        Assert.StartsWith("Trae dos veces ", Assert.Throws<ModException>(() => mods.Install("X", Unpacked("m"))).Message);
+        Assert.Empty(PutArchive("X", "a.bin", "a.bin").Skipped!); // but the archive may have the same one twice
+    }
+
+    [Fact]
     public void A_recommended_one_is_known_there_too()
     {
         Write("game/tool/bin/x64/Game.exe", "game");
@@ -104,6 +115,8 @@ public class ModInstallerTests : InFolder
         Assert.Equal([Path.Combine(Game, "tool", "archive", "mod", "sharp.bin")], mods.Found([known]).Single().Files);
         mods.TakeOut(mods.Found([known]).Single());
         Assert.False(Directory.Exists(Path.Combine(Game, "tool", "archive", "mod")));
+        Write("game/tool/bin/x64/sharp.bin", "of something else");
+        Assert.Empty(mods.Present([known, known with { Files = ["new/sharp.bin"] }]));
     }
 
     [Fact]
@@ -394,14 +407,21 @@ public class ModInstallerTests : InFolder
         Assert.Equal(before, Snapshot());
     }
 
-    [Fact]
-    public void Renames_what_the_mod_needs_renamed()
+    [Theory]
+    [InlineData("OptiScaler.dll", "", "dxgi.dll")]
+    [InlineData("My mod/optiscaler.DLL", "", "dxgi.dll")]
+    [InlineData("OptiScaler.dll", "plugins", "plugins/dxgi.dll")]
+    [InlineData("a/winmm.dll,a/OptiScaler.dll", "", "dxgi.dll,winmm.dll")]
+    [InlineData("a/winmm.dll,a/OptiScaler.dll,b/x.bin", "", "b/x.bin,dxgi.dll,winmm.dll")]
+    [InlineData("a/Old.bin,b.bin", "", "a/new.bin,b.bin")]
+    public void Renames_what_the_mod_needs_renamed(string files, string into, string goes)
     {
-        Write("m/OptiScaler.dll", "mod");
-        var mod = _mods.Install("x", Unpacked("m"), rename: new Dictionary<string, string> { ["OptiScaler.dll"] = "dxgi.dll" });
-        Assert.Equal("mod", Snapshot()["dxgi.dll"]);
+        var before = Snapshot();
+        foreach (var f in files.Split(',')) Write($"m/{f}", "mod");
+        var mod = _mods.Install("x", Unpacked("m"), into, new Dictionary<string, string> { ["OptiScaler.dll"] = "dxgi.dll", [@"a\old.bin"] = "a/new.bin" });
+        Assert.Equal(goes.Split(','), Snapshot().Keys.Except(before.Keys).Select(f => f.Replace('\\', '/')).Order(StringComparer.Ordinal));
         _mods.Uninstall(mod.Id);
-        Assert.False(Snapshot().ContainsKey("dxgi.dll"));
+        Assert.Equal(before, Snapshot());
     }
 
     [Fact]
@@ -410,6 +430,7 @@ public class ModInstallerTests : InFolder
         Write("m/a.txt", "x");
         Assert.Throws<ModException>(() => _mods.Install("x", Unpacked("m"), "../fuera"));
         Assert.False(Directory.Exists(Path.Combine(_root, "fuera")));
+        Assert.Contains("nombre no permitido", Assert.Throws<ModException>(() => _mods.Install("x", Unpacked("m"), rename: new Dictionary<string, string> { ["a.txt"] = "Nioh3.exe:a.txt" })).Message);
     }
 
     [Fact]
@@ -605,7 +626,7 @@ public class ModInstallerTests : InFolder
         var before = Snapshot();
         string[] notes = ["README.txt", "x/Read me first.txt", "LÉEME.txt", "readme", "readme.html", "License.txt", "LICENCE", "Changelog.txt", "change log v2.txt", "credits.txt", "Install instructions.txt", "INSTRUCCIONES.txt",
             "how to install.txt", "EXTRACT_TO_GAME_FOLDER", "!! README_EXTRACT ALL FILES TO GAME FOLDER !!.txt", "notes.md", "Guide.pdf", "Nexus.url", "modinfo.ini", "Preview.png", "screenshot_2.jpg"];
-        string[] own = ["fix.asi", "fix.ini", "enabled.txt", "mods.txt", "textures/wall.png", "ui/install.html", "readme/a.dat"];
+        string[] own = ["fix.asi", "fix.ini", "enabled.txt", "mods.txt", "textures/wall.png", "ui/item_preview.png", "ui/install.html", "readme/a.dat", "info.ini"];
         string[] Of(int mod) => [.. own.Select(f => f.Replace(".", $"{mod}."))];
         PutArchive("One", [.. notes, .. Of(1)]);
         PutArchive("Two", [.. notes, .. Of(2)]); // no two mods with a readme could be together

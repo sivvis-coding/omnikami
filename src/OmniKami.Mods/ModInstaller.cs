@@ -38,7 +38,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     public IReadOnlyList<InstalledMod> Installed() => [.. Records("mod.json").OfType<InstalledMod>().OrderBy(m => m.Installed).Select(m => m with { Lost = IsLost(m) })];
 
     private bool IsLost(InstalledMod mod) => mod.Files.Where(f => Unreal.IsPacked(f.Path)).ToArray() is { Length: > 0 } packed && Unreal.Is(_game)
-        && packed.All(f => IsBelow(_game, Path.Combine(At(mod), f.Path)));
+        && packed.All(f => Folders.Has(_game, Path.Combine(At(mod), f.Path)));
 
     /// <summary>How many records cannot be read. Their mods are still in the game, but only the player can take them out.</summary>
     public int Damaged => Records("mod.json").Count(m => m is null);
@@ -62,7 +62,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         var byHand = ByHand(known);
         var ours = Set(Files("mod.json").Select(f => f.Path));
         return new FoundMods(_game, Top).Tell([.. byHand.Where(m => m.Mod is not null).Select(m => (m.Mod!, m.Files))],
-            [.. byHand.Where(m => m.Mod is null).SelectMany(m => m.Files).Where(f => Path.GetDirectoryName(f) == _game)], f => Has(ours, f));
+            [.. byHand.Where(m => m.Mod is null).SelectMany(m => m.Files)], f => Has(ours, f));
     }
 
     /// <summary>Folder that has everything of the game, as far as it is known. It is written as the start of <see cref="_game"/>, which Steam may write with other capitals.</summary>
@@ -251,7 +251,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             throw new ModException(skipped.Length == 0 ? "El archivo no trae ningún mod."
                 : skipped.All(SafePath.IsProgram) ? "Este archivo es un instalador, no un mod. No ejecuto programas."
                 : "Trae ajustes del motor del juego, y esos no van en su carpeta. No los pongo: sigue los pasos de su página.");
-        var folder = Places.Levels.First(l => files.All(f => IsBelow(l, f.Target)));
+        var folder = Places.Levels.First(l => files.All(f => Folders.Has(l, f.Target)));
         foreach (var f in files.DistinctBy(f => Path.GetDirectoryName(f.Target))) Folders.NotThroughLinks(f.Target, folder);
         files = [.. files.Select(f => (f.Name, Path.GetRelativePath(folder, f.Target)))];
         if (files.GroupBy(f => f.Target, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
@@ -355,8 +355,6 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             if (e is FileInfo) yield return e.FullName;
         }
     }
-
-    private static bool IsBelow(string folder, string file) => file.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     // Windows takes both slashes and does not tell capitals apart.
     private static string Slashed(string path) => path.Replace('\\', '/');

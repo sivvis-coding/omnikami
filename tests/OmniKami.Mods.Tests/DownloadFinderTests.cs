@@ -51,6 +51,8 @@ public class DownloadFinderTests : InFolder
     [InlineData(Unreal, "Cool/SB/Binaries/Win64/ue4ss/a.lua", "Va en la carpeta «SB», y la de este juego es «Proj».")]
     [InlineData(Unreal, "Cool 1.2/proj/content/paks/~mods/Cool_P.pak", null)]
     [InlineData(Unreal, "Proj/Plugins/Cool/Content/Paks/Cool.pak,Proj/a.txt", null)]
+    [InlineData(Unreal, "Proj/Plugins/Cool/Plugins/Inner/Content/Paks/Cool.pak", null)]
+    [InlineData(Unreal, "Other/Binaries/Data/x.bin", null)]
     [InlineData(Unreal, "Engine/Binaries/Win64/a.dll", null)] // every one of them has it
     public void What_is_inside_may_be_for_another_game(string game, string archive, string? why)
     {
@@ -95,11 +97,11 @@ public class DownloadFinderTests : InFolder
     [Fact]
     public void The_recommended_ones_are_not_among_the_others_but_their_older_downloads_are()
     {
-        File.SetLastWriteTimeUtc(Zip("old.zip", "dinput8.dll", "MineFix.asi"), DateTime.UtcNow.AddDays(-2));
+        File.SetLastWriteTimeUtc(Zip("old.zip", "dinput8.dll", "MineFix.asi", "GamePass/dinput8.dll"), DateTime.UtcNow.AddDays(-2)); // of these, always the main version
         var newest = Zip("new.zip", "dinput8.dll", "MineFix.asi");
         Assert.Equal([newest], DownloadFinder.Find(Downloads, Mine.Mods));
         var old = DownloadFinder.Others(Downloads, Mine, [Mine], null, null).Single();
-        Assert.Equal(("old.zip", Fix, null), (Path.GetFileName(old.Path), old.Mod, old.NotFor));
+        Assert.Equal(("old.zip", Fix, null, null), (Path.GetFileName(old.Path), old.Mod, old.NotFor, old.Choice));
     }
 
     [Fact]

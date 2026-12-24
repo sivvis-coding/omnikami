@@ -235,6 +235,20 @@ public class ModsTests
     }
 
     [AvaloniaFact]
+    public async Task The_main_version_has_the_name_of_the_download()
+    {
+        using var s = new Stage();
+        Unreal(s);
+        Downloads(s, ("Suit.zip", ["Suit_P.pak", "Alt/Suit_P.pak", "1.exe", "2.bat", "3.cmd", "Engine.ini", "Game.ini"]));
+        var mods = Open(s);
+        await mods.MoreCommand.ExecuteAsync(null);
+        Assert.Equal(["Suit", "Suit · Alt"], mods.Others.Select(c => c.Name));
+        Assert.All(mods.Others, c => Assert.EndsWith(". Trae 2 versiones: elige solo una.", c.What));
+        for (int i = 0; i < 2; i++) await mods.Others[0].InstallCommand.ExecuteAsync(null);
+        Assert.Matches(@"^Suit instalado\. No he copiado [\w.]+, [\w.]+, [\w.]+ y 2 más: no pongo programas ni ajustes del motor\.$", s.Main.Toast);
+    }
+
+    [AvaloniaFact]
     public async Task Says_so_when_there_is_nothing_else()
     {
         using var s = new Stage();

@@ -16,6 +16,9 @@ internal static class Folders
         if (folder.Length > 0) yield return folder;
     }
 
+    /// <summary>Whether a file is in a folder or in one inside. Both with their whole paths.</summary>
+    public static bool Has(string folder, string file) => file.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Every file below. The folder itself can be a link: it is the one that was asked for.</summary>
     public static IEnumerable<string> Below(string folder) => !Directory.Exists(folder) ? [] :
         new FileSystemEnumerable<string>(folder, (ref FileSystemEntry e) => e.ToFullPath(), new() { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true })

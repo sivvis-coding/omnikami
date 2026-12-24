@@ -36,7 +36,7 @@ internal sealed class Places(string program, string top)
         if (into.Length > 0) return [.. names.Select(n => Plain(Renamed(n[cut..]), Path.Combine(program, into)))];
 
         // The program only looks for these in its own folder, so that is what the one that they come in stands for.
-        var doors = wrapped && names.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Folders.Of(door[cut..]) : null;
+        var doors = names.FirstOrDefault(ModInstaller.IsDoor) is { } door ? Folders.Of(door[cut..]) : null;
         Func<string, (string Folder, string Path)?> unreal = Unreal.Is(program) ? Unreal.Places(program, names, cut) : _ => null;
         return
         [
@@ -66,11 +66,8 @@ internal sealed class Places(string program, string top)
     }
 
     /// <summary>The name that Windows will really use, so that "x.exe." or "a/./b" cannot pass for something else.</summary>
-    private string Plain(string relative, string folder)
-    {
-        if (relative.Contains(':')) throw new ModException($"El mod trae un nombre no permitido ({relative}).");
-        return Inside(Path.GetRelativePath(top, Inside(relative, folder)), top).TrimEnd('.', ' ');
-    }
+    private string Plain(string relative, string folder) =>
+        relative.Contains(':') ? throw new ModException($"El mod trae un nombre no permitido ({relative}).") : Inside(Inside(relative, folder), top);
 
     public static string Inside(string relative, string folder) => SafePath.Inside(folder, relative) ?? throw new ModException($"El mod intenta salir de la carpeta del juego ({relative}).");
 }

@@ -24,15 +24,15 @@ internal sealed class FoundMods(string program, string top)
     private readonly string[] _folders = [.. Unreal.ForMods(program)];
 
     /// <param name="known">The recommended ones that are there, with their files.</param>
-    /// <param name="beside">What else there is next to the program that looks like a mod.</param>
+    /// <param name="others">What else looks like a mod, at least of what there is next to the program.</param>
     /// <param name="taken">Whether a file is of a mod that was installed from here.</param>
-    public IReadOnlyList<FoundMod> Tell(IReadOnlyList<(ModInfo Mod, string[] Files)> known, IReadOnlyList<string> beside, Func<string, bool> taken)
+    public IReadOnlyList<FoundMod> Tell(IReadOnlyList<(ModInfo Mod, string[] Files)> known, IReadOnlyList<string> others, Func<string, bool> taken)
     {
         // The library that loads the .asi files loads all of them. It stays while there is another one.
         var plugins = Directory.EnumerateFiles(program, "*.asi").ToArray();
         var mine = known.Select(m => (m.Mod, Files: m.Files.Any(IsPlugin) && plugins.Except(m.Files, Paths).Any() ? [.. m.Files.Where(f => !ModInstaller.IsDoor(f))] : m.Files)).ToArray();
         var named = mine.SelectMany(m => m.Files).ToHashSet(Paths);
-        var loose = beside.Concat(known.SelectMany(m => m.Files).Where(ModInstaller.IsDoor)).Where(f => !named.Contains(f)).ToHashSet(Paths);
+        var loose = others.Concat(known.SelectMany(m => m.Files).Where(ModInstaller.IsDoor)).Where(f => !named.Contains(f)).ToHashSet(Paths);
         // Their settings are next to them, with the same name.
         var settings = loose.Where(IsPlugin).Select(f => Path.ChangeExtension(f, ".ini")).Where(File.Exists);
         string[] all = [.. loose.Concat(settings).Concat(Folders.Below(_ue4ss)).Concat(_folders.SelectMany(Folders.Below)).Distinct(Paths).Where(f => !named.Contains(f) && !taken(f) && SafePath.Inside(top, f) is not null)];
@@ -65,15 +65,14 @@ internal sealed class FoundMods(string program, string top)
             vortex.FilesOf(source).Count(f => !files.Contains(f, Paths) && !named.Contains(f) && !taken(f) && SafePath.Inside(top, f) is not null && File.Exists(f)));
     }
 
-    private bool IsUe4ss(string file) => IsIn(_ue4ss, file) || Path.GetFileName(file).Equals("dwmapi.dll", StringComparison.OrdinalIgnoreCase) && Directory.Exists(_ue4ss);
+    private bool IsUe4ss(string file) => Folders.Has(_ue4ss, file) || Path.GetFileName(file).Equals("dwmapi.dll", StringComparison.OrdinalIgnoreCase) && Directory.Exists(_ue4ss);
 
     /// <summary>From the program, or from where the game has its packed files.</summary>
-    private string Place(string[] files) => Path.GetDirectoryName(files[0])![(IsIn(_paks, files[0]) ? _paks : program).Length..].TrimStart(Path.DirectorySeparatorChar);
+    private string Place(string[] files) => Path.GetDirectoryName(files[0])![(Folders.Has(_paks, files[0]) ? _paks : program).Length..].TrimStart(Path.DirectorySeparatorChar);
 
     // Windows does not tell capitals apart.
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
     private static bool IsPlugin(string file) => Path.GetExtension(file).Equals(".asi", StringComparison.OrdinalIgnoreCase);
-    private static bool IsIn(string folder, string file) => file.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     private static string Stem(string file) => file[..^Path.GetExtension(file).Length].ToLowerInvariant();
 }
 
