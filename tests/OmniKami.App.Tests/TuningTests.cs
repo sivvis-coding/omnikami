@@ -543,6 +543,25 @@ public class TuningTests
     }
 
     [AvaloniaFact]
+    public void Each_change_is_told_about()
+    {
+        using var s = Playing(claude: true);
+        foreach (var (ris, fps) in new[] { (50, 54), (60, 60) })
+        {
+            Proposes(s, $$"""{"para":"fluidez","ris":"{{ris}}"}""");
+            Say(s, "Haz algo con esto");
+            Press(s, "Aplicar");
+            s.Press(Pad.RB); // the FPS
+            s.Toggle();
+            s.Handheld.Capable = fps;
+            Play(s, 300);
+            s.Toggle();
+            Assert.Equal((true, "Va más fluido"), (s.Widget.OnAssistant, It(s).Title));
+            Press(s, "Me lo quedo");
+        }
+    }
+
+    [AvaloniaFact]
     public void The_verdict_waits_for_the_player_but_does_not_take_the_place_of_an_answer()
     {
         using var s = Playing(claude: true);
@@ -713,6 +732,7 @@ public class TuningTests
         Play(s, 30);
         Say(s, "¿Por qué va a tirones?");
         Assert.Contains(". Otro programa ha cambiado el límite de FPS, quizá Armoury Crate.", read);
+        Assert.Contains("\nFPS: 48, límite 90. ", read); // the one that there is, and not ours
         Proposes(s, """{"ris":"50"}""");
         Say(s, "Sube la nitidez");
         Press(s, "Aplicar");

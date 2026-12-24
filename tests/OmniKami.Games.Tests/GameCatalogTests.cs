@@ -193,6 +193,15 @@ public class GameCatalogTests
         Assert.All(folders, f => Assert.True(f.Read("README.md") is not null, $"{f.Name} has no README.md with its sources."));
     }
 
+    [Fact]
+    public void A_number_can_be_written_in_many_ways_unless_the_game_has_a_list()
+    {
+        OptionMap any = new("k", Min: 0, Max: 1), listed = new("k", ["0.50", "1.00"]);
+        Assert.Equal((true, "0.5"), (any.Same("0.500000", "0.5"), any.Short("0.500000")));
+        Assert.Equal((false, "0.50"), (listed.Same("0.5", "0.50"), listed.Short("0.50"))); // it has to be one of them
+        Assert.Equal("Alto", any.Short("Alto"));
+    }
+
     [Theory]
     [InlineData("game", typeof(SettingsFile), "/properties/settings")]
     [InlineData("game", typeof(OptionMap), "/$defs/option")]

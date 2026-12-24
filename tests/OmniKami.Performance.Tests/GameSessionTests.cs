@@ -8,12 +8,18 @@ public class GameSessionTests : InFolder
         public List<DriverState> Writes = [];
         public bool Refuse;
         public int? RefuseCap;
-        public bool HideCap, HideRis, Deaf;
+        public bool HideCap, HideRis, Deaf, Halfway;
         public string GpuName => "Fake";
         public IReadOnlyList<string> Problems => [];
         public DriverState Read() => Deaf ? throw new DriverException("deaf") : Now with { Cap = HideCap ? null : Now.Cap, Ris = HideRis ? null : Now.Ris };
         public (int, int) CapRange() => (15, 1000);
-        public void Write(DriverState w) { if (Refuse || w.Cap is { } c && c.Value == RefuseCap) throw new DriverException("no"); Writes.Add(w); Now = w.Or(Now); }
+        public void Write(DriverState w)
+        {
+            if (Refuse || w.Cap is { } c && c.Value == RefuseCap) throw new DriverException("no");
+            Writes.Add(w);
+            Now = (Halfway ? new(w.Cap) : w).Or(Now);
+            if (Halfway) throw new DriverException("no");
+        }
         public void Dispose() { }
     }
 
@@ -169,6 +175,7 @@ public class GameSessionTests : InFolder
     {
         var guard = Guard();
         guard.Write(new(Ris: new(true, 30), Afmf: new(true, 0))); // the first one was already so
+        guard.Write(new(new(true, 60)));
         Assert.Equal(new(), guard.Theirs(_amd.Now));
         _amd.Now = _amd.Now with { Ris = new(false, 30), Rsr = new(true, 80) };
         Assert.Equal(new(Ris: new(false, 30)), guard.Theirs(_amd.Now)); // nobody had said anything about RSR
@@ -179,6 +186,19 @@ public class GameSessionTests : InFolder
         Assert.Equal(new(), guard.Theirs(_amd.Now)); // it does not obey, and that is another thing
         _amd.Now = _amd.Now with { Ris = new(true, 70) };
         Assert.Equal(new(Ris: new(true, 70)), guard.Theirs(_amd.Now));
+    }
+
+    [Fact]
+    public void What_the_driver_did_before_it_stopped_obeying_is_ours_too()
+    {
+        var (before, guard) = (_amd.Now, Guard());
+        _amd.Halfway = true; // it takes the limit and nothing else
+        Assert.Throws<DriverException>(() => guard.Write(new(new(true, 40), new(true, 80))));
+        Assert.Equal((new(true, 40), new()), (_amd.Now.Cap!.Value, guard.Theirs(_amd.Now)));
+        Assert.Equal(new(new(true, 90)), guard.Theirs(_amd.Now with { Cap = new(true, 90) }));
+        _amd.Halfway = false;
+        Assert.True(guard.Restore());
+        Assert.Equal((before, new()), (_amd.Now, guard.Theirs(_amd.Now))); // and now nothing is ours
     }
 
     [Theory]
