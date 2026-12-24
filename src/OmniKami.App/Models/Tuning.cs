@@ -48,8 +48,8 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
     /// <param name="game">Null if none is open.</param>
     public Offer Offer(KnownGame? game) => new(hub, this, say, game);
 
-    /// <summary>Whether the last change has helped. Null while it cannot be told.</summary>
-    public Page? Verdict(KnownGame game)
+    /// <summary>Whether the last change has helped, and whether that is sure. Null while it cannot be told.</summary>
+    public (Page Page, bool Sure)? Verdict(KnownGame game)
     {
         if (hub.Judge(game) is not { } outcome || hub.Saved(game.Profile.Id).Trial is not { } trial) return null;
         var keep = To(game, "Me lo quedo", () => { hub.Keep(game); return new(outcome.Title, "Vale, se queda así.", speak); });
@@ -58,7 +58,7 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
             hub.TakeBack(game);
             return Back(game, outcome.Title, "Vuelve a estar como antes de ese cambio." + (trial.OldSet.Count > 0 ? " Los gráficos del juego, en cuanto lo cierres." : ""));
         });
-        return new(outcome.Title, outcome.Text, outcome.Good ? keep : back, outcome.Good ? back : keep, Changes: [new("Lo que he cambiado", string.Join('\n', trial.What))], Stands: Stands(game));
+        return (new(outcome.Title, outcome.Text, outcome.Good ? keep : back, outcome.Good ? back : keep, Changes: [new("Lo que he cambiado", string.Join('\n', trial.What))], Stands: Stands(game)), outcome.Sure);
     }
 
     // --- what the player asks for ---

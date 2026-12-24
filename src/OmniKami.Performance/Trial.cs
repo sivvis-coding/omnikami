@@ -44,25 +44,34 @@ public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What
             return new(false, $"Ya no aguanta {Before.Cap}", $"He bajado el límite a {after.Cap} para que vaya estable. Puede ser por el cambio o por la zona del juego.\n{numbers}");
         if (sameWish && after.Cap > Before.Cap) numbers = $"He podido subir el límite de {Before.Cap} a {after.Cap}.\n{numbers}";
 
-        var (speed, worst, stutters) = (Change(after, s => s.AvgFps, .1), Change(after, s => s.Low1Fps, .1), Change(after, s => s.StuttersPerMinute, 1 / 3d));
-        // Fewer frames, but all alike, are smoother.
-        int evenness = Change(after, s => 100 * s.Low1Fps / s.AvgFps, 0, least: 10);
-        bool better = speed > 0 || worst > 0 || stutters < 0 || evenness > 0;
-        bool worse = stutters > 0 || worst < 0 || !better && speed < 0;
-        if (Goal == Goal.Smoothness) return worse ? new(false, "No ha mejorado", numbers) : better ? new(true, "Va más fluido", numbers) : new(false, "No noto diferencia", numbers);
-        // How it looks is not for us to say, only what it costs.
-        return worse ? new(false, "Mira si te compensa", numbers) : new(true, "No te cuesta fluidez", numbers);
+        bool smoother = Goal == Goal.Smoothness; // how it looks is not for us to say, only what it costs
+        var (better, worse) = Compare(after, sure: true);
+        if (worse) return new(false, smoother ? "No ha mejorado" : "Mira si te compensa", numbers);
+        if (better && smoother) return new(true, "Va más fluido", numbers);
+        var perhaps = Compare(after, sure: false);
+        if (perhaps.Worse || perhaps.Better && smoother)
+            return new(!perhaps.Worse, $"Puede que vaya {(perhaps.Worse ? "peor" : "mejor")}",
+                $"De un minuto a otro cambia tanto que puede ser casualidad.{(after.Minutes.Count < AtMost ? " Juega un rato más y vuelve a abrirme." : "")}\n{numbers}", Sure: false);
+        return smoother ? new(false, "No noto diferencia", numbers) : new(true, "No te cuesta fluidez", numbers);
     }
 
-    /// <summary>
-    /// More (1), less (-1) or as much as before (0). A game never runs twice the same, if only because the player goes from one place to
-    /// another, so what counts is a difference that is worth it and that is larger than those from one minute to the next.
-    /// </summary>
-    private int Change(Stretch after, Func<FrameStats, double> of, double share, double least = 2)
+    /// <param name="sure">Only what cannot be chance.</param>
+    private (bool Better, bool Worse) Compare(Stretch after, bool sure)
     {
-        var (a, b) = (Before.Minutes.Select(of).ToArray(), after.Minutes.Select(of).ToArray());
-        double by = b.Average() - a.Average(), chance = 2.5 * Math.Sqrt(Spread(a) + Spread(b));
-        return Math.Abs(by) >= Math.Max(chance, Math.Max(least, a.Average() * share)) ? Math.Sign(by) : 0;
+        var (speed, worst, stutters) = (Change(s => s.AvgFps, .1), Change(s => s.Low1Fps, .1), Change(s => s.StuttersPerMinute, 1 / 3d));
+        // Fewer frames, but all alike, are smoother.
+        bool better = speed > 0 || worst > 0 || stutters < 0 || Change(s => 100 * s.Low1Fps / s.AvgFps, 0, least: 10) > 0;
+        return (better, stutters > 0 || worst < 0 || !better && speed < 0);
+
+        // More (1), less (-1) or as much as before (0). A game never runs twice the same, if only because the player goes from one place to
+        // another, so what counts is a difference that is worth it and, to be sure, larger than those from one minute to the next.
+        int Change(Func<FrameStats, double> of, double share, double least = 2)
+        {
+            var (a, b) = (Before.Minutes.Select(of).ToArray(), after.Minutes.Select(of).ToArray());
+            // In a few minutes there is no telling how much one differs from the next, so more is asked for.
+            double by = b.Average() - a.Average(), chance = (2.5 + 6d / (a.Length + b.Length - 2)) * Math.Sqrt(Spread(a) + Spread(b));
+            return Math.Abs(by) >= Math.Max(sure ? chance : 0, Math.Max(least, a.Average() * share)) ? Math.Sign(by) : 0;
+        }
 
         static double Spread(double[] all) { double mean = all.Average(); return all.Sum(x => (x - mean) * (x - mean)) / (all.Length - 1) / all.Length; }
     }
@@ -76,4 +85,5 @@ public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What
 }
 
 /// <param name="Good">There is no reason to go back.</param>
-public sealed record Outcome(bool Good, string Title, string Text);
+/// <param name="Sure">False if it may be chance, and playing a little more would tell.</param>
+public sealed record Outcome(bool Good, string Title, string Text, bool Sure = true);

@@ -34,14 +34,39 @@ public class TrialTests
     }
 
     [Theory]
-    [InlineData(60, "Va más fluido", "No noto diferencia")] // it goes from 38 to 58 in any case, depending on where the player is
+    [InlineData(60, "Va más fluido", "Puede que vaya mejor")] // it goes from 38 to 58 in any case, depending on where the player is
     [InlineData(100, "Va más fluido", "Va más fluido")]
-    [InlineData(38, "No ha mejorado", "No noto diferencia")]
+    [InlineData(38, "No ha mejorado", "Puede que vaya peor")]
     [InlineData(20, "No ha mejorado", "No ha mejorado")]
-    public void A_difference_has_to_be_larger_than_those_between_one_minute_and_the_next(double fps, string even, string uneven)
+    [InlineData(50, "No noto diferencia", "No noto diferencia")]
+    public void To_be_sure_a_difference_has_to_be_larger_than_those_between_one_minute_and_the_next(double fps, string even, string uneven)
     {
         Assert.Equal(even, Trying(Goal.Smoothness).Judge(Ran(fps, fps * .625, 9))!.Title);
         Assert.Equal(uneven, Trying(Goal.Smoothness, Ran(48, 30, 9, uneven: .2)).Judge(Ran(fps, fps * .625, 9, uneven: .2))!.Title);
+    }
+
+    [Theory]
+    [InlineData(Trial.Enough)] [InlineData(10)]
+    public void When_nothing_has_changed_it_hardly_ever_tells_a_difference(int minutes)
+    {
+        var r = new Random(1);
+        double chance() => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
+        // Where the player is makes it faster or slower, and the worst moments change by themselves too.
+        FrameStats at(double place) => FrameStats.Empty with { AvgFps = 48 * (1 + place), Low1Fps = 33 * (1 + place + .08 * chance()), StuttersPerMinute = 4 };
+        Stretch any() => Before with { Minutes = [.. Enumerable.Range(0, minutes).Select(_ => at(.06 * chance()))] };
+        Assert.InRange(Enumerable.Range(0, 2000).Count(_ => Trying(Goal.Smoothness, any()).Judge(any()) is { Sure: true, Title: not "No noto diferencia" }), 0, 100); // 5 %
+    }
+
+    [Theory]
+    [InlineData(Goal.Smoothness, 4, 5, true, "Puede que vaya mejor", " Juega un rato más y vuelve a abrirme.")]
+    [InlineData(Goal.Smoothness, 4, 14, false, "Puede que vaya peor", " Juega un rato más y vuelve a abrirme.")]
+    [InlineData(Goal.Smoothness, 10, 14, false, "Puede que vaya peor", "")] // that has already been enough
+    [InlineData(Goal.Image, 4, 14, false, "Puede que vaya peor", " Juega un rato más y vuelve a abrirme.")]
+    public void Says_so_when_it_may_be_chance(Goal goal, int minutes, double stutters, bool good, string title, string more)
+    {
+        var said = Trying(goal, Ran(48, 30, 9, uneven: .5)).Judge(Ran(48, 30, stutters, minutes, uneven: .5))!;
+        Assert.Equal((good, false, title), (said.Good, said.Sure, said.Title));
+        Assert.StartsWith($"De un minuto a otro cambia tanto que puede ser casualidad.{more}\nAntes: 48 FPS", said.Text);
     }
 
     [Fact]
@@ -49,6 +74,8 @@ public class TrialTests
     {
         var trial = Trying(Goal.Image);
         Assert.Equal((true, "No te cuesta fluidez"), Told(Ran(47, 30, 9)));
+        Assert.Equal((true, "No te cuesta fluidez"), Told(Ran(60, 40, 9)));
+        Assert.Equal((true, "No te cuesta fluidez"), Told(Ran(60, 40, 9, uneven: .5)));
         Assert.Equal((false, "Mira si te compensa"), Told(Ran(40, 24, 9)));
         (bool, string) Told(Stretch after) => trial.Judge(after) is { } o ? (o.Good, o.Title) : default;
     }

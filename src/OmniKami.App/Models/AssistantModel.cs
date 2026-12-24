@@ -39,7 +39,7 @@ public sealed partial class AssistantModel : ObservableObject
     private AssistantChoice _choice;
     private Access? _missing; // what has to be solved before asking
     private Page? _last; // what there was to read
-    private (Trial Trial, Page Page)? _verdict; // what the player already knows of the last change
+    private (Trial Trial, Page Page, bool Sure)? _verdict; // what the player already knows of the last change
     private bool _deciding; // about Claude, with something to go back to
     private CancellationTokenSource _all = new();
     private string _offered = "";
@@ -305,15 +305,15 @@ public sealed partial class AssistantModel : ObservableObject
     }
 
     /// <summary>Looks whether the last change has helped.</summary>
-    /// <returns>True if there is something to tell. Only once: after that it waits here for the player to decide, with what has been measured since.</returns>
+    /// <returns>True if there is something new to tell. After that it waits here for the player to decide, with what has been measured since.</returns>
     public bool Judge()
     {
-        if (_missing is not null || _game()?.Game is not { } game || _hub.Saved(game.Profile.Id).Trial is not { } trial) return false;
-        bool known = trial == _verdict?.Trial;
-        if (known && _last is not null && _last != _verdict?.Page || _tuning.Verdict(game) is not { } page) return false;
-        (_verdict, _last) = ((trial, page), page);
+        if (_missing is not null || _game()?.Game is not { } game || _hub.Saved(game.Profile.Id).Trial is not { } trial || _tuning.Verdict(game) is not var (page, sure)) return false;
+        bool news = _verdict is not { } known || known.Trial != trial || sure && !known.Sure;
+        if (!news && _last is not null && _last != _verdict?.Page) return false; // they are reading something else
+        (_verdict, _last) = ((trial, page, sure), page);
         Rest();
-        return !known;
+        return news;
     }
 
     private void Forget()

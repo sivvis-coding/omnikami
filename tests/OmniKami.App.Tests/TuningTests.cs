@@ -511,6 +511,38 @@ public class TuningTests
     }
 
     [AvaloniaFact]
+    public void What_may_be_chance_is_told_again_once_it_is_sure()
+    {
+        using var s = Playing(claude: true);
+        Say(s, "Va a tirones");
+        Press(s, "Aplicar");
+        s.Toggle();
+        Play(s, 100);
+        s.Handheld.Capable = 60; // from here on
+        Play(s, 100);
+        s.Toggle();
+        Assert.Equal((true, "Puede que vaya mejor", "Me lo quedo · Deshacer"), (s.Widget.OnAssistant, It(s).Title, Buttons(s)));
+        Assert.StartsWith("De un minuto a otro cambia tanto que puede ser casualidad. Juega un rato más y vuelve a abrirme.\nAntes: 48 FPS", It(s).Text);
+        s.Shot("tuning-verdict-perhaps");
+        foreach (var (seconds, title) in new[] { (30, "Puede que vaya mejor"), (600, "Va más fluido"), (30, "Va más fluido") })
+        {
+            if (seconds == 600) // with something else to read in between
+            {
+                s.CloseGame();
+                s.Hub.Tick();
+                s.Press(Pad.LB);
+                Say(s, "¿Qué es el RIS?");
+                s.StartGame("Full");
+            }
+            s.Press(Pad.RB); // the FPS
+            s.Toggle();
+            Play(s, seconds);
+            s.Toggle();
+            Assert.Equal((title, seconds == 600), (It(s).Title, s.Widget.OnAssistant)); // there only to hear something new
+        }
+    }
+
+    [AvaloniaFact]
     public void The_verdict_waits_for_the_player_but_does_not_take_the_place_of_an_answer()
     {
         using var s = Playing(claude: true);
