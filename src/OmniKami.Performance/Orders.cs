@@ -112,9 +112,9 @@ public static partial class Orders
     }
 
     [GeneratedRegex(@"[.,;:!¡]+")] private static partial Regex Pieces();
-    [GeneratedRegex(@"\b(?:oye|vale|venga|anda|bueno|porfa|por favor)\b")] private static partial Regex Manners();
+    [GeneratedRegex(@"\b(?:oye|vale|venga|anda(?! a\b)|bueno|porfa|por favor)\b")] private static partial Regex Manners(); // "anda a 40" is how it runs
     // "Como está" is to leave it alone; "como estaba", to go back. There are other limits than the one of the FPS, and what is heard is
-    // not what is seen.
-    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta|fps|va|vaya|ve|veo|vea|verlo)\b")] private static partial Regex Turns();
+    // not what is seen. "Ponla a 80" is of the sharpness, or of the screen.
+    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta|fps|va|vaya|ve|veo|vea|verlo|\w+las?(?=\s+(?:a|en)\b))\b")] private static partial Regex Turns();
     [GeneratedRegex("[0-9]+")] private static partial Regex Number();
 }

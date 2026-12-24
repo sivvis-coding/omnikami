@@ -11,6 +11,7 @@ public class OrdersTests
     // And what others would say.
     [InlineData("Oye, ponlo a cuarenta y cinco, por favor.", 45)] [InlineData("Límite de ciento veinte", 120)] [InlineData("Venga, pónmelo a 60 FPS", 60)]
     [InlineData("Súbelo a 60.", 60)] [InlineData("Baja el límite a 30 FPS.", 30)] [InlineData("Ponlo 40.", 40)]
+    [InlineData("Anda, ponlo a 40.", 40)] [InlineData("Venga, a cuarenta.", 40)] [InlineData("Ponla 40.", 40)] [InlineData("Ponlos a 40.", 40)]
     public void A_limit_is_a_number(string heard, int fps) => Assert.Equal(new Order.Cap(fps), Orders.Understand(heard));
 
     [Theory]
@@ -42,6 +43,9 @@ public class OrdersTests
     // How much, or of what, and not up to where.
     [InlineData("Pon el límite a 20 más.")] [InlineData("Súbelo 20.")] [InlineData("Bájalo 20 FPS.")] [InlineData("Ponlo en 25 W.")] [InlineData("Ponlo a 40 %.")] [InlineData("Ponlo a 40 y algo.")]
     [InlineData("Ponlo al 80.")] [InlineData("Déjalo al treinta.")] [InlineData("Súbelo al 60.")]
+    [InlineData("Ponla a ochenta.")] [InlineData("Ponla en 80.")] [InlineData("Déjala en cuarenta.")] [InlineData("Déjala a 40.")] [InlineData("Pónmela a 50.")]
+    [InlineData("Fíjala en 60.")] [InlineData("Limítala a 60.")] // the sharpness, the screen, the battery…
+    [InlineData("Anda a 40 FPS.")] [InlineData("Anda a cuarenta.")] // that is how it runs
     [InlineData("Quita el límite de TDP.")] [InlineData("Quita el límite de la CPU.")] [InlineData("Quita el tope de GPU.")] [InlineData("Quiero más FOV.")]
     // To be heard, and not seen.
     [InlineData("El juego se oye mal.")] [InlineData("Se oye mal.")] [InlineData("Quiero oírlo mejor.")] [InlineData("Quiero que se oiga mejor.")] [InlineData("Quiero que suene mejor.")]
