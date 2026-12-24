@@ -31,6 +31,9 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
 
     public ObservableCollection<NexusCard> Found { get; } = [];
     [ObservableProperty] public partial bool Shown { get; internal set; }
+    /// <summary>It cannot be looked through here, but Nexus has a page for this game, and to open it no key is needed.</summary>
+    [ObservableProperty] public partial bool HasPage { get; internal set; }
+    [RelayCommand] private void OpenAll() => open($"https://www.nexusmods.com/{game}/mods/");
     [ObservableProperty] public partial string Text { get; set; } = "";
     /// <summary>What it is doing, what it has found or what has gone wrong.</summary>
     [ObservableProperty] public partial string Status { get; private set; } = "";

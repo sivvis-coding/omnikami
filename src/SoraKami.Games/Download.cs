@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 
 namespace SoraKami.Games;
 
-/// <summary>Brings a big file whose size and SHA-256 are known beforehand.</summary>
+/// <summary>Brings a big file whose size is known beforehand, and its SHA-256 too if whoever has it says so.</summary>
 public static class Download
 {
     private static readonly TimeSpan Stalled = TimeSpan.FromSeconds(30);
@@ -13,9 +13,9 @@ public static class Download
     /// <summary>Goes on where it stopped the last time. Until it is whole and right it has another name.</summary>
     /// <param name="progress">From 0 to 1. Called from another thread.</param>
     /// <returns>False if what has come is not what was expected. Nothing of it is kept.</returns>
-    public static async Task<bool> To(string path, HttpClient http, Uri address, long size, string sha256, Action<double> progress, CancellationToken stop)
+    public static async Task<bool> To(string path, HttpClient http, Uri address, long size, string? sha256, Action<double> progress, CancellationToken stop)
     {
-        if (File.Exists(path) && await Is(path, sha256, stop).ConfigureAwait(false)) { progress(1); return true; }
+        if (File.Exists(path) && await Is(path, size, sha256, stop).ConfigureAwait(false)) { progress(1); return true; }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var part = path + ".part";
         await using (var file = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
@@ -24,7 +24,7 @@ public static class Download
             if (file.Length < size) await Fetch(file, http, address, size, progress, stop).ConfigureAwait(false);
             file.Flush(flushToDisk: true); // or without battery there may be a whole file of nothing
         }
-        if (!await Is(part, sha256, stop).ConfigureAwait(false))
+        if (!await Is(part, size, sha256, stop).ConfigureAwait(false))
         {
             File.Delete(part);
             return false;
@@ -33,8 +33,10 @@ public static class Download
         return true;
     }
 
-    private static async Task<bool> Is(string path, string sha256, CancellationToken stop)
+    private static async Task<bool> Is(string path, long size, string? sha256, CancellationToken stop)
     {
+        if (new FileInfo(path).Length != size) return false;
+        if (sha256 is null) return true;
         await using var file = File.OpenRead(path);
         return Convert.ToHexString(await SHA256.HashDataAsync(file, stop).ConfigureAwait(false)).Equals(sha256, StringComparison.OrdinalIgnoreCase);
     }

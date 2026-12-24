@@ -48,6 +48,63 @@ public class ModsTests
         Assert.Equal(Cool + " No conozco este mod. ¿Seguro que es para Full? Pulsa otra vez para instalarlo.", s.Main.Toast);
     }
 
+    private static GameFolder Published => new("full", f => f == "mods.json" ? Stage.Full.Read(f)!.Replace("https://example.com/better\"", "https://github.com/someone/better/releases\"") : Stage.Full.Read(f));
+
+    [AvaloniaFact]
+    public async Task A_recommended_one_is_brought_from_its_author_and_installed()
+    {
+        using var s = new Stage([Published]);
+        s.Download("better-2.zip", "better.dll");
+        var zip = Path.Combine(s.Root, "better-2.zip");
+        File.Move(Path.Combine(s.Handheld.Downloads, "better-2.zip"), zip);
+        s.Handheld.AuthorSays = asked => new() { Content = asked.RequestUri!.Host == "api.github.com" ? new StringContent($$"""
+            [{"tag_name":"v2","assets":[{"name":"better-2.zip","size":{{new FileInfo(zip).Length}},"browser_download_url":"https://github.com/someone/better/releases/download/v2/better-2.zip"}]}]
+            """) : new ByteArrayContent(File.ReadAllBytes(zip)) };
+        var mods = Open(s);
+        var card = mods.Recommended.Single();
+        Assert.Equal((true, true, "Lo descargo yo de la página de su autor."), (card.CanInstall, card.CanOpen, card.State));
+        s.Shot("mods-to-bring");
+        await card.InstallCommand.ExecuteAsync(null);
+        Assert.StartsWith("He descargado Better v2, de github.com/someone/better.", s.Main.Toast);
+        Assert.False(File.Exists(Path.Combine(s.GameFolder, "bin", "better.dll"))); // it has only asked
+        Assert.Equal("Sí, instalar", card.InstallText);
+        await card.InstallCommand.ExecuteAsync(null);
+        s.Settle();
+        Assert.True(File.Exists(Path.Combine(s.GameFolder, "bin", "better.dll")));
+        Assert.Equal("Instalado", mods.Recommended.Single().State);
+        Assert.Empty(Directory.GetFiles(Path.Combine(s.Handheld.DataFolder, "mod-downloads")));
+        Assert.Empty(Directory.GetFiles(s.Handheld.Downloads));
+    }
+
+    [AvaloniaFact]
+    public async Task Without_connection_or_with_the_game_open_nothing_is_brought()
+    {
+        using var s = new Stage([Published]);
+        var card = Open(s).Recommended.Single();
+        await card.InstallCommand.ExecuteAsync(null);
+        Assert.StartsWith("No he podido descargarlo.", s.Main.Toast);
+        Assert.Equal((null, "Instalar"), (card.Doing, card.InstallText));
+        int asked = 0;
+        s.Handheld.AuthorSays = _ => { asked++; return new(); };
+        s.StartGame("Full");
+        await s.Game.Mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        Assert.Equal(0, asked);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void All_those_of_Nexus_can_be_seen_without_a_key(bool known)
+    {
+        using var s = new Stage([known ? new("full", f => f == "game.json" ? Stage.Full.Read(f)!.Replace("\"steamAppId\":1", "\"steamAppId\":1,\"nexusDomain\":\"fullgame\"") : Stage.Full.Read(f)) : Stage.Full]);
+        Open(s);
+        var button = s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AllOnNexus");
+        Assert.Equal(known, button.IsEffectivelyVisible);
+        if (!known) return;
+        button.Command!.Execute(null);
+        Assert.Equal(["https://www.nexusmods.com/fullgame/mods/"], s.Handheld.Opened);
+    }
+
     [AvaloniaFact]
     public void The_recommended_one_comes_out_by_itself()
     {

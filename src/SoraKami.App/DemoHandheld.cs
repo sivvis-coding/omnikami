@@ -58,7 +58,8 @@ public sealed class DemoHandheld : IHandheld
         Directory.CreateDirectory(Downloads);
         Driver = new(Amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(steam is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(15) } : new HttpClient(steam));
-        Nexus = new(new(new DemoNexus(this)), Facts.Version, () => NexusKey());
+        Nexus = new(new(new Page(asked => NexusSays(asked))), Facts.Version, () => NexusKey());
+        Releases = new(new(new Page(asked => AuthorSays(asked))), Path.Combine(DataFolder, "mod-downloads"));
     }
 
     /// <summary>With a few games, one of them open.</summary>
@@ -85,9 +86,12 @@ public sealed class DemoHandheld : IHandheld
     public Func<string?> NexusKey { get; set; } = () => null;
     /// <summary>What Nexus Mods answers. It never goes out to ask the real one.</summary>
     public Func<HttpRequestMessage, HttpResponseMessage> NexusSays { get; set; } = _ => throw new HttpRequestException("offline");
-    private sealed class DemoNexus(DemoHandheld d) : HttpMessageHandler
+    public ModReleases Releases { get; }
+    /// <summary>What the pages of the authors of the mods answer.</summary>
+    public Func<HttpRequestMessage, HttpResponseMessage> AuthorSays { get; set; } = _ => throw new HttpRequestException("offline");
+    private sealed class Page(Func<HttpRequestMessage, HttpResponseMessage> says) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage asked, CancellationToken stop) => Task.FromResult(d.NexusSays(asked));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage asked, CancellationToken stop) => Task.FromResult(says(asked));
     }
 
     public IReadOnlyList<InstalledGame> SteamGames() => Library;

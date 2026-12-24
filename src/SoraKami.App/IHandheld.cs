@@ -19,6 +19,7 @@ public interface IHandheld : IDisposable
     DriverGuard? Driver { get; }
     SteamTrophies Steam { get; }
     NexusSearch Nexus { get; }
+    ModReleases Releases { get; }
 
     IReadOnlyList<InstalledGame> SteamGames();
     IReadOnlyList<Program> Programs();
@@ -81,6 +82,7 @@ public sealed class WindowsHandheld : IHandheld
         Steam = new(_http);
         var key = new NexusKey(DataFolder);
         Nexus = new(_nexus, Facts.Version, key.Read);
+        Releases = new(_http, Path.Combine(DataFolder, "mod-downloads"));
         // Now, or the one that has just been put there would stay in sight until it is needed. What is wrong with it is said then.
         Task.Run(() => { try { key.Read(); } catch (Exception e) when (Trouble.Expected(e)) { } });
         _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
@@ -115,6 +117,7 @@ public sealed class WindowsHandheld : IHandheld
     public DriverGuard? Driver { get; }
     public SteamTrophies Steam { get; }
     public NexusSearch Nexus { get; }
+    public ModReleases Releases { get; }
 
     public IReadOnlyList<InstalledGame> SteamGames() => SteamLibrary.Installed();
     public IReadOnlyList<Program> Programs() => GameWatcher.Programs();

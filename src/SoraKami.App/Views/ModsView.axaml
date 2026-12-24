@@ -35,6 +35,11 @@
         <Button x:Name="LookButton" Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" />
         <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </WrapPanel>
+      <StackPanel Spacing="12" Margin="0,14,0,0" DataContext="{Binding Nexus}" IsVisible="{Binding HasPage}" x:DataType="m:NexusModel">
+        <TextBlock Classes="title" Text="¿Buscas otros?" />
+        <TextBlock Text="En Nexus Mods hay muchos más, hechos por otros jugadores. Descárgalos allí con «Manual download» y los encontraré en Descargas." />
+        <Button x:Name="AllOnNexus" Content="Ver mods en Nexus" Command="{Binding OpenAllCommand}" />
+      </StackPanel>
       <StackPanel x:Name="Nexus" Spacing="12" Margin="0,14,0,0" DataContext="{Binding Nexus}" IsVisible="{Binding Shown}" x:DataType="m:NexusModel">
         <TextBlock Classes="title" Text="Buscar en Nexus Mods" />
         <TextBlock Text="Los hacen otros jugadores y SoraKami no los ha probado. Lee su página antes de descargarlos." />

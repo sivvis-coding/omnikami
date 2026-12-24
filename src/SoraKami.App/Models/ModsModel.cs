@@ -30,18 +30,25 @@ public sealed partial class ModCard(ModsModel owner) : ObservableObject
     public AwayMod? Away { get; init; }
 
     public bool CanOpen => Url is not null && Installed is null && Found is null;
-    public bool CanInstall => Archive is not null && Installed is null && !WithVortex;
+    /// <summary>It can be brought from its author's page, so there is no need to go there.</summary>
+    public bool CanBring => Archive is null && Info is not null && ModReleases.Has(Info) && Installed is null && Found is null && Away is null;
+    /// <summary>What has been brought to install it.</summary>
+    public BroughtMod? Brought { get; internal set; }
+    public bool CanInstall => (Archive is not null || CanBring) && Installed is null && !WithVortex;
     public bool CanRemove => Installed is not null || Found is not null && !WithVortex;
     public bool CanGiveBack => Away is not null;
     // The name of the download is there because anything with the right files inside passes for the mod.
-    public string State => Installed is { Complete: false } ? "Se quedó a medias. Pulsa «Quitar» y, si lo quieres, instálalo otra vez."
+    public string State => Doing ?? (Installed is { Complete: false } ? "Se quedó a medias. Pulsa «Quitar» y, si lo quieres, instálalo otra vez."
         : Installed is { Lost: true } ? "Está donde el juego no lo lee. Quítalo y vuelve a instalarlo."
         : Installed is not null ? "Instalado"
         : WithVortex ? $"{(Found is null ? "Para quitar uno" : "Puesto con Vortex. Para quitarlo")}, {ModInstaller.WithVortex}"
         : Found is not null ? (Found.Vortex ? "Lo puso Vortex, que ya no está instalado." : "Puesto a mano.") + (CanInstall ? $" Si instalas el que has descargado ({Path.GetFileName(Archive)}), al quitarlo volverá este." : "")
         : Away is not null ? (Away.Complete ? $"Quitado el {Away.Taken:d} y guardado." : "Se quedó a medias. Pulsa «Devolver».") + (CanInstall ? $" También has descargado {Path.GetFileName(Archive)}." : "")
+        : CanBring ? "Lo descargo yo de la página de su autor."
         : CanInstall && Info is null ? NotFor ?? "No sé para qué juego es."
-        : CanInstall ? $"Descargado, listo para instalar: {Path.GetFileName(Archive)}" : "Descárgalo desde su página y vuelve aquí";
+        : CanInstall ? $"Descargado, listo para instalar: {Path.GetFileName(Archive)}" : "Descárgalo desde su página y vuelve aquí");
+    /// <summary>What is being done with it.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(State))] public partial string? Doing { get; set; }
     /// <summary>What the player has been told to think about before installing it.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InstallText))] public partial string? Asked { get; set; }
     public string InstallText => Asked is null ? "Instalar" : "Sí, instalar";
@@ -142,6 +149,7 @@ public sealed partial class ModsModel : ObservableObject
 
         _antiCheat = seen.AntiCheat;
         Nexus.Shown = seen.Nexus;
+        Nexus.HasPage = !seen.Nexus && !_antiCheat.Blocked && _game.Profile.NexusDomain is not null;
         Warning = string.Join("\n\n", new[]
         {
             seen.Problem, _antiCheat.Text,
@@ -213,7 +221,19 @@ public sealed partial class ModsModel : ObservableObject
 
     internal Task Install(ModCard card) => Change(async mods =>
     {
-        var ask = string.Join(" ", new[] { card.NotFor }.OfType<string>().Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, card.Archive!, card.Info, card.Choice))));
+        if (card.CanBring && card.Brought is null)
+        {
+            // Better to know now than after the download.
+            mods.NotWhilePlaying();
+            if (_antiCheat.Blocked) throw new ModException(_antiCheat.Text);
+            var progress = new Progress<double>(p => { if (card.Doing is not null) card.Doing = $"Descargando… {p:0 %}"; });
+            card.Doing = "Descargando…";
+            try { card.Brought = await Task.Run(() => _hub.Handheld.Releases.Bring(card.Info!, ((IProgress<double>)progress).Report)); }
+            finally { card.Doing = null; }
+        }
+        var archive = card.Archive ?? card.Brought!.Archive;
+        var ask = string.Join(" ", new[] { card.NotFor, card.Brought is { } b ? $"He descargado {card.Name} {b.From}." : null }.OfType<string>()
+            .Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, archive, card.Info, card.Choice))));
         if (ask.Length > 0 && ask != card.Asked)
         {
             card.Asked = ask;
@@ -226,10 +246,11 @@ public sealed partial class ModsModel : ObservableObject
         {
             var done = await Task.Run(() =>
             {
-                ModArchive.Extract(card.Archive!, temp);
+                ModArchive.Extract(archive, temp);
                 return mods.Install(card.Name, temp, card.Info?.Into ?? "", card.Info?.Rename, card.Info?.Id, card.Choice);
             });
             _wanted = Wanted.Known; // it has been found
+            if (card.Brought is not null) _hub.Handheld.Releases.Tidy();
             return string.Join(" ", new[]
             {
                 $"{card.Name} instalado.", card.Info?.AfterInstall,

@@ -200,7 +200,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
 
     private void Write(InstalledMod mod, string file = "mod.json") => SafeFile.Write(Path.Combine(store, mod.Id, file), mod);
 
-    private void NotWhilePlaying() { if (gameIsOpen?.Invoke() == true) throw new ModException("Cierra el juego primero."); }
+    public void NotWhilePlaying() { if (gameIsOpen?.Invoke() == true) throw new ModException("Cierra el juego primero."); }
 
     /// <summary>What the player should agree to before installing it. Empty when there is nothing to ask.</summary>
     /// <param name="mod">Null for a mod the player brought.</param>

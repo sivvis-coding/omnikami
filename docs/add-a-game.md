@@ -71,7 +71,7 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
 
 ## 3. Add mods, if there are good ones (`mods.json`)
 
-Only mods that improve performance or image, from the author's own page. SoraKami does not download them: it opens the page and installs what the player downloads.
+Only mods that improve performance or image, from the author's own page. If the author publishes it on GitHub or Codeberg, give the page of the releases (`https://github.com/<who>/<what>/releases`): SoraKami brings it by itself when the player asks. From any other page the player downloads it, and SoraKami finds it.
 
 ```jsonc
 {
