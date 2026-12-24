@@ -70,9 +70,10 @@ public static partial class Orders
             if (!int.TryParse(number.Value, out fps) || fps is < GamePlan.LowestTarget or > GamePlan.HighestTarget) return null;
             text = text.Replace(number.Value, "#");
         }
-        // The number is no letter that can be missing, and what comes after it may change everything: "a 20 más", "25 W".
+        // The number is no letter that can be missing, and what is around it may change everything: "a 20 más", "25 W". "Al 80" may be of
+        // anything that goes up to 100.
         int at = text.IndexOf('#');
-        if (at >= 0 && text[(at + 1)..] is not ("" or "fps")) return null;
+        if (at >= 0 && (text[(at + 1)..] is not ("" or "fps") || text[..at].EndsWith("al"))) return null;
         return Phrases.Where(p => p.Letters.Contains('#') == at >= 0).Select(p => (Phrase: p, Off: Distance(text, p.Letters)))
             .Where(p => p.Off == 0 || p.Off <= p.Phrase.Spare && p.Phrase.Turns == turns).OrderBy(p => p.Off).FirstOrDefault().Phrase?.What(fps);
     }
@@ -112,8 +113,8 @@ public static partial class Orders
 
     [GeneratedRegex(@"[.,;:!¡]+")] private static partial Regex Pieces();
     [GeneratedRegex(@"\b(?:oye|vale|venga|anda|bueno|porfa|por favor)\b")] private static partial Regex Manners();
-    // "Como está" is to leave it alone; "como estaba", to go back. "Al 80" may be of anything that goes up to 100. There are other limits
-    // than the one of the FPS, and what is heard is not what is seen.
-    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta|al|fps|va|vaya|ve|veo|vea|verlo)\b")] private static partial Regex Turns();
+    // "Como está" is to leave it alone; "como estaba", to go back. There are other limits than the one of the FPS, and what is heard is
+    // not what is seen.
+    [GeneratedRegex(@"\b(?:no|ni|sin|con|menos|peor|esta|fps|va|vaya|ve|veo|vea|verlo)\b")] private static partial Regex Turns();
     [GeneratedRegex("[0-9]+")] private static partial Regex Number();
 }
