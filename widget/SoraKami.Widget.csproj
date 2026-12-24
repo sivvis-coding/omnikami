@@ -12,7 +12,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseUwp>true</UseUwp>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <PublishAot>true</PublishAot>
+    <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
+    <SelfContained>true</SelfContained>
     <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
     <DefaultLanguage>es-ES</DefaultLanguage>
     <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
