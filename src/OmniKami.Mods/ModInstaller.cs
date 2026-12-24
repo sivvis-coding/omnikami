@@ -331,7 +331,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         var mod = Installed().FirstOrDefault(m => m.Id == id) ?? throw new ModException("Ese mod ya no está.");
         // One that was never finished has files cut in half, which look as if somebody had changed them.
         var (at, likely) = (Recorded(mod), Likely(mod));
-        at ??= IsIn(likely, mod, asItWent: true) ? likely : mod is { Folder: null, Complete: false } ? null : WhereIs(mod) ?? mod.Folder;
+        at ??= IsIn(likely, mod, asItWent: true) ? likely : mod is { Folder: null, Complete: false } ? null
+            // Not even one is as it went in. It is still that mod, unless one that was cut makes it impossible to tell what somebody has changed.
+            : WhereIs(mod) ?? ((mod.Complete || mod.Whole) && IsIn(likely, mod) ? likely : mod.Folder);
         // What v0.1.4 put does not say where. The program open last is only a guess, and it is of another game if there is nothing of what was replaced.
         if (at is null && Way(_game) is null && mod.Files.Any(f => f.ReplacedOriginal) && !IsIn(likely, mod))
             throw new ModException("No encuentro ese mod, así que no he tocado nada. Si su juego está en otro disco, conéctalo, abre el juego un momento y vuelve a probar.");

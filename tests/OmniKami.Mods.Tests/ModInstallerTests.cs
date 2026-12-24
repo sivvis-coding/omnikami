@@ -252,6 +252,19 @@ public class ModInstallerTests : InFolder
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_root, "store")));
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public void With_its_game_somewhere_else_and_changed_the_original_is_not_forgotten(bool steam)
+    {
+        ModInstaller In(string top) => new(Path.Combine(_root, top), Path.Combine(_root, "store"), root: steam ? Path.Combine(_root, top) : null);
+        Write("m/data/a.bin", "mod");
+        var mod = In("game").Install("X", Unpacked("m"));
+        Write("game/data/a.bin", "changed by an update");
+        Directory.Move(Game, Path.Combine(_root, "moved"));
+        Assert.Equal([Path.Combine("data", "a.bin")], In("moved").Uninstall(mod.Id));
+        Assert.Equal("changed by an update", File.ReadAllText(Path.Combine(_root, "moved", "data", "a.bin")));
+        Assert.Equal("original", Directory.EnumerateFiles(Path.Combine(_root, "store"), "a.bin", SearchOption.AllDirectories).Select(File.ReadAllText).Single());
+    }
+
     [Fact]
     public void A_mod_is_known_and_removed_from_whichever_program_of_the_game()
     {
