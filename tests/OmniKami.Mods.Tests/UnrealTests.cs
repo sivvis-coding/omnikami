@@ -141,6 +141,20 @@ public class UnrealTests : InFolder
     }
 
     [Fact]
+    public void Two_with_the_same_file_in_different_folders_are_told_apart_by_what_is_in_it()
+    {
+        var (before, mods) = (Snapshot(), Mods(known: false));
+        var higher = Put(mods, ["Binaries/fix.asi"], name: "Higher");
+        var beside = Put(mods, ["Win64/fix.asi"], name: "Beside");
+        Assert.Equal([$"{Program}fix.asi", "Proj/Binaries/fix.asi"], New(before));
+        Directory.Move(Path.Combine(_root, "game"), Path.Combine(_root, "moved"));
+        Assert.Empty(Mods("moved", known: false).Uninstall(higher.Id));
+        Assert.Equal([$"{Program}fix.asi"], Snapshot("moved").Keys.Except(before.Keys));
+        Assert.Empty(Mods("moved", known: false).Uninstall(beside.Id));
+        Assert.Equal(before, Snapshot("moved"));
+    }
+
+    [Fact]
     public void One_put_by_hand_comes_back_after_the_one_that_took_its_place()
     {
         Write($"game/{Paks}~mods/x_P.pak", "by hand");

@@ -176,8 +176,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         return all.FirstOrDefault(f => IsIn(f, mod)) ?? all.FirstOrDefault();
     }
 
-    /// <summary>Of the folders of this game that a mod can start from, the one that has the most of it.</summary>
-    private string Likely(InstalledMod mod) => Places.Levels.MaxBy(l => mod.Files.Count(f => File.Exists(Path.Combine(l, f.Path))))!;
+    /// <summary>Of the folders of this game that a mod can start from, the one that has the most of it. What is not as it went in may be of another mod.</summary>
+    private string Likely(InstalledMod mod) =>
+        Places.Levels.MaxBy(l => mod.Files.Sum(f => Path.Combine(l, f.Path) is var file && !File.Exists(file) ? 0 : Hash(file) == f.Sha256 ? 2 : 1))!;
 
     private static bool IsIn(string folder, InstalledMod mod, bool asItWent = false) =>
         mod.Files.Any(f => Path.Combine(folder, f.Path) is var file && File.Exists(file) && (!asItWent || Hash(file) == f.Sha256));
