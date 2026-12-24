@@ -99,7 +99,11 @@ public class WatchTests
         s.Handheld.Running.Add(new(6, real, 1, true, true));
         Look(15);
         Assert.Equal("Plain.exe", Known()); // a minute between the two is a minute of neither
+        var (plain, before) = (s.Hub.Active!, s.Hub.Saved(s.Hub.Active!.Profile.Id));
         Look(20);
+        Assert.Equal("real.exe", Known());
+        Assert.True(s.Hub.Stands(plain, before)); // nothing that the player could have agreed on has changed
+        s.Hub.Return(plain, before);
         Assert.Equal("real.exe", Known());
     }
 

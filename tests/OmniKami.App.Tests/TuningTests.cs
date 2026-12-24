@@ -418,11 +418,35 @@ public class TuningTests
         Say(s, "Se ve borroso");
         Press(s, "Otra idea");
         Press(s, "Aplicar");
-        Assert.Equal("Hecho. No podré decirte si mejora, porque aún no sé bien cómo iba.", It(s).Text);
+        Assert.Equal("Hecho. Aún no sé bien cómo iba, así que no podré compararlo: juega un rato y, si no te convence, dime «déjalo como estaba».", It(s).Text);
         s.Handheld.Allowed = Permission.Missing;
         Say(s, "Se ve borroso");
         Press(s, "Aplicar");
         Assert.EndsWith("No podré decirte si mejora. Me falta el permiso de Windows para medir. Me lo das en la ventana entera, en Rendimiento.", It(s).Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(210, false, "La próxima vez que juegues, ábreme a los pocos minutos y te enseño el antes y el después.")] // both together
+    [InlineData(0, false, "No podré decirte si mejora: hay otro cambio esperando y no sabría cuál de los dos ha sido.")]
+    [InlineData(0, true, "No podré decirte si mejora: hay otro cambio esperando y no sabría cuál de los dos ha sido.")]
+    public void With_something_else_waiting_it_says_when_it_will_tell_or_that_it_cannot(double measured, bool goingBack, string promise)
+    {
+        using var s = Playing(claude: true, seconds: measured);
+        Proposes(s, """{"para":"imagen","motionBlur":"0"}""");
+        Say(s, "Haz algo con esto");
+        Press(s, "Aplicar");
+        if (goingBack)
+        {
+            s.CloseGame();
+            s.Hub.Tick();
+            s.StartGame("Full");
+            s.Hub.Undo(s.Hub.Active!);
+        }
+        Play(s, 210);
+        Proposes(s, goingBack ? """{"para":"fluidez","renderScaleMin":"50"}""" : """{"para":"fluidez","ris":"50"}""");
+        Say(s, "Haz algo con esto");
+        Press(s, "Aplicar");
+        Assert.EndsWith(promise, It(s).Text);
     }
 
     [AvaloniaFact]
@@ -623,7 +647,7 @@ public class TuningTests
         {
             s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) };
             Play(s, 6);
-            Assert.False(s.Hub.Session!.Settled); // it has noticed
+            Assert.False(s.Hub.Session!.Limits); // it has noticed
         }
         int cap = theirs ? 90 : 40;
         foreach (var what in new[] { """{"para":"imagen","ris":"50"}""", """{"para":"imagen","motionBlur":"0"}""" })

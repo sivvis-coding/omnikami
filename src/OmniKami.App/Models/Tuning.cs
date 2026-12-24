@@ -98,7 +98,7 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
     private Page Carry(KnownGame game, string title, Proposal proposal, Situation now, string? done = null)
     {
         var before = hub.Carry(game, proposal, now);
-        bool atOnce = proposal.Plan != before.Plan, later = proposal.Set.Count > 0;
+        bool atOnce = Proposals.Changes(proposal, now).AtOnce.Count > 0, later = proposal.Set.Count > 0;
         var failed = atOnce ? Failed : null;
         if (failed is not null) hub.Keep(game); // there is nothing to judge
         var text = failed is not null ? failed + (later ? " Los gráficos del juego sí los cambio, en cuanto lo cierres." : "")
@@ -109,12 +109,13 @@ public sealed class Tuning(GameHub hub, Action<string> say, Func<Page?, Task> te
 
         // When it will be known whether it has helped, or why not.
         string Promise() => proposal.Goal != Goal.Other && hub.SessionOf(game) is { Limits: false } ? "Mientras el límite de FPS no lo lleve yo, no puedo saber si algo mejora. Elige los FPS otra vez."
-            : hub.Saved(game.Profile.Id).Trial is not null
-                ? later ? "La próxima vez que juegues, ábreme a los pocos minutos y te enseño el antes y el después." : "Juega unos minutos, vuelve a abrirme y te enseño el antes y el después."
+            : hub.Saved(game.Profile.Id) is { Trial: not null, Later: var waiting }
+                ? waiting is not null ? "La próxima vez que juegues, ábreme a los pocos minutos y te enseño el antes y el después." : "Juega unos minutos, vuelve a abrirme y te enseño el antes y el después."
             : proposal.Goal == Goal.Other ? ""
             : !Trial.CanTell(proposal, now) ? "Esto no lo sé medir: juega un rato y, si no te convence, dime «déjalo como estaba»."
             : NotAllowed is { } why ? $"No podré decirte si mejora. {why}"
-            : "No podré decirte si mejora, porque aún no sé bien cómo iba.";
+            : before is { Later: not null } or { Restore: true } ? "No podré decirte si mejora: hay otro cambio esperando y no sabría cuál de los dos ha sido."
+            : "Aún no sé bien cómo iba, así que no podré compararlo: juega un rato y, si no te convence, dime «déjalo como estaba».";
     }
 
     private string? NotAllowed => PerformanceModel.NotAllowed(hub.Handheld.Permission());

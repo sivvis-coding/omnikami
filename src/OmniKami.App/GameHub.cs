@@ -127,15 +127,19 @@ public sealed class GameHub : IDisposable
 
     /// <summary>Null while that game is closed.</summary>
     public GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
-    private static bool SameLimit(GamePlan a, GamePlan b) => a.Target == b.Target && a.Auto == b.Auto;
 
-    /// <summary>What has been agreed on for a game and is still so: while it is open, somebody else may have changed the driver.</summary>
-    public GamePlan PlanOf(KnownGame game)
+    /// <summary>What has been agreed on for a game and is still so.</summary>
+    public GamePlan PlanOf(KnownGame game) => Still(game, Saved(game.Profile.Id).Plan);
+
+    // While the game is open somebody else may have changed the driver, and that is what the player wants now.
+    private GamePlan Still(KnownGame game, GamePlan plan)
     {
-        var plan = Saved(game.Profile.Id).Plan;
-        try { return SessionOf(game) is not null && plan.Driver is not null && Handheld.Driver?.Read() is { } now ? plan.Still(now) : plan; }
+        try { return SessionOf(game) is not null && plan.Driver is not null && Handheld.Driver is { } driver ? plan.Without(driver.Theirs(driver.Read())) : plan; }
         catch (DriverException) { return plan; }
     }
+
+    // The limit picked by hand, for when that is not the one of the next plan.
+    private static GamePlan? ByHand(SavedGame saved, GamePlan next) => (saved.Before ?? saved.Plan) is var theirs && theirs.Target == next.Target ? null : theirs;
 
     /// <summary>Remembers what the player has picked by hand, and applies it at once if the game is open.</summary>
     /// <param name="limit">They have picked the limit, and not something else.</param>
@@ -147,7 +151,7 @@ public sealed class GameHub : IDisposable
             Save(game.Profile.Id, saved with
             {
                 Plan = plan,
-                Before = SameLimit(plan, saved.Plan) ? saved.Before : null,
+                Before = plan.Target == saved.Plan.Target && saved.Before is { } before ? before with { Auto = plan.Auto } : null, // the automatic does not make it theirs
                 Trial = plan == saved.Plan ? saved.Trial : null, // with something else changed nobody could tell what has helped
             });
             SessionOf(game)?.SetPlan(plan, limit);
@@ -162,7 +166,7 @@ public sealed class GameHub : IDisposable
     {
         var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
         var driver = Try(() => Handheld.Driver?.Read()) ?? new();
-        var plan = session is null ? saved.Plan : saved.Plan.Still(driver);
+        var plan = session is null ? saved.Plan : saved.Plan.Without(Handheld.Driver?.Theirs(driver) ?? new());
         if (session is null && plan.Driver is { } planned) driver = planned.Or(driver); // how it will be once the game opens
         var own = Try(() => SettingsOf(game)?.Read()) ?? new Dictionary<Option, string>();
         var agreed = (saved.Restore ? Try(() => SettingsOf(game)?.Read(restored: true)) ?? own : own)
@@ -180,7 +184,7 @@ public sealed class GameHub : IDisposable
     }
 
     /// <summary>Whether the game is still open and nobody has changed anything since <paramref name="saved"/> was read.</summary>
-    public bool Stands(KnownGame game, SavedGame saved) => SessionOf(game) is not null && Saved(game.Profile.Id) == saved;
+    public bool Stands(KnownGame game, SavedGame saved) => SessionOf(game) is not null && Saved(game.Profile.Id) with { ExePath = saved.ExePath } == saved;
 
     /// <summary>Makes the changes: at once what can be, and the rest when the game is closed.</summary>
     /// <param name="now">What the player was looking at when they agreed.</param>
@@ -191,30 +195,40 @@ public sealed class GameHub : IDisposable
         {
             var (saved, session) = (Saved(game.Profile.Id), SessionOf(game));
             saved = saved with { Plan = now.Plan };
-            var before = saved.Before ?? saved.Plan;
+            // Something else that nobody could judge is going to change with it.
+            bool mixed = saved is { Later: not null, Trial: null } || saved.Restore && proposal.Set.Count > 0;
             Save(game.Profile.Id, saved with
             {
                 Plan = proposal.Plan,
-                Before = SameLimit(before, proposal.Plan) ? null : before,
+                Before = ByHand(saved, proposal.Plan),
                 Later = proposal.Set.Count == 0 ? saved.Later : saved.Later.With(proposal.Set),
-                Trial = Trial.Of(proposal, now, session?.Lately(), saved.Trial),
+                Trial = mixed ? null : Trial.Of(proposal, now, session?.Lately(), saved.Trial),
             });
-            if (proposal.Plan != saved.Plan) session?.SetPlan(proposal.Plan, limit: false);
+            Put(session, proposal.Plan, saved.Plan);
             _waiting = true;
             return saved;
         }
     }
 
-    /// <summary>As if the last change had never been agreed on. Only until its game is closed: then what was waiting has been done.</summary>
+    /// <summary>
+    /// As if the last change had never been agreed on, except for what somebody else has changed since. Only until its game is closed:
+    /// then what was waiting has been done.
+    /// </summary>
     public void Return(KnownGame game, SavedGame before)
     {
         lock (_lock)
         {
             if (SessionOf(game) is not { } session) return;
-            bool driver = Saved(game.Profile.Id).Plan != before.Plan || session.Failed is not null; // or it did not obey the last time
-            Save(game.Profile.Id, before);
-            if (driver) session.SetPlan(before.Plan, limit: false, back: true);
+            var (saved, plan) = (Saved(game.Profile.Id), Still(game, before.Plan));
+            Save(game.Profile.Id, before with { Plan = plan, ExePath = saved.ExePath });
+            Put(session, plan, saved.Plan, back: true);
         }
+    }
+
+    // The same plan too, if the driver did not obey the last time.
+    private static void Put(GameSession? session, GamePlan plan, GamePlan before, bool back = false)
+    {
+        if (plan != before || session?.Failed is not null) session?.SetPlan(plan, limit: false, back);
     }
 
     /// <summary>What has been judged is taken back, and what had been changed before stays. The options of the game, when it is closed.</summary>
@@ -226,7 +240,7 @@ public sealed class GameHub : IDisposable
             if (saved.Trial is not { } trial) return;
             Return(game, saved with
             {
-                Plan = trial.OldPlan, Before = saved.Before is { } before && !SameLimit(before, trial.OldPlan) ? before : null,
+                Plan = trial.OldPlan, Before = ByHand(saved, trial.OldPlan),
                 Later = trial.OldSet.Count > 0 ? trial.OldSet : null, Trial = null,
             });
         }
@@ -234,7 +248,7 @@ public sealed class GameHub : IDisposable
 
     /// <summary>Whether the last change has helped. Null while there is not enough play to tell.</summary>
     public Outcome? Judge(KnownGame game) =>
-        Saved(game.Profile.Id) is { Trial: { } trial, Later: null } && SessionOf(game) is { Settled: true } session && session.Lately() is { } lately ? trial.Judge(lately) : null;
+        Saved(game.Profile.Id) is { Trial: { } trial, Later: null } && SessionOf(game)?.Lately() is { } lately ? trial.Judge(lately) : null;
 
     /// <summary>The player is happy with the last change.</summary>
     public void Keep(KnownGame game)
@@ -242,7 +256,7 @@ public sealed class GameHub : IDisposable
         lock (_lock) if (Saved(game.Profile.Id) is { Trial: not null } saved) Save(game.Profile.Id, saved with { Trial = null });
     }
 
-    public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null }
+    public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null } || SessionOf(game) is { Failed: not null }
         || !Saved(game.Profile.Id).Restore && SettingsOf(game)?.CanRestore == true || Active is null && Handheld.Driver?.Changed == true;
 
     /// <summary>Everything changed for this game goes back to how it was, except its mods and the FPS picked by hand.</summary>

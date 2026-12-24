@@ -76,9 +76,10 @@ public class GameSessionTests
         Play(s, 80, seconds);
         s.SetPlan(Sharp, limit: false);
         s.SetPlan(new(60), limit: false, back: true);
-        Assert.Equal((new Setting(true, 90), false, false), (_amd.Now.Cap!.Value, s.Limits, s.Settled));
+        Assert.Equal((new Setting(true, 90), false, null), (_amd.Now.Cap!.Value, s.Limits, s.Lately()));
         s.SetPlan(new(60));
-        Assert.Equal((new Setting(true, 60), true, true), (_amd.Now.Cap!.Value, s.Limits, s.Settled));
+        Assert.Equal((new Setting(true, 60), true), (_amd.Now.Cap!.Value, s.Limits));
+        Assert.NotNull(s.Lately());
         Assert.Equal(60, s.WithThis.AvgFps, 0); // and what was measured with the other one does not count
     }
 
@@ -116,11 +117,11 @@ public class GameSessionTests
     {
         var s = Session(new(60));
         Play(s, 47, 16);
-        Assert.True(s.Settled);
+        Assert.NotNull(s.Lately());
         for (int i = 0; i < 40 * 20; i++) s.Add(new("g", 1, 25, 5, 8, false)); // it could do 125
-        Assert.Equal((40, false), (s.State.Cap, s.Settled));
+        Assert.Equal((40, null), (s.State.Cap, s.Lately()));
         for (int i = 0; i < 40 * 50; i++) s.Add(new("g", 1, 25, 5, 8, false));
-        Assert.Equal((60, true), (s.State.Cap, s.Settled));
+        Assert.Equal((60, 60), (s.State.Cap, s.Lately()!.Cap));
     }
 
     [Fact]
@@ -164,15 +165,72 @@ public class GameSessionTests
         Assert.Equal((null, new Setting(true, 30)), (s.Failed, _amd.Now.Ris!.Value));
     }
 
+    [Fact]
+    public void Knows_what_somebody_else_has_changed_since()
+    {
+        var guard = Guard();
+        guard.Write(new(Ris: new(true, 30), Afmf: new(true, 0))); // the first one was already so
+        Assert.Equal(new(), guard.Theirs(_amd.Now));
+        _amd.Now = _amd.Now with { Ris = new(false, 30), Rsr = new(true, 80) };
+        Assert.Equal(new(Ris: new(false, 30)), guard.Theirs(_amd.Now)); // nobody had said anything about RSR
+        guard.Write(new(Ris: new(true, 50)));
+        Assert.Equal((new(), new()), (guard.Theirs(_amd.Now), guard.Theirs(new()))); // what cannot be read, nobody knows
+        _amd.Refuse = true;
+        Assert.Throws<DriverException>(() => guard.Write(new(Ris: new(true, 70))));
+        Assert.Equal(new(), guard.Theirs(_amd.Now)); // it does not obey, and that is another thing
+        _amd.Now = _amd.Now with { Ris = new(true, 70) };
+        Assert.Equal(new(Ris: new(true, 70)), guard.Theirs(_amd.Now));
+    }
+
     [Theory]
     [InlineData(true)] [InlineData(false)]
-    public void Of_a_plan_only_what_is_still_so_is_left(bool all)
+    public void Of_a_plan_what_somebody_else_has_changed_is_not_left(bool all)
     {
         var plan = new GamePlan(60, true, new(Ris: new(true, 50), Afmf: new(true, 0)));
-        Assert.Equal(plan, plan.Still(new(Ris: new(true, 50), Afmf: new(true, 0))));
-        Assert.Equal(plan, plan.Still(new())); // nobody knows
-        Assert.Equal(all ? plan with { Driver = null } : plan with { Driver = new(Afmf: new(true, 0)) }, plan.Still(new(Ris: new(true, 40), Afmf: new(!all, 0))));
-        Assert.Equal(new(60), new GamePlan(60).Still(new(Ris: new(true, 50))));
+        Assert.Same(plan, plan.Without(new(new(true, 90), Rsr: new(true, 80))));
+        Assert.Equal(plan with { Driver = all ? null : new(Afmf: new(true, 0)) }, plan.Without(new(Ris: new(true, 40), Afmf: all ? new(false, 0) : null)));
+        Assert.Equal(new(60), new GamePlan(60).Without(new(Ris: new(true, 50))));
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void Gives_back_the_last_thing_that_somebody_else_had_put(bool sameAsOurs)
+    {
+        var guard = Guard();
+        guard.Write(new(new(true, 60), Ris: new(true, 50)));
+        var theirs = sameAsOurs ? new Setting(true, 50) : new(true, 80);
+        _amd.Now = _amd.Now with { Cap = new(true, 90), Ris = theirs };
+        guard.Write(new(new(true, 40), Ris: new(true, 20)));
+        guard.Write(new(new(true, 30)));
+        Assert.True(guard.Restore());
+        Assert.Equal((new(true, 90), sameAsOurs ? new(true, 30) : theirs), (_amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
+    }
+
+    [Fact]
+    public void What_could_not_go_back_does_as_soon_as_the_driver_obeys()
+    {
+        var s = Session(Sharp);
+        _amd.Refuse = true;
+        s.SetPlan(new(60), limit: false, back: true);
+        Assert.Equal(("no", 50), (s.Failed, _amd.Now.Ris!.Value.Value));
+        _amd.Refuse = false;
+        s.SetPlan(new(30)); // something else, by hand
+        Assert.Equal((null, new(true, 30), new(true, 30)), (s.Failed, _amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
+        _amd.Now = _amd.Now with { Ris = new(true, 70) };
+        s.SetPlan(new(40, Driver: new(Ris: new(true, 20))));
+        s.SetPlan(new(40)); // nobody has asked for anything to go back this time
+        Assert.Equal(new Setting(true, 20), _amd.Now.Ris!.Value);
+    }
+
+    [Fact]
+    public void Nobody_knows_how_a_plan_runs_that_somebody_else_has_changed()
+    {
+        var s = Session(Sharp with { Auto = false });
+        Play(s, 50, 130);
+        Assert.Equal(2, s.Lately()!.Minutes.Count);
+        _amd.Now = _amd.Now with { Ris = new(false, 50) };
+        Assert.Null(s.Lately());
+        _amd.Now = _amd.Now with { Ris = new(true, 50), Rsr = new(true, 80) }; // the plan says nothing about RSR
+        Assert.Equal(2, s.Lately()!.Minutes.Count);
     }
 
     [Fact]
@@ -280,7 +338,7 @@ public class GameSessionTests
         var s = Session(new(60));
         Assert.Equal(("no", "no"), (s.State.Message, s.Failed));
         Play(s, 50, 6);
-        Assert.Equal((50, false, "no"), (Math.Round(s.State.Stats.AvgFps), s.Settled, s.State.Message));
+        Assert.Equal((50, null, "no"), (Math.Round(s.State.Stats.AvgFps), s.Lately(), s.State.Message));
         _amd.Refuse = false;
         s.SetPlan(new(60), limit: false);
         Assert.Equal((null, "", new Setting(true, 60)), (s.Failed, s.State.Message, _amd.Now.Cap!.Value));

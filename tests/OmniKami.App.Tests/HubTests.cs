@@ -226,8 +226,8 @@ public class HubTests
         Assert.True(s.Hub.CanUndo(Full(s.Hub))); // not even done yet
     }
 
-    [AvaloniaFact]
-    public void Undoing_is_not_said_to_be_done_when_the_driver_does_not_obey()
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public void Undoing_is_not_said_to_be_done_when_the_driver_does_not_obey(bool askedAgain)
     {
         using var s = Playing();
         var before = s.Handheld.Amd.State;
@@ -235,8 +235,53 @@ public class HubTests
         s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
         Assert.Equal("El driver de AMD no contesta.", s.Hub.Undo(Full(s.Hub)));
         s.Handheld.Amd.Changing = () => { };
-        Close(s);
+        Assert.True(s.Hub.CanUndo(Full(s.Hub)));
+        if (askedAgain) Assert.Equal("Todo vuelve a estar como antes.", s.Hub.Undo(Full(s.Hub))); else Close(s);
         Assert.Equal(before with { Cap = null }, s.Handheld.Amd.State with { Cap = null });
+        Assert.False(s.Hub.CanUndo(Full(s.Hub)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)] [InlineData(false, true)] [InlineData(true, false)] [InlineData(true, true)]
+    public void What_the_player_has_put_in_the_driver_meanwhile_stays(bool judged, bool on)
+    {
+        using var s = Playing();
+        var game = Full(s.Hub);
+        Agree(s, ("ris", "50"));
+        Play(s, 190);
+        var before = Agree(s, ("para", "imagen"), ("rsr", "sí"));
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Ris = new(on, 80) }; // in the panel of AMD
+        if (judged) s.Hub.TakeBack(game); else s.Hub.Return(game, before);
+        Assert.Equal((false, new Setting(on, 80)), (s.Handheld.Amd.State.Rsr!.Value.On, s.Handheld.Amd.State.Ris!.Value));
+        s.Hub.Return(game, Agree(s, ("ris", "30"))); // and that is where something else goes back to
+        Assert.Equal(new Setting(on, 80), s.Handheld.Amd.State.Ris);
+        Close(s);
+        Assert.Equal((new Setting(on, 80), null), (s.Handheld.Amd.State.Ris, s.Hub.Saved("full").Plan.Driver));
+    }
+
+    [AvaloniaFact]
+    public void The_automatic_by_hand_does_not_make_theirs_a_limit_that_was_said()
+    {
+        using var s = Playing();
+        Agree(s, ("limite", "40"));
+        s.Hub.SetPlan(Full(s.Hub), s.Hub.PlanOf(Full(s.Hub)) with { Auto = true });
+        s.Hub.Undo(Full(s.Hub));
+        Assert.Equal(new GamePlan(60), s.Hub.Saved("full").Plan);
+    }
+
+    [AvaloniaFact]
+    public void The_limit_by_hand_is_still_known_after_going_through_it()
+    {
+        using var s = Playing(); // 60 by hand
+        var game = Full(s.Hub);
+        s.Handheld.Capable = 90;
+        Agree(s, ("limite", "40"));
+        Play(s, 190);
+        Agree(s, ("para", "fluidez"), ("limite", "60"));
+        Play(s, 190);
+        Assert.Equal("Va más fluido", s.Hub.Judge(game)?.Title);
+        s.Hub.TakeBack(game);
+        Assert.Equal((40, 60), (s.Hub.Saved("full").Plan.Target, s.Hub.Saved("full").Before?.Target));
     }
 
     [AvaloniaFact]
@@ -266,6 +311,25 @@ public class HubTests
         Assert.Null(s.Hub.Saved("full").Trial);
     }
 
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public void With_something_else_waiting_nobody_could_tell_which_one_has_helped(bool goingBack)
+    {
+        using var s = Playing();
+        Play(s, goingBack ? 190 : 60); // too little to judge the first one
+        Agree(s, ("para", "imagen"), ("renderScaleMin", "100"));
+        if (goingBack)
+        {
+            Close(s);
+            s.StartGame("Full");
+            Play(s, 190);
+            s.Hub.TakeBack(Full(s.Hub)); // when it is closed
+        }
+        Play(s, 190);
+        Assert.Equal((true, null), (s.Hub.Saved("full").Later is not null, s.Hub.Saved("full").Trial));
+        Agree(s, ("para", "fluidez"), ("ris", "50"));
+        Assert.Null(s.Hub.Saved("full").Trial);
+    }
+
     [AvaloniaFact]
     public void After_going_back_something_else_can_be_agreed_on()
     {
@@ -275,11 +339,12 @@ public class HubTests
         s.StartGame("Full");
         s.Hub.Undo(Full(s.Hub));
         Play(s, 190);
-        Agree(s, ("para", "fluidez"), ("motionBlur", "0"));
+        Agree(s, ("para", "fluidez"), ("ris", "50"));
         Assert.NotNull(s.Hub.Saved("full").Trial);
+        Agree(s, ("para", "fluidez"), ("motionBlur", "0"));
+        Assert.Null(s.Hub.Saved("full").Trial); // with both at once nobody could tell which one has helped
         Close(s);
         Assert.Equal(Original.Replace("Blur=1", "Blur=0"), Read(s));
-        Assert.Null(s.Hub.Saved("full").Trial); // with both at once nobody could tell which one has helped
         Assert.Equal("Todo vuelve a estar como antes.", s.Hub.Undo(Full(s.Hub)));
         Assert.Equal(Original, Read(s));
     }

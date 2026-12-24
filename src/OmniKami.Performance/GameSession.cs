@@ -8,12 +8,9 @@ public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState?
 {
     public const int LowestTarget = 20, HighestTarget = 120;
 
-    /// <summary>What is left of it: without the driver options that are no longer as it says, because somebody else has changed them or the driver did not obey.</summary>
-    public GamePlan Still(DriverState now)
-    {
-        var left = Driver?.Where(of => of(Driver) is not { } ours || of(now) is not { } its || its.SameEffect(ours));
-        return this with { Driver = left == new DriverState() ? null : left };
-    }
+    /// <summary>What is left of it when somebody else has changed these options of the driver.</summary>
+    public GamePlan Without(DriverState theirs) =>
+        Driver?.Where(of => of(theirs) is null) is { } left && left != Driver ? this with { Driver = left == new DriverState() ? null : left } : this;
 
     public GamePlan And(DriverState driver) => this with { Driver = driver.Or(Driver ?? new()) };
 }
@@ -45,7 +42,7 @@ public sealed class GameSession
     private int _again; // times that what had been measured has stopped counting
     private string _message = "";
     private string? _failed;
-    private bool _ended;
+    private bool _back, _ended; // what the plan says nothing about has yet to go back
 
     /// <summary>Who puts the limit. Nobody, when the driver does not obey.</summary>
     private enum Limiter { Us, Another, Nobody }
@@ -79,7 +76,8 @@ public sealed class GameSession
             if (!same || _limiter == Limiter.Nobody) _limiter = Limiter.Us;
             (_plan, _message, _failed) = (plan, "", null);
             _windows.Clear();
-            Apply(plan.Driver ?? new(), back);
+            _back |= back;
+            Apply(plan.Driver ?? new(), _back);
             Tell(same ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
         }
     }
@@ -113,14 +111,18 @@ public sealed class GameSession
     /// <summary>What has been measured with the plan and the limit that there are now, as one.</summary>
     public FrameStats WithThis { get { lock (_lock) return FrameStats.Combine([.. Alike]); } }
 
-    /// <summary>The same, minute by minute. Null if there is no knowing how the machine is, or the limit is not ours: it could be any.</summary>
+    /// <summary>
+    /// The same, minute by minute. Null if there would be no telling why it runs as it does: nobody knows how the machine is, the limit
+    /// is not ours or is about to go up, or somebody else has changed what the plan says of the driver.
+    /// </summary>
     public Stretch? Lately()
     {
         lock (_lock)
         {
             Look();
-            return _machine is not { } now || _limiter != Limiter.Us ? null
-                : new([.. Alike.Chunk(PerMinute).Where(m => m.Length == PerMinute).Select(FrameStats.Combine)], _plan.Target, _keeper.Cap, now);
+            if (_machine is not { } now || _limiter != Limiter.Us || _keeper.Rising) return null;
+            if (_driver is not null && _plan.Without(_driver.Theirs(now.Driver)) != _plan) return null;
+            return new([.. Alike.Chunk(PerMinute).Where(m => m.Length == PerMinute).Select(FrameStats.Combine)], _plan.Target, _keeper.Cap, now);
         }
     }
     private const int PerMinute = 60 / FrameWindows.Seconds;
@@ -143,9 +145,6 @@ public sealed class GameSession
 
     /// <summary>The limit is ours.</summary>
     public bool Limits { get { lock (_lock) return _limiter == Limiter.Us; } }
-
-    /// <summary>The limit is ours, and it is not about to go up.</summary>
-    public bool Settled { get { lock (_lock) return _limiter == Limiter.Us && !_keeper.Rising; } }
 
     /// <summary>Why the driver is not as the plan says, or null.</summary>
     public string? Failed { get { lock (_lock) return _failed; } }
@@ -204,7 +203,7 @@ public sealed class GameSession
     {
         try
         {
-            if (back && _driver?.Restore() == false) _message = _failed = "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el juego.";
+            if (back && (_back = _driver?.Restore() == false)) _message = _failed = "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el juego.";
             _driver?.Write(_limiter == Limiter.Us ? options with { Cap = CapFor(_keeper.Cap) } : options);
         }
         catch (DriverException e) { GiveUp(e.Message); }

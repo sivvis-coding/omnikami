@@ -10,11 +10,15 @@ public sealed class DriverGuard(IAmdDriver driver, string undoFile)
 {
     private sealed record Undo(DriverState Before, DriverState After);
     private readonly Lock _lock = new();
+    private DriverState _left = new(); // how it was left from here, also what was already so
 
     public bool Changed => File.Exists(undoFile);
 
     public DriverState Read() { lock (_lock) return driver.Read(); }
     public Setting? ReadCap() { lock (_lock) return driver.ReadCap(); }
+
+    /// <summary>What of <paramref name="now"/> somebody else has changed since it was left from here.</summary>
+    public DriverState Theirs(DriverState now) { lock (_lock) return now.Where(of => of(now) is { } its && of(_left) is { } ours && !its.SameEffect(ours)); }
 
     public void Write(DriverState wanted)
     {
@@ -22,18 +26,24 @@ public sealed class DriverGuard(IAmdDriver driver, string undoFile)
         {
             var now = driver.Read();
             var change = wanted.Where(of => of(wanted) is { } w && of(now) is { } n && !w.SameEffect(n));
-            if (change == new DriverState()) return;
-            var undo = SafeFile.Read<Undo>(undoFile) ?? new(new(), new());
-            // "Before" is always the first value seen, never one of ours.
-            var before = undo.Before.Or(now.Only(change));
-            SafeFile.Write(undoFile, new Undo(before, change.Or(undo.After)));
-            try { driver.Write(change); }
-            catch (DriverException)
+            if (change != new DriverState())
             {
-                // Part of it, or nothing, was done. What the driver has now is what we left there.
-                SafeFile.Write(undoFile, new Undo(before, driver.Read().Only(change).Or(change).Or(undo.After)));
-                throw;
+                var undo = SafeFile.Read<Undo>(undoFile) ?? new(new(), new());
+                // If it is not what we left, somebody else chose it, and that is what they will want back.
+                var theirs = now.Where(of => of(change) is not null && !(of(undo.After) is { } ours && of(now) is { } its && its.SameEffect(ours)));
+                var before = theirs.Or(undo.Before);
+                SafeFile.Write(undoFile, new Undo(before, change.Or(undo.After)));
+                try { driver.Write(change); }
+                catch (DriverException)
+                {
+                    // Part of it, or nothing, was done. What the driver has now is what we left there.
+                    var left = driver.Read().Only(change);
+                    SafeFile.Write(undoFile, new Undo(before, left.Or(change).Or(undo.After)));
+                    _left = left.Or(_left);
+                    throw;
+                }
             }
+            _left = wanted.Or(_left);
         }
     }
 
@@ -43,6 +53,7 @@ public sealed class DriverGuard(IAmdDriver driver, string undoFile)
     {
         lock (_lock)
         {
+            _left = new();
             if (!Changed) return true;
             if (SafeFile.Read<Undo>(undoFile) is { } undo)
             {
