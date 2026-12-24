@@ -34,7 +34,8 @@ public sealed class GameHub : IDisposable
     private readonly ConcurrentDictionary<string, string> _programs = [];
     private readonly ConcurrentQueue<string> _told = [];
     private IDisposable? _measuring;
-    private int _process, _measureFailures;
+    private int _process, _looks, _measureFailures;
+    private string _program = ""; // of that process
     private bool _waiting = true; // for its game to be closed, perhaps since the last time the app was open
 
     public IHandheld Handheld { get; }
@@ -289,7 +290,7 @@ public sealed class GameHub : IDisposable
     }
 
     public ModInstaller? ModsOf(KnownGame game) =>
-        ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id), () => IsOpen(game)) : null;
+        ProgramFolder(game) is { } folder ? new(folder, Path.Combine(Handheld.DataFolder, "mods", game.Profile.Id), () => IsOpen(game), game.Folder) : null;
 
     /// <summary>Ids of the recommended mods that are in the game, whoever put them there.</summary>
     public IReadOnlyList<string> ModIds(KnownGame game) => ModsOf(game)?.Present(game.Profile.Mods) ?? [];
@@ -364,6 +365,8 @@ public sealed class GameHub : IDisposable
                     changed = false;
                     if (away) Session?.Away();
                     else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
+                    // Nobody looks at a launcher for a minute, so this is the program that mods go beside.
+                    if (!away && ++_looks == 30 && Saved(Active.Profile.Id) is var saved && saved.ExePath != _program) Save(Active.Profile.Id, saved with { ExePath = _program });
                 }
             }
         }
@@ -376,7 +379,8 @@ public sealed class GameHub : IDisposable
         IReadOnlyList<string> mods = [], byHand = [];
         try
         {
-            Save(id, Saved(id) with { ExePath = running.ExePath });
+            // Without a name to go by it may be a launcher.
+            if (running.Game.Profile.Exe.Length > 0 || ProgramFolder(running.Game) is null) Save(id, Saved(id) with { ExePath = running.ExePath });
             if (ModsOf(running.Game) is { } installer)
             {
                 mods = [.. installer.Installed().Select(m => m.Name)];
@@ -385,7 +389,7 @@ public sealed class GameHub : IDisposable
             }
         }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
-        (Active, _process) = (running.Game, running.ProcessId);
+        (Active, _process, _program, _looks) = (running.Game, running.ProcessId, running.ExePath, 0);
         var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build) with { ModsByHand = byHand }, Handheld.RefreshHz());
         session.Changed += s => Live?.Invoke(s);
         Session = session;

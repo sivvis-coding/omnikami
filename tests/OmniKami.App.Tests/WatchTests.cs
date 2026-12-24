@@ -79,6 +79,44 @@ public class WatchTests
     }
 
     [AvaloniaFact]
+    public void Mods_go_beside_the_program_that_is_played_and_come_out_of_where_they_went_in()
+    {
+        using var s = new Stage();
+        var plain = s.Hub.Games.First(g => g.Profile.Name == "Plain");
+        string top = Path.Combine(s.Root, "steam", "Plain"), mod = Path.Combine(s.Root, "mod");
+        void Add(int id, string program)
+        {
+            File.WriteAllText(Path.Combine(top, program), "");
+            s.Handheld.Running.Add(new(id, Path.Combine(top, program), 1, true, true));
+            s.Hub.Tick();
+        }
+        void Install(string name)
+        {
+            Directory.CreateDirectory(mod);
+            File.WriteAllText(Path.Combine(mod, name), "mod");
+            s.Hub.ModsOf(plain)!.Install(name, mod);
+            Directory.Delete(mod, recursive: true);
+        }
+        s.StartGame("Plain", 5); // from its folder "bin"
+        s.CloseGame();
+        Install("first.dll");
+        s.StartGame("Plain", 5);
+        Add(6, "real.exe");
+        for (int i = 0; i < 30; i++) s.Hub.Tick();
+        s.Handheld.Running.RemoveAll(p => p.Id == 6); // back to the first one, that nobody plays
+        for (int i = 0; i < 20; i++) s.Hub.Tick();
+        s.Handheld.Running.Add(new(9, "/browser", 1, true, true)); // it stays behind for long
+        for (int i = 0; i < 40; i++) s.Hub.Tick();
+        s.CloseGame();
+        Install("second.dll");
+        Assert.Equal((true, true), (File.Exists(Path.Combine(top, "bin", "first.dll")), File.Exists(Path.Combine(top, "second.dll"))));
+        Assert.Empty(s.Hub.ModsOf(plain)!.ByHand([]));
+
+        foreach (var m in s.Hub.ModsOf(plain)!.Installed()) Assert.Empty(s.Hub.ModsOf(plain)!.Uninstall(m.Id));
+        Assert.Empty(Directory.EnumerateFiles(top, "*.dll", SearchOption.AllDirectories));
+    }
+
+    [AvaloniaFact]
     public void What_cannot_be_seen_is_not_being_played_but_its_files_are_not_touched()
     {
         using var s = new Stage();

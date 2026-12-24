@@ -87,6 +87,90 @@ public class ModInstallerTests
     }
 
     [Fact]
+    public void A_mod_is_known_and_removed_from_whichever_program_of_the_game()
+    {
+        ModInstaller From(string folder, string top = "game") => new(Path.Combine(_root, top, folder), Path.Combine(_root, "store"), root: Path.Combine(_root, top));
+        Write("game/data/dxgi.dll", "original");
+        var before = Snapshot();
+        Write("m/dxgi.dll", "mod");
+        Write("m/sharp.ini", "mod");
+        var mod = From("data").Install("Sharp", Unpacked("m"), modId: "sharp");
+        var other = From("other");
+        Directory.CreateDirectory(Path.Combine(Game, "other"));
+        Assert.Equal(["sharp"], other.Present([Sharp]));
+        Assert.Empty(From("").ByHand([Sharp with { Into = "data" }]));
+        Assert.Contains("Choca con «Sharp»", Assert.Throws<ModException>(() => From("").Install("Otro", Unpacked("m"), "data")).Message);
+        var twin = other.Install("Otro", Unpacked("m")); // the same name in another folder is another file
+
+        // Steam can take the whole game to another disk.
+        Directory.Move(Game, Path.Combine(_root, "moved"));
+        Assert.Empty(From("other", "moved").Uninstall(mod.Id));
+        Assert.Empty(From("data", "moved").Uninstall(twin.Id));
+        Directory.Move(Path.Combine(_root, "moved"), Game);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("bin")]
+    public void One_that_does_not_say_where_it_went_in_is_looked_for(string folder)
+    {
+        var before = Snapshot();
+        Write("m/fix/a.dll", "mod");
+        Write("m/fix.ini", "mod");
+        var mod = new ModInstaller(Path.Combine(Game, folder), Path.Combine(_root, "store"), root: Game);
+        Directory.CreateDirectory(Path.Combine(Game, folder));
+        var put = mod.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", put.Id, "mod.json"), put with { Folder = null }); // as it was written before v0.1.5
+        Assert.Empty(new ModInstaller(Path.Combine(Game, "data"), Path.Combine(_root, "store"), root: Game).Uninstall(put.Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void One_that_was_never_finished_is_not_looked_for()
+    {
+        Write("m/a.bin", "mod");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null, Complete = false });
+        File.Delete(Path.Combine(Game, "a.bin"));
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Equal("original", Snapshot()[Path.Combine("data", "a.bin")]); // of the game, with the same name
+    }
+
+    [Fact]
+    public void A_game_that_is_not_where_it_was_said_to_be_counts_from_its_program()
+    {
+        var before = Snapshot();
+        Write("m/fix.dll", "mod");
+        Assert.Equal(".", new ModInstaller(Game, Path.Combine(_root, "store"), root: Path.Combine(_root, "elsewhere")).Install("X", Unpacked("m")).Folder);
+        Assert.Empty(_mods.Uninstall(_mods.Installed().Single().Id));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public void One_whose_files_are_gone_leaves_the_list()
+    {
+        Write("m/fix.dll", "mod");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = null });
+        File.Delete(Path.Combine(Game, "fix.dll"));
+        Assert.Empty(_mods.Uninstall(mod.Id));
+        Assert.Empty(_mods.Installed());
+    }
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("data/../../fuera")]
+    [InlineData("/etc")]
+    public void A_record_that_points_outside_the_game_is_damaged(string folder)
+    {
+        Write("m/fix.dll", "mod");
+        var mod = _mods.Install("X", Unpacked("m"));
+        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = folder });
+        Assert.Equal((0, 1), (_mods.Installed().Count, _mods.Damaged));
+    }
+
+    [Fact]
     public void Removing_can_be_repeated_if_it_was_interrupted()
     {
         Write("m/data/a.bin", "modded");

@@ -7,8 +7,10 @@ public sealed record InstalledFile(string Path, string Sha256, bool ReplacedOrig
 /// <param name="ModId">Id in the game's mods.json, or null for a mod the player brought.</param>
 /// <param name="Skipped">Programs that came with it and were not copied.</param>
 /// <param name="Complete">False while copying. If it stays so, the machine died half way.</param>
+/// <param name="Folder">Where it went in, from the top of the game. Null in what was written before v0.1.5.</param>
 public sealed record InstalledMod(
-    string Id, string Name, DateTimeOffset Installed, IReadOnlyList<InstalledFile> Files, string? ModId = null, IReadOnlyList<string>? Skipped = null, bool Complete = true);
+    string Id, string Name, DateTimeOffset Installed, IReadOnlyList<InstalledFile> Files, string? ModId = null, IReadOnlyList<string>? Skipped = null, bool Complete = true,
+    string? Folder = null);
 /// <param name="Mod">Which of the known ones it is, or null when it is none of them.</param>
 /// <param name="Folder">Where it is. When it is in several, the one of its first file.</param>
 public sealed record FoundMod(ModInfo? Mod, IReadOnlyList<string> Files, string Folder);
@@ -21,9 +23,13 @@ public sealed class ModException(string message) : PlayerException(message);
 /// <param name="gameDir">Folder of the game's executable.</param>
 /// <param name="store">Private folder for records and saved originals.</param>
 /// <param name="gameIsOpen">Asked right before touching the game.</param>
-public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameIsOpen = null)
+/// <param name="root">Top folder of the game, when it is known.</param>
+public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameIsOpen = null, string? root = null)
 {
     private readonly string _game = Path.GetFullPath(gameDir);
+    // Some games have a program in one folder and another in the next. What is written down counts from the top, or removing a mod
+    // would depend on which of them was open last.
+    private readonly string _root = Path.GetFullPath(root is not null && Within(root, gameDir) ? root : gameDir);
 
     public IReadOnlyList<InstalledMod> Installed() => [.. Records("mod.json").OfType<InstalledMod>().OrderBy(m => m.Installed)];
 
@@ -85,22 +91,31 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     {
         var paks = Path.GetFullPath(Path.Combine(_game, "..", "..", "Content", "Paks"));
         if (!Directory.Exists(paks)) return [];
-        var all = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive };
         return Directory.EnumerateDirectories(paks).Where(d => Path.GetFileName(d).ToLowerInvariant() is "~mods" or "logicmods" or "mods")
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.pak", all))
+            .SelectMany(d => Directory.EnumerateFiles(d, "*.pak", Everywhere))
             .Select(f => Path.Combine("..", "..", "Content", "Paks", f[(paks.Length + 1)..])).Order(StringComparer.OrdinalIgnoreCase); // GetRelativePath is slow with "~"
     }
+
+    private static readonly EnumerationOptions Everywhere = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive };
 
     private IEnumerable<InstalledMod?> Records(string file) =>
         !Directory.Exists(store) ? [] : Directory.GetDirectories(store).Select(d => Path.Combine(d, file)).Where(File.Exists).Select(Read);
 
-    private IEnumerable<InstalledFile> Files(string record) => Records(record).OfType<InstalledMod>().SelectMany(m => m.Files);
+    /// <summary>With their paths as they are seen from the program of today.</summary>
+    private IEnumerable<InstalledFile> Files(string record) => Records(record).OfType<InstalledMod>().SelectMany(m => m.Files, (m, f) => f with { Path = Here(m, f) });
 
-    private static InstalledMod? Read(string record)
+    private InstalledMod? Read(string record)
     {
         // The folder says which one it is, whatever the record claims.
-        return SafeFile.Read<InstalledMod>(record) is { Files: not null, Name: not null } m ? m with { Id = Path.GetFileName(Path.GetDirectoryName(record))! } : null;
+        return SafeFile.Read<InstalledMod>(record) is { Files: not null, Name: not null } m && Within(_root, At(m)) ? m with { Id = Path.GetFileName(Path.GetDirectoryName(record))! } : null;
     }
+
+    private string At(InstalledMod mod) => mod.Folder is { } folder ? Path.GetFullPath(Path.Combine(_root, folder)) : _game;
+    private string Here(InstalledMod mod, InstalledFile file) => At(mod) is var at && at == _game ? file.Path : Path.GetRelativePath(_game, Path.Combine(at, file.Path));
+    /// <summary>The folder that has it, from the top of the game, or null.</summary>
+    private string? WhereIs(string file) => !Directory.Exists(_root) ? null : Directory.EnumerateFiles(_root, Path.GetFileName(file), Everywhere)
+        .Select(f => Path.GetRelativePath(_root, f)).FirstOrDefault(f => $"/{Slashed(f)}".EndsWith($"/{Slashed(file)}", StringComparison.OrdinalIgnoreCase))?[..^file.Length];
+    private static bool Within(string top, string folder) => Path.GetRelativePath(top, folder) is var way && !Path.IsPathRooted(way) && way.Split('/', '\\')[0] != "..";
 
     private void Write(InstalledMod mod, string file = "mod.json") => SafeFile.Write(Path.Combine(store, mod.Id, file), mod);
 
@@ -151,7 +166,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             throw new ModException(skipped.Length > 0 ? "Este archivo es un instalador, no un mod. No ejecuto programas." : "El archivo no trae ningún fichero.");
 
         // Two mods never share a file: removing one would break the other.
-        var owners = Installed().SelectMany(m => m.Files, (m, f) => (m.Name, Path: Slashed(f.Path))).ToLookup(o => o.Path, o => o.Name, StringComparer.OrdinalIgnoreCase);
+        var owners = Installed().SelectMany(m => m.Files, (m, f) => (m.Name, Path: Slashed(Here(m, f)))).ToLookup(o => o.Path, o => o.Name, StringComparer.OrdinalIgnoreCase);
         foreach (var (_, target) in files)
             if (owners[Slashed(target)].FirstOrDefault() is { } owner) throw new ModException($"Choca con «{owner}»: los dos traen {target}. Quita ese primero.");
         return new(files, skipped);
@@ -170,7 +185,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         var dir = Path.Combine(store, id);
         var mod = new InstalledMod(id, name, DateTimeOffset.Now,
             [.. files.Select(f => new InstalledFile(f.Target, Hash(Path.Combine(unpacked, f.Name)), File.Exists(Inside(f.Target))))],
-            modId, skipped, Complete: false);
+            modId, skipped, Complete: false, Folder: Path.GetRelativePath(_root, _game));
 
         foreach (var f in mod.Files.Where(f => f.ReplacedOriginal)) Copy(Inside(f.Path), Path.Combine(dir, "original", f.Path));
         Write(mod);
@@ -193,17 +208,18 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     {
         NotWhilePlaying();
         var mod = Installed().FirstOrDefault(m => m.Id == id) ?? throw new ModException("Ese mod ya no está.");
+        if (mod is { Folder: null, Complete: true, Files: [var first, ..] } && !mod.Files.Any(f => File.Exists(Path.Combine(_game, f.Path)))) mod = mod with { Folder = WhereIs(first.Path) };
         // One that was never finished has files cut in half, which look as if somebody had changed them.
         return Undo(mod, force: !mod.Complete);
     }
 
     private IReadOnlyList<string> Undo(InstalledMod mod, bool force)
     {
-        var dir = Path.Combine(store, mod.Id);
+        var (dir, at) = (Path.Combine(store, mod.Id), At(mod));
         var kept = new List<InstalledFile>();
         foreach (var f in mod.Files)
         {
-            var full = Inside(f.Path);
+            var full = Inside(f.Path, at);
             var original = Path.Combine(dir, "original", f.Path);
             if (!force && File.Exists(full) && Hash(full) is var now && now != f.Sha256)
             {
@@ -212,7 +228,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
                 continue;
             }
             if (f.ReplacedOriginal) Copy(original, full);
-            else if (File.Exists(full)) { File.Delete(full); DeleteEmptyParents(full); }
+            else if (File.Exists(full)) { File.Delete(full); DeleteEmptyParents(full, at); }
         }
         // Keep the saved originals if anything was skipped: they may still be needed.
         if (kept.Count == 0) Directory.Delete(dir, recursive: true);
@@ -234,8 +250,8 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         }
     }
 
-    private string Inside(string relative) =>
-        SafePath.Inside(_game, relative) ?? throw new ModException($"El mod intenta salir de la carpeta del juego ({relative}).");
+    private string Inside(string relative, string? folder = null) =>
+        SafePath.Inside(folder ?? _game, relative) ?? throw new ModException($"El mod intenta salir de la carpeta del juego ({relative}).");
 
     // The name that Windows will really use, so that "x.exe." or "a/./b" cannot pass for something else.
     private string Plain(string relative) =>
@@ -255,9 +271,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         File.Copy(from, to, overwrite: true);
     }
 
-    private void DeleteEmptyParents(string file)
+    private static void DeleteEmptyParents(string file, string top)
     {
-        for (var d = Path.GetDirectoryName(file)!; d.Length > _game.Length && !Directory.EnumerateFileSystemEntries(d).Any(); d = Path.GetDirectoryName(d)!)
+        for (var d = Path.GetDirectoryName(file)!; d.Length > top.Length && !Directory.EnumerateFileSystemEntries(d).Any(); d = Path.GetDirectoryName(d)!)
             Directory.Delete(d);
     }
 
