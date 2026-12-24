@@ -14,7 +14,7 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 
 ## A widget over your game
 
-Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, the trophy you are after with its guide, and somebody to ask. **B** takes you back to playing.
+Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, the trophy you are after with its guide, and a tab to ask for changes by voice. **B** takes you back to playing.
 
 It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time SoraKami waits by the clock. It can start with Windows if you ask it to, with a scheduled task so that it is also there in Xbox mode (**not confirmed on the handheld yet**), and it is light or dark as Windows is.
 
@@ -58,9 +58,9 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 
 Download `SoraKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases) and put it in a folder of its own: beside the files of a mod it does not start, because they would get into it too. Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `SoraKami.exe --demo`.
 
-The early versions on that page come from the branch [`next`](https://github.com/sivvis-coding/omnikami/tree/next). They also let you ask Claude, with your own account and only if you turn it on. [Its README](https://github.com/sivvis-coding/omnikami/blob/next/README.md#what-leaves-your-machine) tells what is sent then.
-
 That is only the first time. When there is a newer version it says so on its first screen, and **Actualizar** does the rest: downloads it, checks that it has arrived whole and that it starts on your machine, closes and comes back as the new one. If anything fails, you keep the one you had.
+
+The early versions on that page come from the branch [`next`](https://github.com/sivvis-coding/omnikami/tree/next). They also let you ask Claude, with your own account and only if you turn it on. [Its README](https://github.com/sivvis-coding/omnikami/blob/next/README.md#what-leaves-your-machine) tells what is sent then.
 
 To measure, Windows asks for a permission once. SoraKami explains it and adds your user to the *Performance Log Users* group. You have to sign out and in again afterwards.
 

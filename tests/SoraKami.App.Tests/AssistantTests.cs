@@ -42,6 +42,33 @@ public class AssistantTests
     }
 
     [AvaloniaFact]
+    public void What_it_answers_can_be_made_to_go_without_a_voice()
+    {
+        using var s = There();
+        s.Press(Pad.A);
+        s.Until(() => Answered(s));
+        Assert.Equal((null, "Cambiar de voz"), (It(s).Left?.Text, It(s).Right!.Text));
+        s.Press(Pad.Down);
+        foreach (var name in new[] { "Voz: Laura", "Voz: Pablo", "Voz: ninguna" })
+        {
+            s.Press(Pad.A);
+            s.Until(() => Answered(s) && It(s).Right!.Text == name);
+        }
+        Assert.Equal(Answer, It(s).Text); // it can still be read
+    }
+
+    [AvaloniaFact]
+    public async Task If_it_cannot_listen_it_says_why()
+    {
+        using var s = There();
+        var it = new AssistantModel(s.Hub, (_, _, _) => throw new Voice.VoiceException("No hay micrófono."), () => null, _ => { }, a => a()) { Blink = TimeSpan.Zero };
+        await it.PressCommand.ExecuteAsync(null);
+        Assert.Equal(("No ha podido ser", "No hay micrófono.", "Hablar"), (it.Title, it.Text, it.Main.Text));
+        it.Leave();
+        Assert.Equal("¿Qué necesitas?", it.Title);
+    }
+
+    [AvaloniaFact]
     public void Without_a_game_it_says_that_it_needs_one()
     {
         using var s = There(game: false);

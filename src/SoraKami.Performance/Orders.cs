@@ -15,8 +15,8 @@ public abstract record Order
 }
 
 /// <summary>
-/// Understands what needs nobody else, and only when it is all that has been said: what else there is, and any question, is for
-/// somebody who understands it better. To understand something new, add it to the phrases.
+/// Understands a few words, and only when they are all that has been said: half an order could be the opposite of what was meant.
+/// To understand something new, add it to the phrases.
 /// </summary>
 public static partial class Orders
 {

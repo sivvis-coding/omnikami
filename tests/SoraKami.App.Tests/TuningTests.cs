@@ -60,7 +60,8 @@ public class TuningTests
         s.Until(() => Quiet(s));
     }
 
-    private static string Buttons(Stage s) => string.Join(" · ", new[] { It(s).Main, It(s).Left, It(s).Right }.OfType<Choice>().Select(c => c.Text));
+    /// <summary>What there is to choose. The voice, which is with every answer, aside.</summary>
+    private static string Buttons(Stage s) => string.Join(" · ", new[] { It(s).Main, It(s).Left, It(s).Right }.OfType<Choice>().Select(c => c.Text).Where(t => t != "Cambiar de voz"));
     private static string Listed(Stage s) => string.Join(" / ", It(s).Changes.Select(c => $"{c.When}: {c.What.Replace("\n", ", ")}"));
     private static (int Cap, int? Ris) Driver(Stage s) => (s.Handheld.Amd.State.Cap!.Value.Value, s.Handheld.Amd.State.Ris is { On: true } ris ? ris.Value : null);
     /// <summary>A change that somebody has thought of, for the player to say yes or no. Not all of them can be asked for in a few words.</summary>
@@ -507,6 +508,14 @@ public class TuningTests
         }
         Later(() => { Say(s, "Ponlo a cuarenta"); Assert.Equal("Para cambiar algo, abre antes el juego.", It(s).Text); });
         Assert.Equal("No noto diferencia", It(s).Title); // the game is there now
+        s.CloseGame();
+        s.Hub.Tick();
+        s.StartGame("Full"); // with the panel out, so it has not told again
+        Play(s, 200);
+        Say(s, "Baja las sombras");
+        s.Toggle();
+        s.Toggle();
+        Assert.Equal("«Baja las sombras»", It(s).Title); // they are reading something else
     }
 
     [AvaloniaFact]

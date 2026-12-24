@@ -86,11 +86,15 @@ public sealed partial class AssistantModel : ObservableObject
     private void Rest()
     {
         if (_last?.Stands?.Invoke() == false) _last = null;
-        Show(_last ?? Beginning);
+        Show(Last ?? Beginning);
     }
 
+    // Also with an answer, if there is nothing to decide: that is when somebody wants it to be quiet.
+    private Choice Voice => new(_choice.Voice switch { null => "Cambiar de voz", Mute => "Voz: ninguna", var name => $"Voz: {name}" }, NextVoice);
+    private Page? Last => _last?.Main == _speak ? _last with { Right = _last.Right ?? Voice } : _last;
+
     private Page Beginning => new("¿Qué necesitas?", (_game() is null ? "Abre un juego y pídeme lo que quieras:\n" : "") + "«Ponlo a cuarenta»\n«Va a tirones»\n«Se ve borroso»\n«Déjalo como estaba»",
-        _speak, new(_choice.Voice switch { null => "Cambiar de voz", Mute => "Voz: ninguna", var name => $"Voz: {name}" }, NextVoice));
+        _speak, Voice);
 
     /// <summary>Shows it and reads it aloud. Null for the one at the beginning.</summary>
     internal Task Tell(Page? page)

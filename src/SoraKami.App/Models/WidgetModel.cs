@@ -4,8 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 namespace SoraKami.App.Models;
 
 /// <summary>
-/// What fits beside a game without leaving it: how it runs, the FPS, what to change, the trophy to go for, somebody to ask, and a
-/// way to note what goes wrong by saying it. Shows the open game; without one there is still somebody to ask.
+/// What fits beside a game without leaving it: how it runs, the FPS, what to change, the trophy to go for, a way to ask for
+/// changes by voice, and another to note what goes wrong by saying it. Shows the open game; without one it says to open it.
 /// </summary>
 public sealed partial class WidgetModel : ObservableObject
 {
