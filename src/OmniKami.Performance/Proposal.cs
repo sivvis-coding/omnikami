@@ -69,7 +69,7 @@ public static class Proposals
                 + (generating ? $" De {GamePlan.LowestTarget} a {Advisor.RealFpsForGeneration - 1}, solo si a la vez se quita lo que genera fotogramas." : "")];
         foreach (var d in Driver)
             if (d.Of(now.Driver) is { } s)
-                Add(d.Name, d.What, d.Percent ? "un número de 0 a 100, no" : "sí, no", Say(d.Percent, s), s.On ? null : now with { Driver = d.With(s with { On = true }).Or(now.Driver) });
+                Add(d.Name, d.What, d.Percent ? "un número de 10 a 100 de 10 en 10, no" : "sí, no", Say(d.Percent, s), s.On ? null : now with { Driver = d.With(s with { On = true }).Or(now.Driver) });
         if (Own(now).Any()) all.Add("Al cerrar el juego:");
         foreach (var (option, map) in Own(now))
         {
@@ -109,7 +109,7 @@ public static class Proposals
             if (name == "para") goal = value switch { "fluidez" => Goal.Smoothness, "imagen" => Goal.Image, _ => Goal.Other };
             else if (name == "limite" && (no || number is >= GamePlan.LowestTarget and <= GamePlan.HighestTarget)) after = after with { Target = no ? null : number };
             else if (Driver.FirstOrDefault(d => d.Name == name) is { Of: { } of } aid && of(now.Driver) is { } current && (no || (aid.Percent ? number is >= 0 and <= 100 : yes)))
-                driver = aid.With(new(!no, number ?? current.Value)).Or(driver);
+                driver = aid.With(new(!no && number != 0, number is > 0 and var percent ? Math.Max((percent + 5) / 10 * 10, 10) : current.Value)).Or(driver); // the driver has no others
             else if (Own(now).FirstOrDefault(o => Name(o.Option) == name) is { Map: { } map } own && map.Allows(value)
                      && (Values(own.Option, map)?.Contains(value) != false || now.Holder(own.Option) is not null)) set[own.Option] = map.Short(value); // whoever holds it has a better reason
             else throw new ProposalException($"Pídelo de otra manera. Detalle técnico: «{(name.Length + value.Length > 60 ? $"{name}: {value}"[..60] + "…" : $"{name}: {value}")}».");

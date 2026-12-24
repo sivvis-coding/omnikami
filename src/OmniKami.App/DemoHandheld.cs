@@ -25,7 +25,12 @@ public sealed class DemoHandheld : IHandheld
         /// <summary>What happens when it has to change something.</summary>
         public Action Changing { get; set; } = () => { };
         public DriverState Read() => State;
-        public void Write(DriverState wanted) { Changing(); State = wanted.Or(State); }
+        public void Write(DriverState wanted)
+        {
+            Changing();
+            if (wanted.Ris is { On: true, Value: < 10 or > 100 } || wanted.Ris?.Value % 10 > 0) throw new DriverException("La nitidez va de 10 a 100, de 10 en 10."); // as the real one
+            State = wanted.Or(State);
+        }
         public (int Min, int Max) CapRange() => (15, 1000);
         public void Dispose() { }
     }

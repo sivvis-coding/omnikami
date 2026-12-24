@@ -52,12 +52,20 @@ public class ProposalTests
         Assert.Contains("a partir de 40 FPS reales", Of("frameGeneration", slow));
         var sharp = Now with { Game = Game with { AlwaysHas = [Option.Sharpness] } };
         Assert.Contains("El juego ya añade nitidez", Of("ris", sharp));
-        Assert.EndsWith("Vale un número de 0 a 100, no. Ahora 50.", Of("ris", sharp with { Driver = Off with { Ris = new(true, 50) } })); // it can still be turned off
+        Assert.EndsWith("Vale un número de 10 a 100 de 10 en 10, no. Ahora 50.", Of("ris", sharp with { Driver = Off with { Ris = new(true, 50) } })); // it can still be turned off
 
         Assert.EndsWith("Vale un número de 20 a 120, no. Ahora 60.", Of("limite", Now));
         var generating = Now with { Helpers = [Helper.LosslessScaling] };
         Assert.EndsWith("Vale un número de 40 a 120, no. Ahora 60. De 20 a 39, solo si a la vez se quita lo que genera fotogramas.", Of("limite", generating));
         Assert.EndsWith("Vale un número de 20 a 120, no. Ahora 30.", Of("limite", generating.At(30))); // the player wanted it so
+    }
+
+    [Theory]
+    [InlineData("75", true, 80)] [InlineData("44", true, 40)] [InlineData("3", true, 10)] [InlineData("100", true, 100)] [InlineData("0", false, 50)] [InlineData("no", false, 50)]
+    public void The_sharpness_of_the_driver_goes_in_tens(string asked, bool on, int percent)
+    {
+        var now = Now with { Driver = Off with { Ris = new(!on, 50) } };
+        Assert.Equal(new Setting(on, percent), Read(now, ("ris", asked))!.Plan.Driver!.Ris);
     }
 
     [Fact]

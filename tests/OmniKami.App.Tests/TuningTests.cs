@@ -232,7 +232,7 @@ public class TuningTests
         s.Until(() => Quiet(s));
         Assert.Equal((Sharper, "Aplicar · Hablar · No"), (It(s).Text, Buttons(s)));
         Assert.Equal(["Te subo la nitidez y quito el desenfoque.", "No te cuesta FPS."], s.Handheld.Mouth.Said);
-        Assert.Contains("ris: nitidez del driver de AMD, en %. Vale un número de 0 a 100, no. Ahora no.", read);
+        Assert.Contains("ris: nitidez del driver de AMD, en %. Vale un número de 10 a 100 de 10 en 10, no. Ahora no.", read);
         s.Shot("tuning-proposal");
         Assert.False(s.Handheld.Amd.State.Ris!.Value.On);
 
