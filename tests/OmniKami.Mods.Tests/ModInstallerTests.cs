@@ -17,7 +17,7 @@ public class ModInstallerTests : InFolder
 
     private string Write(string path, string text)
     {
-        var full = Path.Combine(_root, path);
+        var full = Path.GetFullPath(path, _root); // as Windows would list it
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, text);
         return full;
