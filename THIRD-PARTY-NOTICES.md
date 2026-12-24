@@ -1,6 +1,6 @@
-# What OmniKami is made with
+# What SoraKami is made with
 
-`OmniKami.exe` carries inside the work of other people. This is what it is, who made it and what they ask for.
+`SoraKami.exe` carries inside the work of other people. This is what it is, who made it and what they ask for.
 
 ## With the MIT licence
 
@@ -162,8 +162,8 @@ PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 ## Typefaces
 
-Zen Dots, Chakra Petch, M PLUS 1 and DSEG, all with the SIL Open Font License 1.1. Who made them, and the licence, in [FONTS-LICENSE.txt](https://github.com/sivvis-coding/omnikami/blob/main/src/OmniKami.App/Assets/FONTS-LICENSE.txt).
+M PLUS 1, with the SIL Open Font License 1.1. Who made it, and the licence, in [FONTS-LICENSE.txt](https://github.com/sivvis-coding/omnikami/blob/main/src/SoraKami.App/Assets/FONTS-LICENSE.txt).
 
 ## Not inside, but downloaded if you ask for it
 
-[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, the model that writes down what you say, with the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence. OmniKami uses the [copy that Whisper.net keeps](https://huggingface.co/sandrohanea/whisper.net), made smaller and changed to the format of ggml.
+[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, the model that writes down what you say, with the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence. SoraKami uses the [copy that Whisper.net keeps](https://huggingface.co/sandrohanea/whisper.net), made smaller and changed to the format of ggml.

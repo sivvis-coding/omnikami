@@ -1,4 +1,4 @@
-# Opens the real program and closes it, which no unit test does. Usage: tools/smoke.ps1 path\to\OmniKami.exe
+# Opens the real program and closes it, which no unit test does. Usage: tools/smoke.ps1 path\to\SoraKami.exe
 param([Parameter(Mandatory)][string]$Exe)
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
@@ -19,7 +19,7 @@ function WaitWindow($p) {
 }
 
 $first = $null; $hidden = $null; $next = $null; $before = $null; $after = $null; $asked = $null; $demo = $null; $second = $null; $warned = $null
-$place = Join-Path ([IO.Path]::GetTempPath()) "omnikami smoke $PID"
+$place = Join-Path ([IO.Path]::GetTempPath()) "sorakami smoke $PID"
 $fake = Join-Path (Split-Path $Exe) 'dxgi.dll' # what a mod would leave there
 try {
     Set-Content $fake 'not a library'
@@ -59,9 +59,9 @@ try {
     $hidden.Kill(); $hidden.WaitForExit()
 
     # An update, from one copy to another. Only what is published is a single file that can be moved.
-    if (-not (Test-Path (Join-Path (Split-Path $Exe) 'OmniKami.dll'))) {
+    if (-not (Test-Path (Join-Path (Split-Path $Exe) 'SoraKami.dll'))) {
         [void](New-Item -ItemType Directory $place)
-        $program = Join-Path $place 'My OmniKami (1).exe'
+        $program = Join-Path $place 'My SoraKami (1).exe'
         Copy-Item $Exe $program; Copy-Item $Exe "$program.new"
         $before = Start-Process $program -PassThru
         WaitWindow $before

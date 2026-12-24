@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The microphone is Windows-only, but the module must build and be tested anywhere. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <!-- Only their libraries for Windows, inside the program: by themselves they would leave the ones of every system next to it. -->
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Whisper.net.Runtime.Parakeet" Version="1.9.6" ExcludeAssets="all" GeneratePathProperty="true" />
+    <EmbeddedResource Include="$(PkgWhisper_net_Runtime)/build/win-x64/*.dll" LogicalName="runtimes/win-x64/%(Filename)%(Extension)" Visible="false" />
+    <EmbeddedResource Include="$(PkgWhisper_net_Runtime_Parakeet)/build/win-x64/*.dll" LogicalName="runtimes/parakeet/win-x64/%(Filename)%(Extension)" Visible="false" />
+    <EmbeddedResource Include="Silero/silero-v6.2.0.bin" LogicalName="silero.bin" />
+    <InternalsVisibleTo Include="SoraKami.Voice.Tests" />
+    <ProjectReference Include="../SoraKami.Games/SoraKami.Games.csproj" />
+  </ItemGroup>
+</Project>

@@ -17,15 +17,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test
-      - run: dotnet publish src/OmniKami.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=$($env:GITHUB_REF_NAME.TrimStart("v")) -o out
-      - run: tools/smoke.ps1 out/OmniKami.exe
-      - run: (Get-FileHash out/OmniKami.exe -Algorithm SHA256).Hash + "  OmniKami.exe" | Out-File out/SHA256.txt -Encoding ascii
+      - run: dotnet publish src/SoraKami.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=$($env:GITHUB_REF_NAME.TrimStart("v")) -o out
+      - run: tools/smoke.ps1 out/SoraKami.exe
+      - run: (Get-FileHash out/SoraKami.exe -Algorithm SHA256).Hash + "  SoraKami.exe" | Out-File out/SHA256.txt -Encoding ascii
       - run: Copy-Item THIRD-PARTY-NOTICES.md out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app
           path: |
-            out/OmniKami.exe
+            out/SoraKami.exe
             out/SHA256.txt
             out/THIRD-PARTY-NOTICES.md
           if-no-files-found: error
@@ -39,7 +39,7 @@ jobs:
         with:
           name: app
           path: out
-      - run: gh release create "$GITHUB_REF_NAME" out/OmniKami.exe out/SHA256.txt out/THIRD-PARTY-NOTICES.md --prerelease --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" out/SoraKami.exe out/SHA256.txt out/THIRD-PARTY-NOTICES.md --prerelease --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

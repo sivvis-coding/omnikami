@@ -1,4 +1,6 @@
-<h1 align="center">OmniKami オムニカミ</h1>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-night.png"><img width="150" src="docs/images/logo.png" alt="A handheld with the ears of a cat, who looks at you from its screen"></picture></p>
+
+<h1 align="center">SoraKami</h1>
 
 <p align="center">Make your games run well, mod them and finish their trophies, without leaving the sofa.<br>
 For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
@@ -14,21 +16,21 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 
 Hold **View + Menu** for half a second and a panel slides over the right side of the game: how it runs, the limit, what to change, the trophy you are after with its guide, and somebody to ask. **B** takes you back to playing.
 
-It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time OmniKami waits by the clock. It can start with Windows if you ask it to, with a scheduled task so that it is also there in Xbox mode (**not confirmed on the handheld yet**), and it is light or dark as Windows is.
+It also answers to `Ctrl+Alt+Shift+O`, which Armoury Crate can put on one of the back buttons. The rest of the time SoraKami waits by the clock. It can start with Windows if you ask it to, with a scheduled task so that it is also there in Xbox mode (**not confirmed on the handheld yet**), and it is light or dark as Windows is.
 
 Games in *exclusive* full screen cannot be covered. Borderless works.
 
 ## What it does
 
-**性能 Performance.** Pick 30, 40, 60, any other number or no limit. OmniKami measures the frames while you play. If the game cannot hold your choice, it settles on one it can really keep, and climbs back when things improve. Tell it what bothers you, *it looks blurry* or *it stutters*, and it answers with what to change and why: the game's own settings, RIS, RSR, AFMF, OptiScaler or Lossless Scaling. What it can change itself is one button away.
+**Performance.** Pick 30, 40, 60, any other number or no limit. SoraKami measures the frames while you play. If the game cannot hold your choice, it settles on one it can really keep, and climbs back when things improve. Tell it what bothers you, *it looks blurry* or *it stutters*, and it answers with what to change and why: the game's own settings, RIS, RSR, AFMF, OptiScaler or Lossless Scaling. What it can change itself is one button away.
 
-**改造 Mods.** Download a mod from its page and OmniKami finds it, checks it and puts each file where the game looks for it. If it brings several versions, you pick one. Removing it leaves the game as it was. The ones you had put by hand are recognised too: you can take them out, and OmniKami keeps them in case you want them back. Those of Vortex are left to Vortex, unless it is not there any more. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
+**Mods.** Download a mod from its page and SoraKami finds it, checks it and puts each file where the game looks for it. If it brings several versions, you pick one. Removing it leaves the game as it was. The ones you had put by hand are recognised too: you can take them out, and SoraKami keeps them in case you want them back. Those of Vortex are left to Vortex, unless it is not there any more. It never runs anything that comes inside a mod, and refuses to touch games with anti-cheat.
 
-**実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
+**Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 
-**声 Say it.** *Ponlo a cuarenta. Va a tirones. Se ve borroso. Déjalo como estaba.* The widget understands those by itself, with the game behind and nobody else listening. A limit goes on at once if the driver is enough for it. For the rest it shows one idea at a time, what would change and why, and nothing happens until you press the button: the driver changes there and then, and the game's own settings when you close it. Open the panel again after a few minutes of play, the next time if it was a setting of the game, and it shows how it ran before and after and offers to take the change back. When it cannot know, as if you have unplugged the charger in between, it says that instead.
+**Say it.** *Ponlo a cuarenta. Va a tirones. Se ve borroso. Déjalo como estaba.* The widget understands those by itself, with the game behind and nobody else listening. A limit goes on at once if the driver is enough for it. For the rest it shows one idea at a time, what would change and why, and nothing happens until you press the button: the driver changes there and then, and the game's own settings when you close it. Open the panel again after a few minutes of play, the next time if it was a setting of the game, and it shows how it ran before and after and offers to take the change back. When it cannot know, as if you have unplugged the charger in between, it says that instead.
 
-**報告 Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. Your account, your folders, mail addresses and keys are taken out, and nothing is published that you have not read. Do read it: only you know what else says who you are.
+**Say what fails.** Press **Y** in the widget and tell it. When you go quiet it writes your words down, with what the game and the machine were doing at that moment, and gives you the game back. The list is waiting when you finish playing: correct them, put two together, and publish as issues here the ones you want. Your account, your folders, mail addresses and keys are taken out, and nothing is published that you have not read. Do read it: only you know what else says who you are.
 
 | | | |
 |---|---|---|
@@ -47,18 +49,20 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 
 ## What leaves your machine
 
-- **What you publish**, once you have read it and said yes. It goes with your own GitHub account, through the [GitHub CLI](https://cli.github.com); OmniKami never sees your key.
+- **What you publish**, once you have read it and said yes. It goes with your own GitHub account, through the [GitHub CLI](https://cli.github.com); SoraKami never sees your key.
 - **Never your voice.** It is turned into words here, on the processor, and the sound is not kept. The microphone is open only while the screen says so.
-- **What you look for on Nexus Mods**, with the game, your own key there and the version of OmniKami. This is being tried out: unless you have put that key there by hand it is not on the screen, and nothing is sent.
-- Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech. Every few hours, while its window is open, it asks GitHub whether there is a newer OmniKami.
+- **What you look for on Nexus Mods**, with the game, your own key there and the version of SoraKami. This is being tried out: unless you have put that key there by hand it is not on the screen, and nothing is sent.
+- Without saying who you are, it asks Steam for the trophy list and for the picture of a game when Steam has not saved it here. The first time you want to talk, and if you agree, it downloads the 340 MB file that understands speech. Every few hours, while its window is open, it asks GitHub whether there is a newer SoraKami.
 
 ## Try it
 
-Download `OmniKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases) and put it in a folder of its own: beside the files of a mod it does not start, because they would get into it too. Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `OmniKami.exe --demo`.
+Download `SoraKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases) and put it in a folder of its own: beside the files of a mod it does not start, because they would get into it too. Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `SoraKami.exe --demo`.
+
+The early versions on that page come from the branch [`next`](https://github.com/sivvis-coding/omnikami/tree/next). They also let you ask Claude, with your own account and only if you turn it on. [Its README](https://github.com/sivvis-coding/omnikami/blob/next/README.md#what-leaves-your-machine) tells what is sent then.
 
 That is only the first time. When there is a newer version it says so on its first screen, and **Actualizar** does the rest: downloads it, checks that it has arrived whole and that it starts on your machine, closes and comes back as the new one. If anything fails, you keep the one you had.
 
-To measure, Windows asks for a permission once. OmniKami explains it and adds your user to the *Performance Log Users* group. You have to sign out and in again afterwards.
+To measure, Windows asks for a permission once. SoraKami explains it and adds your user to the *Performance Log Users* group. You have to sign out and in again afterwards.
 
 ## Build
 
@@ -66,7 +70,7 @@ Needs the .NET 10 SDK.
 
 ```
 dotnet test
-dotnet run --project src/OmniKami.App -- --demo
+dotnet run --project src/SoraKami.App -- --demo
 ```
 
 It is a modular monolith: one program made of modules that cannot reach into each other, and tests that make sure of it. [`AGENTS.md`](AGENTS.md) is the map.
@@ -77,6 +81,6 @@ Anybody can. Adding a game is the easiest way in, and it needs no code: [`CONTRI
 
 ## Thanks
 
-[PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [Silero](https://github.com/snakers4/silero-vad) understand speech, thanks to [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [Whisper.net](https://github.com/sandrohanea/whisper.net). Typefaces: Zen Dots, Chakra Petch, M PLUS 1 and DSEG. All of it, with its licences, in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+[PresentMon](https://github.com/GameTechDev/PresentMon) measures the frames, [Avalonia](https://avaloniaui.net) draws the screens and [SharpCompress](https://github.com/adamhathcock/sharpcompress) opens the mods. NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [Silero](https://github.com/snakers4/silero-vad) understand speech, thanks to [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [Whisper.net](https://github.com/sandrohanea/whisper.net). The typeface for machines without that of Windows is M PLUS 1. And the cat is Sora, who lives with the author. All of it, with its licences, in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
 A personal project, not related to any other product called Omni, nor to ASUS, AMD, Valve or any game studio. [MIT](LICENSE) licensed.

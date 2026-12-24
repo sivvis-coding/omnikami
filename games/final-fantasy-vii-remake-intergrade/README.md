@@ -16,15 +16,15 @@
 
 ## Good to know
 
-- **There is no `settings`.** The game keeps its options in that binary file, which OmniKami cannot change. It does not read `Engine.ini` without FFVIIHook. All the recipes send the player to the menu, to Steam or to a mod.
+- **There is no `settings`.** The game keeps its options in that binary file, which SoraKami cannot change. It does not read `Engine.ini` without FFVIIHook. All the recipes send the player to the menu, to Steam or to a mod.
 - **Two programs.** `ff7remake.exe`, without the underscore, only starts the other one on Steam.
 - The menu has few options: window mode, resolution, textures (high or low), shadows (high or low), 30, 60, 90 or 120 FPS, characters displayed and HDR. It has no FSR, and TAA is always on.
 - Dynamic resolution has no switch, but it stops with the limit at 90 or 120. That is why it is not in `alwaysHas`.
 - **Luma on Nexus is not the one on GitHub.** The [GitHub build](https://github.com/Filoppi/Luma-Framework/releases) needs ReShade and DirectX 11. The one on Nexus needs neither since version 3.
 - Luma's page says that mods that change the game's settings "may conflict" with it. It is a warning in `risk`, not a `conflictsWith`, which would stop the player from installing both.
 - **Mods left out:**
-  - [Stupidly Simple Optimizer](https://www.nexusmods.com/finalfantasy7remake/mods/2054): it brings two files, `Z_Beta_4_P.pak` and `Z_Beta_4_Alt_P.pak`, and its author does not say whether both are meant to be there. OmniKami would install both.
-  - [FFVIIHook](https://www.nexusmods.com/finalfantasy7remake/mods/74): by itself it improves nothing, and its `Engine.ini` goes in Documents, where OmniKami cannot install it. The same goes for the mods that are only an `Engine.ini`.
+  - [Stupidly Simple Optimizer](https://www.nexusmods.com/finalfantasy7remake/mods/2054): it brings two files, `Z_Beta_4_P.pak` and `Z_Beta_4_Alt_P.pak`, and its author does not say whether both are meant to be there. SoraKami would install both.
+  - [FFVIIHook](https://www.nexusmods.com/finalfantasy7remake/mods/74): by itself it improves nothing, and its `Engine.ini` goes in Documents, where SoraKami cannot install it. The same goes for the mods that are only an `Engine.ini`.
   - [Async Shader Compile](https://www.nexusmods.com/finalfantasy7remake/mods/2130): it is only a `d3d12.dll`, a name that many mods use.
   - [FF7RemakeFix](https://codeberg.org/Lyall/FF7RemakeFix): for ultrawide screens.
   - [Materia](https://github.com/EeK9X/Materia): a program of its own.

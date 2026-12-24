@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Keeps the builder's own folders out of the published files. -->
-    <PathMap>$(MSBuildThisFileDirectory)=/omnikami/</PathMap>
+    <PathMap>$(MSBuildThisFileDirectory)=/sorakami/</PathMap>
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>

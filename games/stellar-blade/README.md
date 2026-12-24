@@ -23,12 +23,12 @@
 
 - **The names in the file are not the ones in the menu.** Shadows have five levels in both, so `LOW` should be "very low" and `EXTENSION1` "very high". What each FSR level means is not known, so the recipes send the player to the menu for that.
 - FSR can be turned off, and its sharpness goes down to 0. That is why there is no `alwaysHas`.
-- Since patch 1.3.0, frame generation with FSR needs a restart of the game. [Patch 1.3.1](https://store.steampowered.com/news/app/3489700/view/1807966710805307) fixed it on some handhelds. RPG Site and Shacknews advise against it because of the input lag, and OmniKami only offers it from 40 real FPS.
+- Since patch 1.3.0, frame generation with FSR needs a restart of the game. [Patch 1.3.1](https://store.steampowered.com/news/app/3489700/view/1807966710805307) fixed it on some handhelds. RPG Site and Shacknews advise against it because of the input lag, and SoraKami only offers it from 40 real FPS.
 - Motion blur has no key in the file. Textures have two, one for characters and one for the environment, and V-Sync has two that do not always agree, so none of them is mapped.
 - Shacknews saw crashes on ROG Ally after putting the console to sleep with the game open.
 - The file has a key for XeSS, but the menu does not offer it.
 - Some pages place the settings in `Config/Windows` or in Documents. All the real files come from `WindowsNoEditor`.
-- **Two kinds of stutter mods are left out.** Those that only change `Engine.ini`, such as [Ultimate Engine Tweaks](https://www.nexusmods.com/stellarblade/mods/1), go in the settings folder, where OmniKami cannot install or remove them. [This one](https://github.com/Simon3Sarkis/stellar-blade-traversal-stutter-fix) also leaves changes there. It was three weeks old, takes over 1 GB of memory, and had only been measured on one PC, with an RTX 4090.
+- **Two kinds of stutter mods are left out.** Those that only change `Engine.ini`, such as [Ultimate Engine Tweaks](https://www.nexusmods.com/stellarblade/mods/1), go in the settings folder, where SoraKami cannot install or remove them. [This one](https://github.com/Simon3Sarkis/stellar-blade-traversal-stutter-fix) also leaves changes there. It was three weeks old, takes over 1 GB of memory, and had only been measured on one PC, with an RTX 4090.
 - The game uses Denuvo Anti-Tamper, which is copy protection, not anti-cheat.
 - The Epic version exists. The Vortex extension treats it like the Steam one, with the same program and settings folder.
 - «Reflex Boost» and «Focus Boost» are in English in the trophies because no source with their Spanish names was found.

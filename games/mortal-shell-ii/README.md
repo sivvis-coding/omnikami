@@ -21,7 +21,7 @@
 - Frame generation only starts after loading the game again, since the 29 August patch. Since 25 September there is a low latency option that uses Anti-Lag 2 on AMD.
 - **No mods are included.**
   - OptiScaler: [its wiki](https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List) lists the game as working, but the game already has its own FSR 4, and no source shows what it would improve on this handheld.
-  - [Ultimate Engine Tweaks](https://www.gamepressure.com/download/mortal-shell-2-ultimate-engine-tweaks-anti-stutters-more-perform/ze15800) only changes `Engine.ini`, in the settings folder, where OmniKami cannot install or remove it.
+  - [Ultimate Engine Tweaks](https://www.gamepressure.com/download/mortal-shell-2-ultimate-engine-tweaks-anti-stutters-more-perform/ze15800) only changes `Engine.ini`, in the settings folder, where SoraKami cannot install or remove it.
   - [Ultra+](https://theultraplace.com/games/mortalshell2/) is mostly for raising the graphics and needs two other tools.
 - **Four trophies are marked as missable**, the same ones as PowerPyx. "Mid Summer?" and "No, You Still Can't Win" are in the prologue, which New Game+ skips. "Peter's Perfect Parry" and "Baghead" can be tried again in New Game+.
 - "Feed Me" and "Ascension" have no `missable`: [Game8](https://game8.co/games/Mortal-Shell-2/archives/615538) lists them, or their characters, as easy to miss, and PowerPyx does not. They can be done until the player starts New Game+.

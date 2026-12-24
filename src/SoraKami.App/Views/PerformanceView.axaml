@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.PerformanceView" x:DataType="m:PerformanceModel">
+  <ScrollViewer>
+    <StackPanel Spacing="18" Margin="30,18,30,20">
+      <Border Classes="card notice" IsVisible="{Binding AskPermission}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding PermissionText}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="main" Content="Dar permiso" Command="{Binding GrantCommand}" IsVisible="{Binding CanGrant}" Margin="18,0,0,0" />
+        </Grid>
+      </Border>
+      <v:Tiles Least="420" Gap="28" Most="2">
+        <StackPanel Spacing="14">
+          <v:FpsPanel />
+          <TextBlock Classes="note" Text="Con el automático, si el juego no aguanta lo que has elegido bajo a 40 o a 30 para que vaya estable, y vuelvo a subir cuando pueda." />
+        </StackPanel>
+        <StackPanel Spacing="14">
+          <TextBlock Classes="title" Text="¿Qué le notas?" />
+          <WrapPanel ItemSpacing="12" LineSpacing="12">
+            <Button Content="Se ve borroso" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
+            <Button Content="Va a tirones" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
+            <Button Content="Deshacer todo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+          </WrapPanel>
+          <TextBlock Text="Nada que recomendar por ahora. Dime qué le notas, o juega un rato." IsVisible="{Binding NothingToAdvise}" />
+          <ItemsControl ItemsSource="{Binding Advice}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="14" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="m:AdviceCard">
+                <Border Classes="card">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="title" Text="{Binding Title}" /><TextBlock Text="{Binding Why}" />
+                    <TextBlock Classes="note" Text="{Binding Changes}" IsVisible="{Binding Changes, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="note" Text="{Binding Trust}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="main" Content="{Binding Action}" IsVisible="{Binding HasAction}" Command="{Binding ActCommand}" Margin="14,4,0,0" MinWidth="120" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </v:Tiles>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

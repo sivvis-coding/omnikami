@@ -16,9 +16,9 @@
 ## Good to know
 
 - **Do not map quality levels, V-Sync or the frame rate limit.** They are in the file (`sg.*Quality`, `bUseVSync`, `FrameRateLimit`), but in the Game-Setting-Aligner-Agent test the game overwrote them when it started with the ones in `SharedGameUserSettings.sav`, a binary file. That is why the recipes explain what to change in the menu instead of changing it.
-- Motion blur, film grain, chromatic aberration and vignette are packed inside one long `SettingsData=(...)` value, which OmniKami cannot edit.
+- Motion blur, film grain, chromatic aberration and vignette are packed inside one long `SettingsData=(...)` value, which SoraKami cannot edit.
 - The Xbox app version has another program (`SandFall-WinGDK-Shipping.exe`) and another settings folder (`Config/WinGDK`). Both are covered, but the options were only seen in files from the Steam one.
-- The game always sharpens the image, and has no option for it. That is why `alwaysHas` includes it, and OmniKami does not add RIS on top. ClairObscurFix can lower it.
+- The game always sharpens the image, and has no option for it. That is why `alwaysHas` includes it, and SoraKami does not add RIS on top. ClairObscurFix can lower it.
 - In 1.5.6 some PCs crash when entering the Reacher or leaving the Manor. Until it is fixed, the studio recommends any Global Illumination below Epic.
 - OptiScaler is not included: [its wiki](https://github.com/optiscaler/OptiScaler/wiki/Clair-Obscur-Expedition-33) reports flickering and black cutscenes with FSR 4, and the game has had its own FSR 4 since 1.5.0.
 - [COExp33](https://github.com/ru-bem/COExp33-The-Definitive-Performance-Mod) is not included: it goes in the settings folder, not in the game's, and its author expects little gain on AMD.

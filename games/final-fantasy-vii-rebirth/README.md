@@ -19,7 +19,7 @@
 ## Good to know
 
 - **Why no settings are mapped.** There is a `GameUserSettings.ini` in `Documents/My Games/FINAL FANTASY VII REBIRTH/Saved/Config/WindowsNoEditor`, but the options of the menu seem to live in a binary file, `ff7rebirthdevice.sav`, next to the saved games. [This tool](https://github.com/Yelodress/LukeRossCleaner/blob/HEAD/LRCleaner.bat) deletes that file to reset the display settings. So every step sends the player to the menu.
-- **Why `alwaysHas` has the upscaler.** All the presets scale the image by default, and OmniKami cannot read whether the player has turned it off. This stops it from recommending RSR on top. With minimum and maximum at 100 % nothing is scaled.
+- **Why `alwaysHas` has the upscaler.** All the presets scale the image by default, and SoraKami cannot read whether the player has turned it off. This stops it from recommending RSR on top. With minimum and maximum at 100 % nothing is scaled.
 - **Two sources disagree about the dynamic resolution.** PC Gamer asks for equal values; RPG Site got rid of much of the stutter on a ROG Ally with 50 to 100 %. The first goes first because it also looks sharper.
 - Before 1.005 the menu had only TAA, TAAU and DLSS. Older guides that say there is no FSR are out of date.
 - Motion blur and depth of field [cannot be turned off](https://steamcommunity.com/app/2909400/discussions/0/597390757221949743) in the menu.
@@ -29,9 +29,9 @@
 - Tifa's Omnistrike has no name in the trophies, because no source ties it to its Spanish one. «Técnica secreta» is Unbridled Strength, from what EliteGuías [says that it does](https://www.eliteguias.com/guias/f/ff7re/final-fantasy-vii-rebirth_abece-combate.php).
 - The game [does not use Denuvo](https://opencritic.com/news/10845/final-fantasy-7-rebirth-has-been-cracked-on-pc-torrents-swirling), which is copy protection, not anti-cheat.
 - **Mods left out:**
-  - [Glidepath](https://github.com/Simon3Sarkis/glidepath): the most promising one against stutter, and it lists this game as tested. But its download brings a program and the files of many games, which OmniKami cannot sort out. It is also weeks old, sets aside up to 1 GB of video memory, and was tested on a card with 24 GB.
+  - [Glidepath](https://github.com/Simon3Sarkis/glidepath): the most promising one against stutter, and it lists this game as tested. But its download brings a program and the files of many games, which SoraKami cannot sort out. It is also weeks old, sets aside up to 1 GB of video memory, and was tested on a card with 24 GB.
   - [OptiScaler](https://github.com/optiscaler/OptiScaler/wiki/FINAL-FANTASY-VII-REBIRTH): the game already has FSR. Its own page warns of stutter and crashes when it pretends to be an NVIDIA card, and asks for a change by hand since 1.004.
-  - FFVIIHook, Ultimate Engine Tweaks and Fantasy Optimizer: they are on Nexus, so their pages could not be read. The second one is an `Engine.ini` that goes in Documents, where OmniKami cannot install it.
+  - FFVIIHook, Ultimate Engine Tweaks and Fantasy Optimizer: they are on Nexus, so their pages could not be read. The second one is an `Engine.ini` that goes in Documents, where SoraKami cannot install it.
 
 ## Still to be confirmed
 

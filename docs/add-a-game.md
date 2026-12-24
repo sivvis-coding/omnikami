@@ -7,7 +7,7 @@ You need the .NET 10 SDK and a copy of this repository.
 ## 1. Create the folder
 
 ```
-dotnet run --project tools/OmniKami.Cli -- new-game 3681010
+dotnet run --project tools/SoraKami.Cli -- new-game 3681010
 ```
 
 The number is in the store address: `store.steampowered.com/app/3681010`. This writes the name and the list of trophies, and `steam-trophies.txt` with what each one asks for in English and Spanish, which is only for you. For a game that is not on Steam, copy the shape below by hand and leave `steamAppId` and `trophies.json` out.
@@ -50,13 +50,13 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
 - **Common names** (`renderScale`, `shadows`, `upscaler`…) are the ones listed in [`schemas/game.schema.json`](../schemas/game.schema.json), each with its meaning. Map only those the game has.
 - **Values** go exactly as the game writes them in its file, from lowest to highest, always as text. The player reads the usual words in Spanish (`LOW`, `MEDIUM`, `VERY_HIGH`…, also after a prefix that all of them share) and any other as it is.
 - **`off`** is the value that turns an option off, and the player reads "no": write it whenever there is one. **`on`** is the one that turns it on, or the best of them.
-- OmniKami only changes keys that already exist in the player's file. It never adds new ones.
+- SoraKami only changes keys that already exist in the player's file. It never adds new ones.
 - **Keys** in an INI are `Section/Key`, and the last slash separates them: `/Script/MyGame.MySettings/bUseVSync` is right. Values packed inside another one, like `(bBlur=False,Grain=0)`, cannot be reached: explain those in a recipe instead.
 - `%GAME%` is the folder of the exe. `..` is not allowed, nor are empty folder names or ones that end in a dot or a space.
 - **Values** can only have letters, digits, spaces and `. _ + -`, because they are written into the file as they are. The app shows the player which file each piece of advice changes.
 - Leave out what you do not know. `null` is refused.
 - **Other stores:** if the Xbox app or Epic version has another program or another settings file, list it in `otherVersions`. Unreal games from the Xbox app usually end in `-WinGDK-Shipping.exe` and keep their settings in `Config/WinGDK`.
-- **What cannot be turned off** goes in `alwaysHas`. A game that always scales or always sharpens its image needs `["upscaler"]` or `["sharpness"]` there, so that OmniKami does not do it twice.
+- **What cannot be turned off** goes in `alwaysHas`. A game that always scales or always sharpens its image needs `["upscaler"]` or `["sharpness"]` there, so that SoraKami does not do it twice.
 - **Recipes** are ordered: put first what helps most and costs least. A step can set options (`set`), point to a mod (`mod`) or just explain (neither of them).
 - `tested` stays out until somebody confirms it on the ROG Xbox Ally X.
 
@@ -70,7 +70,7 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
 
 ## 3. Add mods, if there are good ones (`mods.json`)
 
-Only mods that improve performance or image, from the author's own page. OmniKami does not download them: it opens the page and installs what the player downloads.
+Only mods that improve performance or image, from the author's own page. SoraKami does not download them: it opens the page and installs what the player downloads.
 
 ```jsonc
 {
@@ -115,12 +115,12 @@ Where each thing comes from, and what is still to be confirmed.
 ## 6. Check it
 
 ```
-dotnet run --project tools/OmniKami.Cli -- check-game my-game
+dotnet run --project tools/SoraKami.Cli -- check-game my-game
 ```
 
 Each error says the file, the field and how to fix it. When it shows a ✓, open a pull request: GitHub runs the same check.
 
-To see it in the app without building it, copy the folder to `%LOCALAPPDATA%\OmniKami\games\`.
+To see it in the app without building it, copy the folder to `%LOCALAPPDATA%\SoraKami\games\`.
 
 ## If you are an AI assistant
 

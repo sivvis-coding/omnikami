@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>sorakami</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/SoraKami.Trophies/SoraKami.Trophies.csproj" />
+    <ProjectReference Include="../../src/SoraKami.Windows/SoraKami.Windows.csproj" />
+  </ItemGroup>
+</Project>
