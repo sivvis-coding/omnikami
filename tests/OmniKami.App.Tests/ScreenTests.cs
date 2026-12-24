@@ -303,6 +303,39 @@ public class ScreenTests
         for (int i = 0; i < 200 && s.Game.Mods.Busy; i++) { Thread.Sleep(5); s.Settle(); }
     }
 
+    [AvaloniaTheory, InlineData(false), InlineData(true)]
+    public async Task A_mod_goes_out_of_the_game_that_it_is_in(bool demo)
+    {
+        using var s = new Stage();
+        s.StartGame("Full");
+        s.CloseGame();
+        s.Download("better-1.zip", "better.dll");
+        s.Show();
+        s.Press(Pad.A, Pad.RB);
+        var file = Path.Combine(s.GameFolder, "bin", "better.dll");
+        await s.Game.Mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(file));
+        s.Window!.Close();
+        if (demo) // the last thing open is a demo, with a program called the same
+        {
+            var other = Path.Combine(s.Root, "steam", "Full Demo", "Full.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+            File.WriteAllText(other, "");
+            s.Handheld.Running.Add(new(9, other, 1, true, true));
+            s.Hub.Tick();
+            s.CloseGame();
+        }
+        else // Steam was writing its files when OmniKami started, or the disk of the game was not in
+        {
+            s.Handheld.Library.Clear();
+            s.Hub.Reload();
+        }
+        s.Show();
+        s.Press(Pad.A, Pad.RB);
+        await s.Game.Mods.Recommended.Single().RemoveCommand.ExecuteAsync(null);
+        Assert.Equal((false, "Better quitado. El juego está como antes."), (File.Exists(file), s.Main.Toast));
+    }
+
     [AvaloniaFact]
     public async Task Why_it_cannot_be_installed_is_not_covered_by_another_message()
     {

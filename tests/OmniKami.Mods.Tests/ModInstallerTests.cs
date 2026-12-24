@@ -111,10 +111,38 @@ public class ModInstallerTests
     }
 
     [Theory]
+    [InlineData(true, true, "game/data")]
+    [InlineData(true, false, "game/data")] // the disk was not there, or Steam was writing its files, when OmniKami started
+    [InlineData(false, true, "game/data")]
+    [InlineData(true, false, "game")] // and the last thing open was another program of the game
+    [InlineData(false, false, "game")]
+    [InlineData(true, true, "demo")] // with a program called the same
+    [InlineData(false, false, "demo")]
+    public void It_goes_out_of_where_it_went_in_whatever_is_known_today(bool then, bool today, string open)
+    {
+        ModInstaller From(string folder, bool known) => new(Path.Combine(_root, folder), Path.Combine(_root, "store"), root: known ? Game : null);
+        Write("demo/Game.exe", "demo");
+        var before = Snapshot();
+        Write("m/a.bin", "mod");
+        Write("m/fix.dll", "mod");
+        foreach (var byHand in new[] { false, true })
+        {
+            var mod = From("game/data", then).Install("X", Unpacked("m"));
+            if (open == "game/data") Assert.Contains("Choca con «X»", Assert.Throws<ModException>(() => From(open, today).Install("Y", Unpacked("m"))).Message);
+            if (byHand) foreach (var file in new[] { "a.bin", "fix.dll" }) File.Delete(Path.Combine(Game, "data", file));
+            Assert.Empty(From(open, today).Uninstall(mod.Id));
+            Assert.Equal(before, Snapshot());
+            Assert.Single(Directory.GetFileSystemEntries(Path.Combine(_root, "demo")));
+        }
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("bin")]
     public void One_that_does_not_say_where_it_went_in_is_looked_for(string folder)
     {
+        Write("game/a/fix.ini", "of the game, with the same name");
+        Write("game/a/fix/a.dll", "of the game, with the same name");
         var before = Snapshot();
         Write("m/fix/a.dll", "mod");
         Write("m/fix.ini", "mod");
@@ -142,7 +170,7 @@ public class ModInstallerTests
     {
         var before = Snapshot();
         Write("m/fix.dll", "mod");
-        Assert.Equal(".", new ModInstaller(Game, Path.Combine(_root, "store"), root: Path.Combine(_root, "elsewhere")).Install("X", Unpacked("m")).Folder);
+        Assert.Null(new ModInstaller(Game, Path.Combine(_root, "store"), root: Path.Combine(_root, "elsewhere")).Install("X", Unpacked("m")).Way);
         Assert.Empty(_mods.Uninstall(_mods.Installed().Single().Id));
         Assert.Equal(before, Snapshot());
     }
@@ -156,18 +184,6 @@ public class ModInstallerTests
         File.Delete(Path.Combine(Game, "fix.dll"));
         Assert.Empty(_mods.Uninstall(mod.Id));
         Assert.Empty(_mods.Installed());
-    }
-
-    [Theory]
-    [InlineData("..")]
-    [InlineData("data/../../fuera")]
-    [InlineData("/etc")]
-    public void A_record_that_points_outside_the_game_is_damaged(string folder)
-    {
-        Write("m/fix.dll", "mod");
-        var mod = _mods.Install("X", Unpacked("m"));
-        SafeFile.Write(Path.Combine(_root, "store", mod.Id, "mod.json"), mod with { Folder = folder });
-        Assert.Equal((0, 1), (_mods.Installed().Count, _mods.Damaged));
     }
 
     [Fact]
