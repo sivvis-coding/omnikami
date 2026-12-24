@@ -79,6 +79,31 @@ public class WatchTests
     }
 
     [AvaloniaFact]
+    public void The_program_of_a_game_with_a_folder_is_known_at_once()
+    {
+        using var s = new Stage();
+        s.StartGame("Full");
+        Assert.EndsWith("Full.exe", s.Hub.Saved("full").ExePath); // its settings may be in another place for another program
+    }
+
+    [AvaloniaFact]
+    public void The_time_in_front_is_counted_for_each_program()
+    {
+        using var s = new Stage();
+        var real = Path.Combine(s.Root, "steam", "Plain", "real.exe");
+        string Known() => Path.GetFileName(s.Hub.Saved(s.Hub.Games.First(g => g.Profile.Name == "Plain").Profile.Id).ExePath!);
+        void Look(int times) { for (int i = 0; i < times; i++) s.Hub.Tick(); }
+        s.StartGame("Plain", 5);
+        Look(20);
+        File.WriteAllText(real, "");
+        s.Handheld.Running.Add(new(6, real, 1, true, true));
+        Look(15);
+        Assert.Equal("Plain.exe", Known()); // a minute between the two is a minute of neither
+        Look(20);
+        Assert.Equal("real.exe", Known());
+    }
+
+    [AvaloniaFact]
     public void Mods_go_beside_the_program_that_is_played_and_come_out_of_where_they_went_in()
     {
         using var s = new Stage();
