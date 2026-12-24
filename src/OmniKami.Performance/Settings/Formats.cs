@@ -143,7 +143,7 @@ internal sealed class JsonSettings : ISettingsFormat
                     v => kind == JsonTokenType.String ? JsonSerializer.Serialize(v) : v);
             }
         }
-        catch (JsonException e) { throw new FormatException(e.Message, e); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { throw new FormatException(e.Message, e); } // the second one, for half a character
         return null;
     }
 }

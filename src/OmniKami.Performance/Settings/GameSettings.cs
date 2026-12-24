@@ -52,7 +52,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         var missing = changes.Keys.Where(o => file.Options.GetValueOrDefault(o) is not { } map || Find(text, map.Key) is null).ToArray();
         foreach (var (option, value) in changes.Where(c => !missing.Contains(c.Key)))
             if (!file.Options[option].Allows(value) && earlier?.Before.GetValueOrDefault(option) != value) // what it had can always go back, whether the folder knows that value or not
-                throw new SettingsException($"No sé poner «{value}» en este juego. Cámbialo en su propio menú.");
+                throw Cannot(value);
         if (missing.Length == changes.Count) return missing;
 
         var undo = earlier is not null ? earlier with { Mixed = earlier.Mixed || Hash(bytes) != earlier.HashAfter } : new(bytes, "", [], []);
@@ -63,6 +63,7 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
             if (!undo.After.TryGetValue(option, out var ours) || spot.Value != ours) undo.Before[option] = spot.Value;
             undo.After[option] = value;
             text = Replace(text, spot, value);
+            if (!Says(text, file.Options[option].Key, value)) throw Cannot(value);
         }
         if (undo.After.All(a => undo.Before[a.Key] == a.Value || file.WithEveryChange?.GetValueOrDefault(a.Key) == a.Value)) // nothing is left of what had changed, only what came along
         {
@@ -101,6 +102,15 @@ public sealed class GameSettings(SettingsFile file, string path, string store, F
         if (!Exists) throw new SettingsException("El juego aún no ha creado sus ajustes. Ábrelo una vez y ciérralo.");
         if (gameIsOpen()) throw new SettingsException("Cierra el juego primero: al salir borraría estos cambios.");
         if (new FileInfo(path).IsReadOnly) throw new SettingsException("El fichero de ajustes está protegido como «solo lectura».");
+    }
+
+    private static SettingsException Cannot(string value) => new($"No sé poner «{value}» en este juego. Cámbialo en su propio menú.");
+
+    // This version of the game may write numbers where the folder has words, and then it could not read its own file.
+    private bool Says(string text, string key, string value)
+    {
+        try { return _format.Find(text, key)?.Value == value; }
+        catch (FormatException) { return false; }
     }
 
     private Spot? Find(string text, string key)

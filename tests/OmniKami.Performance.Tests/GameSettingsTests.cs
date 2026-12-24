@@ -130,6 +130,20 @@ public class GameSettingsTests
         Assert.Equal((Xml, false), (File.ReadAllText(File_), s.CanRestore));
     }
 
+    [Theory] // the folder has the words of another version of the game
+    [InlineData("2")] [InlineData("null")] [InlineData("true")]
+    public void The_game_can_always_read_its_file_afterwards(string now)
+    {
+        var text = Json.Replace("\"HIGH\"", now);
+        var s = Make(SettingsFormat.Json, text);
+        Assert.Contains("«LIGHT»", Assert.Throws<SettingsException>(() => s.Apply(Set("LIGHT", "60"))).Message);
+        Assert.Equal((text, false), (File.ReadAllText(File_), s.CanRestore));
+    }
+
+    [Fact]
+    public void A_file_with_half_a_character_is_damaged() =>
+        Assert.Contains("dañado", Assert.Throws<SettingsException>(() => Make(SettingsFormat.Json, Json.Replace("\"HIGH\"", "\"\\ud800\"")).Read()).Message);
+
     [Fact]
     public void Refuses_values_the_game_does_not_accept()
     {
