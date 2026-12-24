@@ -44,6 +44,13 @@ public class ShelfTests : InFolder
     }
 
     [Fact]
+    public void Two_at_the_same_moment_do_not_share_a_folder()
+    {
+        for (int i = 0; i < 200; i++) Assert.False(Directory.CreateDirectory(Path.Combine(Store, Shelf.NewId(Store))).EnumerateFiles().Any());
+        Assert.Equal(200, Directory.GetDirectories(Store).Length);
+    }
+
+    [Fact]
     public void It_really_works_between_disks() // the machine that checks every change has the temporary files in C: and the code in D:
     {
         var store = Path.Combine(AppContext.BaseDirectory, Path.GetRandomFileName());

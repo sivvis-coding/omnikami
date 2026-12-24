@@ -32,6 +32,13 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
     public IReadOnlyList<AwayMod> All() => !Directory.Exists(_store) ? [] :
         [.. Directory.GetDirectories(_store).Select(Read).Where(m => m.Files.Count > 0).OrderByDescending(m => m.Taken)];
 
+    /// <summary>A name that no folder in there has: what is of two mods cannot be together.</summary>
+    internal static string NewId(string store)
+    {
+        for (var now = DateTimeOffset.UtcNow; ; now = now.AddMilliseconds(1))
+            if ($"{now:yyyyMMddHHmmssfff}" is var id && !Directory.Exists(Path.Combine(store, id))) return id;
+    }
+
     private static string Record(string dir) => Path.Combine(dir, "away.json");
     private static string Kept(string dir) => Path.Combine(dir, "files");
     // Half a file is not one: the whole one is still in the game.
@@ -48,7 +55,7 @@ internal sealed class Shelf(string store, string top, bool ofSteam)
     /// <exception cref="ModException">The game is as it was, unless it says something else.</exception>
     public void Take(string name, string? modId, IReadOnlyList<string> files)
     {
-        var mod = new AwayMod($"{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}", name, DateTimeOffset.Now, modId, _top, ofSteam, Complete: false);
+        var mod = new AwayMod(NewId(_store), name, DateTimeOffset.Now, modId, _top, ofSteam, Complete: false);
         var dir = Path.Combine(_store, mod.Id);
         foreach (var f in files) Folders.NotThroughLinks(Path.Combine(_top, f), _top);
         SafeFile.Write(Record(dir), mod);

@@ -167,7 +167,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     }
 
     /// <summary>Where it is. Some games have several programs, and there are games twice on the same disk: the one open last says nothing.</summary>
-    private string At(InstalledMod mod) => Recorded(mod) ?? Places.Levels.FirstOrDefault(f => IsIn(f, mod)) ?? mod.Folder ?? _game;
+    private string At(InstalledMod mod) => Recorded(mod) ?? (Likely(mod) is var at && (mod.Folder is null || IsIn(at, mod)) ? at : mod.Folder);
 
     /// <summary>Where it was written down that it is, or null if there is nothing there any more.</summary>
     private string? Recorded(InstalledMod mod)
@@ -175,6 +175,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         string[] all = [.. new[] { mod.Folder, root is null || mod.Way is null ? null : Path.GetFullPath(Path.Combine(root, mod.Way)) }.OfType<string>().Where(Directory.Exists)];
         return all.FirstOrDefault(f => IsIn(f, mod)) ?? all.FirstOrDefault();
     }
+
+    /// <summary>Of the folders of this game that a mod can start from, the one that has the most of it.</summary>
+    private string Likely(InstalledMod mod) => Places.Levels.MaxBy(l => mod.Files.Count(f => File.Exists(Path.Combine(l, f.Path))))!;
 
     private static bool IsIn(string folder, InstalledMod mod, bool asItWent = false) =>
         mod.Files.Any(f => Path.Combine(folder, f.Path) is var file && File.Exists(file) && (!asItWent || Hash(file) == f.Sha256));
@@ -277,7 +280,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         if (Unreal.Is(_game)) foreach (var scripted in Unreal.Scripted(Names())) File.AppendAllText(Path.Combine(unpacked, scripted, "enabled.txt"), "");
         var (at, files, skipped) = Plan(Names(), into, rename, modId is null ? choice : "");
 
-        var id = $"{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}";
+        var id = Shelf.NewId(store);
         var dir = Path.Combine(store, id);
         var mod = new InstalledMod(id, name, DateTimeOffset.Now,
             [.. files.Select(f => new InstalledFile(f.Target, Hash(Path.Combine(unpacked, f.Name)), File.Exists(Places.Inside(f.Target, at))))],
@@ -305,11 +308,12 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         NotWhilePlaying();
         var mod = Installed().FirstOrDefault(m => m.Id == id) ?? throw new ModException("Ese mod ya no está.");
         // One that was never finished has files cut in half, which look as if somebody had changed them.
-        var at = Recorded(mod) ?? Places.Levels.FirstOrDefault(f => IsIn(f, mod, asItWent: true)) ?? (mod is { Folder: null, Complete: false } ? null : WhereIs(mod) ?? mod.Folder);
+        var (at, likely) = (Recorded(mod), Likely(mod));
+        at ??= IsIn(likely, mod, asItWent: true) ? likely : mod is { Folder: null, Complete: false } ? null : WhereIs(mod) ?? mod.Folder;
         // What v0.1.4 put does not say where. The program open last is only a guess, and it is of another game if there is nothing of what was replaced.
-        if (at is null && Way(_game) is null && mod.Files.Any(f => f.ReplacedOriginal) && !Places.Levels.Any(f => IsIn(f, mod)))
+        if (at is null && Way(_game) is null && mod.Files.Any(f => f.ReplacedOriginal) && !IsIn(likely, mod))
             throw new ModException("No encuentro ese mod, así que no he tocado nada. Si su juego está en otro disco, conéctalo, abre el juego un momento y vuelve a probar.");
-        at ??= At(mod);
+        at ??= likely;
         if (Directory.Exists(at)) return Undo(mod, at, force: !mod.Complete);
         if (!Directory.Exists(Path.GetPathRoot(at))) throw new ModException($"Ese mod está en un disco que ahora no veo ({Path.GetPathRoot(at)}). Conéctalo y prueba otra vez.");
         Forget(mod); // the game is no longer there

@@ -129,6 +129,18 @@ public class UnrealTests : InFolder
     }
 
     [Fact]
+    public void One_file_with_the_same_name_does_not_say_where_the_mod_is()
+    {
+        var before = Snapshot();
+        var mod = Put(Mods(known: false), ["Content/a.bin", "fix.ini"]);
+        Assert.Equal(["Proj/Content/a.bin", "Proj/fix.ini"], New(before));
+        Write($"game/{Program}fix.ini", "by hand");
+        Directory.Move(Path.Combine(_root, "game"), Path.Combine(_root, "moved"));
+        Assert.Empty(Mods("moved", known: false).Uninstall(mod.Id));
+        Assert.Equal([$"{Program}fix.ini"], Snapshot("moved").Keys.Except(before.Keys));
+    }
+
+    [Fact]
     public void One_put_by_hand_comes_back_after_the_one_that_took_its_place()
     {
         Write($"game/{Paks}~mods/x_P.pak", "by hand");
