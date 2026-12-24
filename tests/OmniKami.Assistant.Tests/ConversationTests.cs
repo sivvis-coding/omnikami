@@ -87,7 +87,7 @@ public class ConversationTests
         var error = await Assert.ThrowsAsync<AssistantException>(() => new Conversation(claude.Run).Ask(Said("Se ve borroso"), soFar.Add, false, default));
         Assert.Contains("no he tocado nada", error.Message);
         Assert.Empty(soFar);
-        await claude.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        Assert.True(claude.Stopped.Task.IsCompleted); // at once
     }
 
     /// <summary>All of it seen in Claude Code 2.1: the connection lost half way, and then without the way back; room at the beginning;

@@ -39,7 +39,7 @@ public class AssistantTests
         s.Press(Pad.Down, Pad.Right, Pad.A);
     }
     private static AssistantModel It(Stage s) => s.Widget.Assistant;
-    private static bool Answered(Stage s) => It(s) is { Awake: false, Left.Text: "Repetir" };
+    private static bool Answered(Stage s) => It(s) is { Awake: false, Left.Text: "Repetir", Main.Text: not "Callar" };
 
     [AvaloniaFact]
     public void Does_nothing_until_the_player_says_so_knowing_what_is_sent()
@@ -75,9 +75,10 @@ public class AssistantTests
         using var s = There();
         string read = "";
         s.Handheld.ClaudeWrites = asked => { read = asked; return DemoHandheld.Answering(Answer); };
+        s.Handheld.Voice.Speed = 5;
         s.Press(Pad.A);
-        s.Until(() => s.Handheld.Claudes == 1);
-        Assert.Equal("Te escucho", s.Voice.Title); // it wakes up meanwhile
+        s.Until(() => s.Handheld.Claudes == 1 && s.Voice.Title == "Te escucho"); // it wakes up meanwhile
+        s.Handheld.Voice.Speed = 50;
         s.Until(() => It(s).Talking);
         Assert.Equal(("«¿Por qué va a tirones?»", "Callar"), (It(s).Title, It(s).Main.Text));
         s.Until(() => Answered(s));
