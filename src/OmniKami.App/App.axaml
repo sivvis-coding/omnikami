@@ -81,9 +81,11 @@
     <Style Selector="ListBoxItem:focus /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Picked}" /><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
     <Style Selector="TextBox">
       <Setter Property="MinHeight" Value="46" /><Setter Property="Padding" Value="14,8" /><Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="CornerRadius" Value="12" /><Setter Property="BorderThickness" Value="1.5" />
-      <Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="PlaceholderForeground" Value="{DynamicResource Soft}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     </Style>
     <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement, TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
+    <!-- The theme makes it faint, and only a style for a state of the box wins over that. -->
+    <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder"><Setter Property="Opacity" Value="1" /></Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BoxShadow" Value="{DynamicResource Halo}" /></Style>
     <Style Selector="ProgressBar"><Setter Property="Height" Value="14" /><Setter Property="CornerRadius" Value="7" /><Setter Property="Foreground" Value="{DynamicResource Main}" /><Setter Property="Background" Value="{DynamicResource Key}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1.5" /></Style>
 

@@ -82,13 +82,24 @@ public sealed partial class ModsModel : ObservableObject
     [ObservableProperty] public partial string? MoreText { get; private set; }
 
     /// <param name="changed">Called after installing or removing, because the advice depends on it.</param>
-    public ModsModel(GameHub hub, KnownGame game, Action<string> say, Action changed) => (_hub, _game, _say, _changed) = (hub, game, say, changed);
+    public ModsModel(GameHub hub, KnownGame game, Action<string> say, Action changed)
+    {
+        (_hub, _game, _say, _changed) = (hub, game, say, changed);
+        Nexus = new(hub.Handheld.Nexus, game.Profile.NexusDomain, page =>
+        {
+            if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // it will not be one of the recommended ones
+            hub.Handheld.OpenPage(page);
+            say("Descárgalo en su página con «Manual download». Al volver, pulsa «Volver a mirar en Descargas».");
+        });
+    }
+
+    public NexusModel Nexus { get; }
 
     /// <summary>True while it looks through the disk.</summary>
     public bool Reading { get; private set; }
 
     private sealed record Findings(AntiCheatVerdict AntiCheat, IReadOnlyList<InstalledMod> Installed, int Damaged, IReadOnlyList<FoundMod> Found, bool Vortex, IReadOnlyList<AwayMod> Away,
-        IReadOnlyList<string?> Downloads, IReadOnlyList<OtherDownload> Archives, string? Problem);
+        IReadOnlyList<string?> Downloads, IReadOnlyList<OtherDownload> Archives, bool Nexus, string? Problem);
 
     // Everything slow, away from the screen: a big game and a full downloads folder take a while.
     private Findings Look(bool others)
@@ -99,6 +110,7 @@ public sealed partial class ModsModel : ObservableObject
         IReadOnlyList<AwayMod> away = [];
         int damaged = 0;
         string? problem = null;
+        bool nexus = false;
         var downloads = new string?[_game.Profile.Mods.Count];
         IReadOnlyList<OtherDownload> archives = [];
         try
@@ -108,9 +120,10 @@ public sealed partial class ModsModel : ObservableObject
             if (_hub.ModsOf(_game) is { } installer) (installed, damaged, away, found) = (installer.Installed(), installer.Damaged, installer.Away(), installer.Found(_game.Profile.Mods));
             downloads = [.. DownloadFinder.Find(_hub.Handheld.Downloads, _game.Profile.Mods)];
             if (others) archives = DownloadFinder.Others(_hub.Handheld.Downloads, _game.Profile, _hub.Games.Select(g => g.Profile), program, _game.Folder);
+            nexus = !antiCheat.Blocked && Nexus.Ready;
         }
         catch (Exception e) { problem = Trouble.Text(e); } // whatever it is, or it would go on looking for ever
-        return new(antiCheat, installed, damaged, found, found.Any(m => m.Vortex) && _hub.Handheld.HasVortex, away, downloads, archives, problem);
+        return new(antiCheat, installed, damaged, found, found.Any(m => m.Vortex) && _hub.Handheld.HasVortex, away, downloads, archives, nexus, problem);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)] // or its button would lose the focus while it works
@@ -127,6 +140,7 @@ public sealed partial class ModsModel : ObservableObject
         Reading = false;
 
         _antiCheat = seen.AntiCheat;
+        Nexus.Shown = seen.Nexus;
         Warning = string.Join("\n\n", new[]
         {
             seen.Problem, _antiCheat.Text,

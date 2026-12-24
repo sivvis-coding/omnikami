@@ -4,6 +4,7 @@
   "name": "Stellar Blade™",
   "exe": "SB-Win64-Shipping.exe",
   "steamAppId": 3489700,
+  "nexusDomain": "stellarblade",
   "antiCheat": "unknown",
   "settings": {
     "path": "%LOCALAPPDATA%/SB/Saved/Config/WindowsNoEditor/GameUserSettings.ini",

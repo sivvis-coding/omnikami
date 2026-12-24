@@ -35,6 +35,34 @@
         <Button x:Name="LookButton" Content="Volver a mirar en Descargas" Command="{Binding RefreshCommand}" />
         <Button Content="{Binding MoreText}" Command="{Binding MoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </WrapPanel>
+      <StackPanel x:Name="Nexus" Spacing="12" Margin="0,14,0,0" DataContext="{Binding Nexus}" IsVisible="{Binding Shown}" x:DataType="m:NexusModel">
+        <v:Named Classes="title" Seal="探索" Text="Buscar en Nexus Mods" />
+        <TextBlock Text="Los hacen otros jugadores y OmniKami no los ha probado. Lee su página antes de descargarlos." />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBox Text="{Binding Text}" MaxLength="60" PlaceholderText="Parte del nombre, en inglés" AutomationProperties.Name="Parte del nombre, en inglés" KeyDown="SearchWithEnter" />
+          <Button Grid.Column="1" Content="Buscar" Command="{Binding SearchCommand}" />
+        </Grid>
+        <WrapPanel ItemSpacing="12" LineSpacing="12">
+          <Button Content="Más valorados" Command="{Binding LikedCommand}" />
+          <Button Content="Más recientes" Command="{Binding NewestCommand}" />
+        </WrapPanel>
+        <TextBlock Classes="strong" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl ItemsSource="{Binding Found}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="m:NexusCard">
+              <Border Classes="card" Margin="0,0,0,14">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="title" Text="{Binding Name}" /><TextBlock Text="{Binding What}" /><TextBlock Classes="note" Text="{Binding Details}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Ver en Nexus" Command="{Binding OpenCommand}" VerticalAlignment="Center" Margin="20,0,0,0" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="Ver más" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" />
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

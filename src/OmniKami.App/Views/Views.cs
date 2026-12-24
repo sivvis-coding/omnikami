@@ -34,6 +34,14 @@ public partial class ModsView : UserControl
             if (c.PropertyName == nameof(model.Ready) && LookButton.IsFocused) (TopLevel.GetTopLevel(this) as PadWindow)?.StartOver();
         };
     }
+
+    // Not a KeyBinding: those only hear a real keyboard, and this has to hear the gamepad too.
+    private void SearchWithEnter(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || (sender as Control)?.DataContext is not NexusModel nexus) return;
+        nexus.SearchCommand.Execute(null);
+        e.Handled = true;
+    }
 }
 
 public partial class ListenView : UserControl

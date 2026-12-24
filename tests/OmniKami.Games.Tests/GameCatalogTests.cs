@@ -38,6 +38,7 @@ public class GameCatalogTests
         Assert.Equal("MIN", g.Settings!.Options[Option.RenderScaleMin].Key);
         Assert.Equal("60", g.Recipes[Symptom.Blurry][0].Set![Option.RenderScaleMin]);
         Assert.True(g.Trophies["A1"].Missable);
+        Assert.Equal("demo2", GameCatalog.Load([Folder(Good.Replace("\"steamAppId\": 10", "\"nexusDomain\": \"demo2\""))]).Games.Single().NexusDomain);
     }
 
     [Fact]
@@ -54,6 +55,8 @@ public class GameCatalogTests
     [InlineData("\"exe\": \"Demo.exe\", ", "", "missing: 'exe'")]
     [InlineData("Demo.exe", "bin/Demo.exe", "without folders")]
     [InlineData("\"id\": \"demo\"", "\"id\": \"other\"", "name of the folder")]
+    [InlineData("\"steamAppId\": 10", "\"nexusDomain\": \"demo/mods/7?x=\"", "'nexusmods.com/<this>/mods'")]
+    [InlineData("\"steamAppId\": 10", "\"nexusDomain\": \"\"", "'nexusmods.com/<this>/mods'")]
     [InlineData("%LOCALAPPDATA%/Demo/", "C:/Users/me/", "must start with")]
     [InlineData("/Demo/config.xml", "/../config.xml", "cannot contain '..'")]
     [InlineData("config.xml", "SAVEDATA.BIN", "Saved games are off limits")]

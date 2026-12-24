@@ -1,4 +1,5 @@
 using OmniKami.Assistant;
+using OmniKami.Mods;
 using OmniKami.Performance;
 using OmniKami.Reports;
 using OmniKami.Trophies;
@@ -16,6 +17,7 @@ public interface IHandheld : IDisposable
     /// <summary>Null when there is no AMD driver.</summary>
     DriverGuard? Driver { get; }
     SteamTrophies Steam { get; }
+    NexusSearch Nexus { get; }
 
     IReadOnlyList<InstalledGame> SteamGames();
     IReadOnlyList<Program> Programs();
@@ -57,6 +59,8 @@ public interface IHandheld : IDisposable
 public sealed class WindowsHandheld : IHandheld
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 20_000_000 };
+    // Not the same one: this one carries a key, and must not take it anywhere else.
+    private readonly HttpClient _nexus = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 2_000_000 };
     private readonly Adlx? _amd = Adlx.TryOpen(out _);
     private readonly MeasurePermission _permission;
     private readonly SteamPictures _pictures;
@@ -67,6 +71,7 @@ public sealed class WindowsHandheld : IHandheld
         DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniKami");
         Driver = _amd is null ? null : new(_amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(_http);
+        Nexus = new(_nexus, Facts.Version, new NexusKey(DataFolder).Read);
         _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
         _permission = new(Path.Combine(DataFolder, "permission-granted"));
         _speech = new(_http, Path.Combine(DataFolder, "voice"));
@@ -76,6 +81,7 @@ public sealed class WindowsHandheld : IHandheld
     public string Downloads => KnownFolders.Downloads();
     public DriverGuard? Driver { get; }
     public SteamTrophies Steam { get; }
+    public NexusSearch Nexus { get; }
 
     public IReadOnlyList<InstalledGame> SteamGames() => SteamLibrary.Installed();
     public IReadOnlyList<Program> Programs() => GameWatcher.Programs();
@@ -124,5 +130,5 @@ public sealed class WindowsHandheld : IHandheld
         Tool.Find("gh.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI")) is { } gh
             ? Tool.Run(gh, arguments, input, TimeSpan.FromSeconds(45), default, Reports.GitHub.Quietly) : null;
 
-    public void Dispose() { _amd?.Dispose(); _http.Dispose(); }
+    public void Dispose() { _amd?.Dispose(); _http.Dispose(); _nexus.Dispose(); }
 }

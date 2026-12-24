@@ -7,6 +7,8 @@ namespace OmniKami.App;
 /// <summary>What the machine is doing, in lines ready to read. It goes with what the player says.</summary>
 public static class Facts
 {
+    public static string Version { get; } = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0]; // without the code that goes after it
+
     /// <summary>For Claude: what the panel says of the game, and nothing else about the console or its player.</summary>
     /// <param name="saved">What is remembered of that game.</param>
     public static IReadOnlyList<string> Of(GameModel? game, SavedGame? saved)
@@ -29,8 +31,7 @@ public static class Facts
     /// <summary>For what the player says is wrong.</summary>
     public static IReadOnlyList<string> Now(GameHub hub)
     {
-        var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0]; // without the code that goes after it
-        List<string> facts = [$"OmniKami {version}, {DateTime.Now:d/M/yyyy H:mm}"];
+        List<string> facts = [$"OmniKami {Version}, {DateTime.Now:d/M/yyyy H:mm}"];
         try
         {
             if (hub is { Active: { } game, Session: { } session })

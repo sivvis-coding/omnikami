@@ -17,6 +17,8 @@ internal sealed class GameChecker(string folder, List<GameError> errors)
         Unless(game.Name.Trim().Length > 0, file, "name", "is empty.");
         CheckExe(game.Exe, "exe");
         Unless(game.SteamAppId is null or > 0, file, "steamAppId", "must be the number in the Steam store address.");
+        Unless(game.NexusDomain is null || game.NexusDomain.Length is > 0 and < 100 && game.NexusDomain.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9'), file, "nexusDomain",
+            "must be the name of the game in the address of its mods, 'nexusmods.com/<this>/mods', in lowercase letters and digits.");
 
         if (game.Settings is { } s) CheckSettings(s);
         var versions = game.OtherVersions ?? [];

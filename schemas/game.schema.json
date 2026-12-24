@@ -32,6 +32,11 @@
       "minimum": 1,
       "description": "Number in the Steam store address. Leave out if the game is not on Steam."
     },
+    "nexusDomain": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{1,99}$",
+      "description": "Name of the game in the address of its mods: nexusmods.com/<this>/mods. Leave out if it has none there."
+    },
     "antiCheat": {
       "enum": [
         "unknown",

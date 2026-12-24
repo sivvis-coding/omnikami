@@ -28,6 +28,8 @@ public sealed record GameProfile
     /// <summary>File name of the running game, such as "Game.exe".</summary>
     public required string Exe { get; init; }
     public int? SteamAppId { get; init; }
+    /// <summary>What Nexus Mods calls it in its addresses.</summary>
+    public string? NexusDomain { get; init; }
     public AntiCheat AntiCheat { get; init; }
     public SettingsFile? Settings { get; init; }
     /// <summary>The same game from other stores, when the program or the settings file is another one.</summary>

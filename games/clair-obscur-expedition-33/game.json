@@ -4,6 +4,7 @@
   "name": "Clair Obscur: Expedition 33",
   "exe": "SandFall-Win64-Shipping.exe",
   "steamAppId": 1903340,
+  "nexusDomain": "clairobscurexpedition33",
   "antiCheat": "none",
   "otherVersions": [
     {

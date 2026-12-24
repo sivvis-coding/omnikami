@@ -23,6 +23,7 @@ Only `id`, `name` and `exe` are required. Everything else is optional: **a missi
   "name": "My Game",
   "exe": "MyGame-Win64-Shipping.exe", // the running program, not the launcher
   "steamAppId": 123456,
+  "nexusDomain": "mygame",         // from nexusmods.com/mygame/mods, if it is there
   "antiCheat": "unknown",          // "present" blocks mods; "none" only if a source says so: name it in README.md
   "settings": {
     "path": "%LOCALAPPDATA%/MyGame/Saved/Config/Windows/GameUserSettings.ini",
