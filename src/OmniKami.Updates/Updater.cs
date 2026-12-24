@@ -20,7 +20,8 @@ public sealed partial class Updater(HttpClient http, string current, string? exe
     public const string Question = "--starts";
     /// <summary>With this, the program to replace and the number of its process, a new version takes its place. See <see cref="Replace"/>.</summary>
     public const string Order = "--replace";
-    private const string Name = "OmniKami.exe", Releases = "https://github.com/sivvis-coding/omnikami/releases/download/";
+    // It is going to be called SoraKami. Whoever has this version has to find the ones with that name too.
+    private static readonly string[] Names = ["OmniKami.exe", "SoraKami.exe"], Repositories = ["omnikami", "sorakami"];
     private const long Most = 500_000_000;
 
     private sealed record Release([property: JsonPropertyName("tag_name")] string? Tag, bool Draft, Asset[]? Assets);
@@ -55,9 +56,9 @@ public sealed partial class Updater(HttpClient http, string current, string? exe
 
     // Without a hash, or from another place, it is as if there were none.
     private static Update? One(Release release) =>
-        Tag().Match(release.Tag ?? "") is { Success: true } tag && release.Assets?.FirstOrDefault(a => a?.Name == Name) is { Size: > 0 and <= Most } file
-        && Digest().Match(file.Digest ?? "") is { Success: true } hash && file.Address == $"{Releases}{release.Tag}/{Name}"
-            ? new(Version.Parse(tag.Groups[1].Value), new(file.Address), file.Size, hash.Groups[1].Value) : null;
+        Tag().Match(release.Tag ?? "") is { Success: true } tag && release.Assets?.FirstOrDefault(a => Names.Contains(a?.Name)) is { Size: > 0 and <= Most, Address: { } address } file
+        && Digest().Match(file.Digest ?? "") is { Success: true } hash && Repositories.Any(r => address == $"https://github.com/sivvis-coding/{r}/releases/download/{release.Tag}/{file.Name}")
+            ? new(Version.Parse(tag.Groups[1].Value), new(address), file.Size, hash.Groups[1].Value) : null;
 
     [GeneratedRegex(@"\Av(\d{1,5}\.\d{1,5}\.\d{1,5})\z")] private static partial Regex Tag();
     [GeneratedRegex(@"\Asha256:([0-9a-fA-F]{64})\z")] private static partial Regex Digest();
