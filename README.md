@@ -8,7 +8,7 @@ For the ROG Xbox Ally X on Windows 11, with nothing but the gamepad.</p>
 > **Early days.** It runs on Windows 11 and reads a real Radeon driver, but on the handheld it **has only been opened**: measuring and limiting a game there are still to be confirmed. Advice nobody has tried on it says so. The interface is in Spanish for now.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/widget-night.png"><img align="right" width="230" src="docs/images/widget.png" alt="The widget: frame rate, limit and advice in a panel on the right of the screen"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-night.png"><img align="right" width="230" src="docs/images/voice.png" alt="The same panel, asked why the game stutters: what it would change, why, and a button to do it"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/voice-night.png"><img align="right" width="230" src="docs/images/voice.png" alt="The same panel, asked to keep the game steady: what it would change, why, and a button to do it"></picture>
 
 ## A widget over your game
 
@@ -26,7 +26,7 @@ Games in *exclusive* full screen cannot be covered. Borderless works.
 
 **実績 Trophies.** Mark what you have, count what needs counting, and see what to go for next, with a short guide for each one. Hidden ones stay hidden until you ask.
 
-**声 Say it.** *Ponlo a cuarenta. Va a tirones. Se ve borroso. Déjalo como estaba.* The widget understands those by itself, with the game behind and nobody else listening. A limit goes on at once if the driver is enough for it. For the rest it shows one idea at a time, what would change and why, and nothing happens until you press the button: the driver changes there and then, and the game's own settings when you close it. After a few minutes of play it tells you whether it helped, before and after, and offers to take it back. When it cannot know, as if you have unplugged the charger in between, it says that instead.
+**声 Say it.** *Ponlo a cuarenta. Va a tirones. Se ve borroso. Déjalo como estaba.* The widget understands those by itself, with the game behind and nobody else listening. A limit goes on at once if the driver is enough for it. For the rest it shows one idea at a time, what would change and why, and nothing happens until you press the button: the driver changes there and then, and the game's own settings when you close it. Open the panel again after a few minutes of play, the next time if it was a setting of the game, and it shows how it ran before and after and offers to take the change back. When it cannot know, as if you have unplugged the charger in between, it says that instead.
 
 Anything else is for Claude, if you turn it on. *Why does it stutter? How do I get this trophy? Make it look better, even if it costs me some FPS.* It answers out loud and in writing, knowing which game it is, how it runs and which trophy you are looking at. It changes nothing: it can only propose, from the same list and under the same rules, and you say yes or no. It needs [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in with your own account.
 
