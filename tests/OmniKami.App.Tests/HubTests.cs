@@ -79,6 +79,17 @@ public class HubTests
         Assert.Equal(Original.Replace("Blur=1", "Blur=0"), Read(s));
     }
 
+    [AvaloniaFact]
+    public void What_is_agreed_on_just_as_the_game_closes_is_done_too()
+    {
+        using var s = Playing();
+        var now = s.Hub.SituationOf(Full(s.Hub), Assert.Fail);
+        Close(s);
+        s.Hub.Carry(Full(s.Hub), Proposals.Read(new Dictionary<string, string> { ["motionBlur"] = "0" }, now)!, now);
+        s.Hub.Tick();
+        Assert.Contains("Blur=0", Read(s));
+    }
+
     [AvaloniaTheory, InlineData(false), InlineData(true)]
     public void It_waits_for_its_own_game_whatever_else_is_played(bool meanwhile)
     {

@@ -123,8 +123,11 @@ public class TuningTests
     {
         using var s = Playing();
         s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
-        Say(s, "Ponlo a cuarenta");
-        Assert.Equal("El driver de AMD no contesta.", It(s).Text);
+        foreach (var words in new[] { "Ponlo a cuarenta", "Límite a cuarenta" }) // the second time it is the one that there should be already
+        {
+            Say(s, words);
+            Assert.Equal(($"«{words}»", "El driver de AMD no contesta."), (It(s).Title, It(s).Text));
+        }
     }
 
     [AvaloniaFact]
@@ -512,6 +515,28 @@ public class TuningTests
         Assert.Equal(("«¿Qué es el RIS?»", "Da nitidez a la imagen."), (It(s).Title, It(s).Text));
     }
 
+    [AvaloniaFact]
+    public void What_the_game_has_changed_goes_back_once_it_is_closed_again()
+    {
+        using var s = Playing(claude: true);
+        Proposes(s, """{"para":"fluidez","motionBlur":"0"}""");
+        Say(s, "Haz algo con esto");
+        Press(s, "Aplicar");
+        s.Toggle();
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Contains("Blur=0", File.ReadAllText(s.SettingsPath));
+        s.StartGame("Full");
+        Play(s, 200);
+        s.Toggle();
+        Assert.Equal(("No noto diferencia", "Lo que he cambiado: Desenfoque de movimiento: sí → no"), (It(s).Title, Listed(s)));
+        Press(s, "Deshacer");
+        Assert.Equal("Vuelve a estar como antes de ese cambio. Los gráficos del juego, en cuanto lo cierres.", It(s).Text);
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Equal(Original, File.ReadAllText(s.SettingsPath));
+    }
+
     // --- what others do meanwhile, or the driver does not do ---
 
     [AvaloniaTheory, InlineData(false), InlineData(true)]
@@ -637,6 +662,23 @@ public class TuningTests
         Assert.Equal("Al momento: Escalador del driver (RSR): no → sí", Listed(s));
         Press(s, "Aplicar");
         Assert.Equal((true, true), (It(s).Text.StartsWith("Hecho."), s.Handheld.Amd.State.Rsr!.Value.On));
+        s.Toggle();
+        Play(s, 200);
+        s.Toggle();
+        Assert.DoesNotContain("Lo que he cambiado", Listed(s)); // the first time it was not done, and since then nothing had been measured with our limit
+    }
+
+    [AvaloniaFact]
+    public void What_needs_no_driver_is_promised_although_the_driver_has_failed()
+    {
+        using var s = Playing(claude: true);
+        s.Handheld.Amd.Changing = () => throw new DriverException("El driver de AMD no contesta.");
+        Say(s, "Ponlo a cuarenta");
+        Assert.Equal("El driver de AMD no contesta.", It(s).Text);
+        Proposes(s, """{"para":"imagen","motionBlur":"0"}""");
+        Say(s, "Haz algo con esto");
+        Press(s, "Aplicar");
+        Assert.StartsWith("Vale. Lo cambio en cuanto cierres el juego.", It(s).Text);
     }
 
     [AvaloniaTheory, InlineData(0), InlineData(1)] // nothing of it, or only a part
@@ -720,6 +762,8 @@ public class TuningTests
         s.Hub.SetPlan(s.Widget.Game!.Game, new(40, Auto: false));
         Say(s, "Va a tirones");
         Assert.Equal(("No me queda nada que cambiar desde aquí. Lo que frena es la gráfica: bajar resolución o calidad sí ayuda.", "Hablar · Preguntar a Claude"), (It(s).Text, Buttons(s)));
+        for (Say(s, "Se ve borroso"); It(s).Main.Text == "Aplicar"; Say(s, "Se ve borroso")) Press(s, "Aplicar");
+        Assert.EndsWith(" En la pestaña FPS, pulsa «Se ve borroso» y verás más ideas.", It(s).Text); // there is a mod
     }
 
     [AvaloniaFact]

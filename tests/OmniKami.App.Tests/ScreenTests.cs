@@ -113,7 +113,7 @@ public class ScreenTests
         Assert.Equal("límite 40", s.Game.Performance.CapText);
         foreach (var f in s.Handheld.Play(6)) s.Hub.Session!.Add(f);
         s.Settle();
-        Assert.StartsWith("No aguanta 60", s.Game.Performance.Detail);
+        Assert.Equal("No aguanta 60 FPS, así que lo mantengo en 40. Lo que frena es la gráfica: bajar resolución o calidad sí ayuda.", s.Game.Performance.Detail);
         s.Shot("3-playing");
         foreach (var f in s.Handheld.Play(150)) s.Hub.Session!.Add(f);
         s.CloseGame();
