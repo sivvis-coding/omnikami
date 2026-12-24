@@ -59,8 +59,8 @@ public sealed class GameSession
         State = new(FrameStats.Empty, plan, _keeper.Cap, "");
     }
 
-    /// <summary>Applies the plan. Call it once the game is open.</summary>
-    public void Start() => SetPlan(_plan);
+    /// <summary>Applies the plan. Call it once the game is open. If the driver did not obey the last time, what was left behind goes back first.</summary>
+    public void Start() => SetPlan(_plan, back: true);
 
     /// <param name="limit">The player has asked for this limit. If not, the one there is stays, although it has been lowered or is of another program.</param>
     /// <param name="back">What the plan says nothing about goes back to how the player had it.</param>

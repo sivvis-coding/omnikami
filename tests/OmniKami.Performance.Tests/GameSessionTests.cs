@@ -233,6 +233,14 @@ public class GameSessionTests : InFolder
     }
 
     [Fact]
+    public void What_was_left_behind_goes_back_when_the_next_one_starts()
+    {
+        Session(Sharp); // the driver did not obey when it ended, nor when the app started again
+        Session(new(40));
+        Assert.Equal((new(true, 40), new(true, 30)), (_amd.Now.Cap!.Value, _amd.Now.Ris!.Value));
+    }
+
+    [Fact]
     public void Nobody_knows_how_a_plan_runs_that_somebody_else_has_changed()
     {
         var s = Session(Sharp with { Auto = false });
