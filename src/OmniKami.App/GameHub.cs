@@ -120,8 +120,8 @@ public sealed class GameHub : IDisposable
     {
         lock (_lock)
         {
+            SafeFile.Write(_savedPath, new Dictionary<string, SavedGame>(_saved) { [id] = game }); // if it cannot be, nothing has changed
             _saved[id] = game;
-            SafeFile.Write(_savedPath, _saved);
         }
     }
 

@@ -234,6 +234,19 @@ public class HubTests
     }
 
     [AvaloniaFact]
+    public void What_cannot_be_written_down_is_not_done()
+    {
+        using var s = Playing();
+        var (saved, driver) = (s.Hub.Saved("full"), s.Handheld.Amd.State);
+        var full = Directory.CreateDirectory(Path.Combine(s.Handheld.DataFolder, "games.json.omnikami")); // as if the disk were
+        Assert.True(Trouble.Expected(Assert.ThrowsAny<Exception>(() => Agree(s, ("limite", "40"), ("motionBlur", "0")))));
+        Assert.Equal((saved, driver), (s.Hub.Saved("full"), s.Handheld.Amd.State));
+        full.Delete();
+        Close(s);
+        Assert.Equal(Original, Read(s));
+    }
+
+    [AvaloniaFact]
     public void Tells_whether_it_has_helped_once_there_is_enough_play()
     {
         using var s = Playing();
