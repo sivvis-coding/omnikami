@@ -84,6 +84,28 @@ public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<
     }
     private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate) }) OnPropertyChanged(what); }
 
+    internal static string Name(Combination c) => c switch
+    {
+        Combination.MenuRB => "Menú + RB",
+        Combination.ViewLB => "Vista + LB",
+        Combination.ViewRB => "Vista + RB",
+        Combination.BothSticks => "los dos joysticks hundidos",
+        Combination.ViewMenu => "Vista + Menú",
+        _ => "Menú + LB",
+    };
+    public string CallText => $"Llamarme jugando: {Name(hub.CallWith)}";
+    [RelayCommand]
+    private void ChangeCall()
+    {
+        try
+        {
+            hub.CallWith = (Combination)(((int)hub.CallWith + 1) % Enum.GetValues<Combination>().Length);
+            Problems = hub.CallWith == Combination.ViewMenu && hub.Handheld.HasXboxMode ? "En el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo." : "";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        OnPropertyChanged(nameof(CallText));
+    }
+
     [RelayCommand]
     private async Task StartInXboxMode()
     {
@@ -128,7 +150,7 @@ public sealed partial class GameModel : ObservableObject
         {
             _hub.Play(Game);
             _opened = Environment.TickCount64;
-            _say($"Abriendo {Name}… Para llamar al panel mientras juegas, mantén Vista y Menú.");
+            _say($"Abriendo {Name}… Para llamarme mientras juegas, mantén {LibraryModel.Name(_hub.CallWith)}.");
         }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
     }

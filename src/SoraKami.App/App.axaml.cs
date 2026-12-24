@@ -43,8 +43,8 @@ public sealed class App : Application
             var widget = new WidgetWindow();
             widget.DataContext = new WidgetModel(hub, voice, onScreen, widget.Leave, Open);
             var stop = new CancellationTokenSource();
-            var summon = new Summon();
-            summon.Called += () => onScreen(widget.Toggle);
+            var summon = new Summon(() => hub.CallWith);
+            summon.Called += () => onScreen(() => widget.Call(window, playing: hub.Active is not null, Open));
             _ = Task.Run(() => hub.Watch(stop.Token));
             if (OperatingSystem.IsWindows()) summon.Start();
 

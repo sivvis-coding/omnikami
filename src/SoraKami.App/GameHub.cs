@@ -144,6 +144,16 @@ public sealed class GameHub : IDisposable
         }
     }
 
+    private sealed record SavedButtons(Combination CallWith);
+    private string ButtonsPath => Path.Combine(Handheld.DataFolder, "buttons.json");
+    /// <summary>The buttons that call SoraKami from a game.</summary>
+    public Combination CallWith
+    {
+        get => _callWith ??= SafeFile.Read<SavedButtons>(ButtonsPath) is { } saved && Enum.IsDefined(saved.CallWith) ? saved.CallWith : default;
+        set { SafeFile.Write(ButtonsPath, new SavedButtons(value)); _callWith = value; }
+    }
+    private Combination? _callWith;
+
     /// <summary>Null while that game is closed.</summary>
     public GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
 

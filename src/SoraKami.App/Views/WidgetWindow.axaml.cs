@@ -29,7 +29,20 @@ public partial class WidgetWindow : PadWindow
     protected override bool Back() { if (Model?.Back() != true) Leave(); return true; }
     protected override void Talk() => Model?.NoteCommand.Execute(null);
 
-    public void Toggle() { if (IsVisible) Leave(); else Come(); }
+    /// <summary>What the buttons do: the panel over a game, the whole window without one, and away with whichever is there. Never one over the other.</summary>
+    public void Call(Window whole, bool playing, Action openWhole)
+    {
+        if (!IsVisible && whole is { IsVisible: true, IsActive: true }) whole.Hide();
+        else if (IsVisible || playing) Toggle();
+        else openWhole();
+    }
+
+    public void Toggle()
+    {
+        if (!IsVisible) Come();
+        else if (IsActive) Leave();
+        else TakeControls(); // something else has got in front, and then not even B gets here
+    }
     /// <summary>Runs it when the panel is out of the way, which may be now.</summary>
     public void Afterwards(Action run) { if (IsVisible) _next = run; else run(); }
 
@@ -44,6 +57,11 @@ public partial class WidgetWindow : PadWindow
             Position = new PixelPoint(screen.Bounds.Right - (int)Math.Ceiling(Width * screen.Scaling), screen.Bounds.Y);
         }
         Show();
+        TakeControls();
+    }
+
+    private void TakeControls()
+    {
         Activate();
         if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } me) FrontWindow.Take(me.Handle);
     }

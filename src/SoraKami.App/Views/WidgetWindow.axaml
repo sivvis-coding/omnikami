@@ -18,7 +18,7 @@
         <v:AssistantView DataContext="{Binding Assistant}" IsVisible="{Binding $parent[Window].((m:WidgetModel)DataContext).OnAssistant}" />
         <ScrollViewer IsVisible="{Binding !OnAssistant}">
           <Panel Margin="22,12,22,16">
-            <TextBlock Text="Abre un juego y vuelve a llamarme: mantén Vista y Menú a la vez." IsVisible="{Binding !HasGame}" />
+            <TextBlock Text="Abre un juego y vuelve a llamarme." IsVisible="{Binding !HasGame}" />
 
             <Panel IsVisible="{Binding OnPerformance}"><StackPanel Spacing="14" DataContext="{Binding Game.Performance}" x:DataType="m:PerformanceModel">
               <v:FpsPanel />

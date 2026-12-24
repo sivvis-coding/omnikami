@@ -2,27 +2,41 @@ using System.Runtime.InteropServices;
 
 namespace SoraKami.Windows;
 
+/// <summary>The buttons that call SoraKami when they are held at once. A single one would belong to the game.</summary>
+public enum Combination
+{
+    MenuLB, MenuRB, ViewLB, ViewRB, BothSticks,
+    /// <summary>In Xbox mode Windows takes it for the Xbox button and gives that to the game too, so what Steam has for it opens as well.</summary>
+    ViewMenu,
+}
+
 /// <summary>
-/// Calls the widget from inside a game: holding View and Menu on the gamepad, or Ctrl+Alt+Shift+O,
+/// Calls SoraKami from inside a game: holding a <see cref="Combination"/> on the gamepad, or Ctrl+Alt+Shift+O,
 /// which Armoury Crate can put on one of the back buttons.
 /// </summary>
-public sealed unsafe partial class Summon : IDisposable
+/// <param name="with">Asked all the time: the player may change it.</param>
+public sealed unsafe partial class Summon(Func<Combination> with) : IDisposable
 {
     private const int HoldMs = 500;
-    private const ushort Both = 0x0030;
+    private const ushort Menu = 0x0010, View = 0x0020, LeftStick = 0x0040, RightStick = 0x0080, LB = 0x0100, RB = 0x0200;
     private readonly CancellationTokenSource _stop = new();
-    private readonly Thread _thread;
+    private Thread? _thread;
     private long _since;
 
     /// <summary>Raised from another thread.</summary>
     public event Action? Called;
 
-    public Summon()
+    private static ushort Mask(Combination c) => c switch
     {
-        _thread = new(Watch) { IsBackground = true, Name = "Summon", Priority = ThreadPriority.BelowNormal };
-    }
+        Combination.MenuRB => Menu | RB,
+        Combination.ViewLB => View | LB,
+        Combination.ViewRB => View | RB,
+        Combination.BothSticks => LeftStick | RightStick,
+        Combination.ViewMenu => View | Menu,
+        _ => Menu | LB,
+    };
 
-    public void Start() => _thread.Start();
+    public void Start() => (_thread = new(Watch) { IsBackground = true, Name = "Summon", Priority = ThreadPriority.BelowNormal }).Start();
 
     private void Watch()
     {
@@ -43,7 +57,8 @@ public sealed unsafe partial class Summon : IDisposable
     /// <summary>True once each time both buttons have been held long enough.</summary>
     internal bool Held(ushort buttons, long now)
     {
-        if ((buttons & Both) != Both) { _since = 0; return false; }
+        ushort both = Mask(with());
+        if ((buttons & both) != both) { _since = 0; return false; }
         if (_since == 0) _since = now;
         if (_since < 0 || now - _since < HoldMs) return false;
         _since = -1;
@@ -53,7 +68,7 @@ public sealed unsafe partial class Summon : IDisposable
     public void Dispose()
     {
         _stop.Cancel();
-        if (_thread.IsAlive) _thread.Join(500);
+        _thread?.Join(500);
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Message { public nint Window; public uint Id; public nint W, L; public uint Time; public int X, Y; public uint Private; }
