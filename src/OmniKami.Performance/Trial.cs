@@ -52,8 +52,9 @@ public sealed record Trial(Goal Goal, Stretch Before, IReadOnlyList<string> What
         var ((better, worse), perhaps) = (Compare(after, sure: true), Compare(after, sure: false));
         if (worse) return new(false, smoother ? "No ha mejorado" : "Mira si te compensa", numbers);
         if (better && smoother && !perhaps.Worse) return new(true, "Va más fluido", numbers); // faster, but perhaps with more stutters, is not
+        bool good = better || !perhaps.Worse;
         if (perhaps.Worse || perhaps.Better && smoother)
-            return new(!perhaps.Worse, $"Puede que vaya {(perhaps.Worse ? "peor" : "mejor")}",
+            return new(good, $"Puede que vaya {(good ? "mejor" : "peor")}",
                 $"{(better ? "Unas cosas van mejor y otras quizá peor. " : "")}De un minuto a otro cambia tanto que puede ser casualidad.{(after.Minutes.Count < AtMost ? " Juega un rato más y vuelve a abrirme." : "")}\n{numbers}", Sure: false);
         return smoother ? new(false, "No noto diferencia", numbers) : new(true, "No te cuesta fluidez", numbers);
     }

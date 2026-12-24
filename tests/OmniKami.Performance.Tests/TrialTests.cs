@@ -69,12 +69,12 @@ public class TrialTests
         Assert.StartsWith($"De un minuto a otro cambia tanto que puede ser casualidad.{more}\nAntes: 48 FPS", said.Text);
     }
 
-    [Fact]
-    public void Faster_but_perhaps_rougher_is_not_for_sure_more_fluid()
+    [Theory, InlineData(Goal.Smoothness), InlineData(Goal.Image)]
+    public void Faster_but_perhaps_rougher_is_not_for_sure_more_fluid(Goal goal)
     {
         var after = Ran(60, 38, 0) with { Minutes = [.. new[] { 5, 12, 25, 14 }.Select(n => FrameStats.Empty with { AvgFps = 60, Low1Fps = 38, StuttersPerMinute = n })] };
-        var said = Trying(Goal.Smoothness).Judge(after)!;
-        Assert.Equal((false, false, "Puede que vaya peor"), (said.Good, said.Sure, said.Title));
+        var said = Trying(goal).Judge(after)!;
+        Assert.Equal((true, false, "Puede que vaya mejor"), (said.Good, said.Sure, said.Title)); // nor a reason to go back
         Assert.StartsWith("Unas cosas van mejor y otras quizá peor. De un minuto a otro cambia tanto", said.Text);
     }
 
