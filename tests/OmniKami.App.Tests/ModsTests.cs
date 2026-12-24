@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using OmniKami.App.Models;
 using OmniKami.Games;
+using OmniKami.Mods;
 using OmniKami.Windows;
 
 namespace OmniKami.App.Tests;
@@ -245,6 +246,36 @@ public class ModsTests
         Assert.False(Directory.Exists(forMods));
         await mods.Others.Single().GiveBackCommand.ExecuteAsync(null);
         Assert.True(File.Exists(Path.Combine(forMods, "Mine_P.pak")));
+    }
+
+    [AvaloniaFact]
+    public async Task What_v0_1_5_put_into_a_game_added_by_hand_still_comes_out()
+    {
+        using var s = new Stage();
+        // It took the folder of the program for the one of the game, and wrote down the way from there.
+        string program = Path.Combine(s.Root, "XboxGames", "Proj", "Content", "Proj", "Binaries", "WinGDK"), exe = Path.Combine(program, "Proj.exe"), dll = Path.Combine(program, "fix.dll");
+        SafeFile.Write(exe, []);
+        SafeFile.Write(dll, "new"u8.ToArray());
+        var game = s.Hub.Add(new(5, exe, 1, true, true));
+        var record = Path.Combine(s.Handheld.DataFolder, "mods", game.Profile.Id, "one");
+        SafeFile.Write(Path.Combine(record, "original", "fix.dll"), "old"u8.ToArray());
+        SafeFile.Write(Path.Combine(record, "mod.json"), new InstalledMod("one", "Fix", DateTimeOffset.Now, [new("fix.dll", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("new"u8)), true)], Folder: program, Way: "."));
+        ModsModel mods = new(s.Hub, game, _ => { }, () => { });
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(("Fix", "Instalado"), (mods.Others.Single().Name, mods.Others.Single().State));
+        await mods.Others.Single().RemoveCommand.ExecuteAsync(null);
+        Assert.Equal((0, "old", false), (mods.Others.Count, File.ReadAllText(dll), Directory.Exists(record)));
+    }
+
+    [AvaloniaFact]
+    public async Task What_nobody_expected_does_not_leave_it_looking_for_ever()
+    {
+        using var s = new Stage();
+        var mods = Open(s);
+        SafeFile.Write(Path.Combine(s.Handheld.DataFolder, "mods", "full", "one", "mod.json"), new InstalledMod("one", "Odd", DateTimeOffset.Now, [null!]));
+        await mods.RefreshCommand.ExecuteAsync(null);
+        Assert.False(mods.Reading);
+        Assert.Contains("Algo ha fallado", mods.Warning);
     }
 
     [AvaloniaFact]
