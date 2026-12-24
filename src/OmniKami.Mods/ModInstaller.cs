@@ -224,10 +224,13 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     /// <summary>Of the files of a mod, the ones that the player wants.</summary>
     private IReadOnlyList<string> Chosen(IReadOnlyList<string> names, string? choice)
     {
-        names = [.. names.Distinct(StringComparer.OrdinalIgnoreCase)]; // it may have the same file twice, and the last one stays
+        // Other managers of mods read here what to ask the player before copying.
+        bool hasMenu = names.Any(n => n.EndsWith("fomod/ModuleConfig.xml", StringComparison.OrdinalIgnoreCase));
+        names = [.. names.Where(n => !n.Split('/').Contains("fomod", StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)]; // it may have the same file twice, and the last one stays
+        if (names.Count > 0 && names.All(ModArchive.IsArchive)) throw new ModException("Trae otros archivos comprimidos. Descomprímelo en la misma carpeta de Descargas y los encontraré.");
         if (Versions.Of(names, _game) is { Count: > 0 } versions)
             return [.. versions.FirstOrDefault(v => v.Name == choice).Files ?? throw new ModException($"Trae {versions.Count} versiones, y solo hay que poner una. Descomprímelo tú y comprime solo la que quieras.")];
-        return names;
+        return hasMenu ? throw new ModException("Trae opciones para elegir, y no sé enseñarlas. Descomprímelo tú y comprime solo lo que quieras.") : names;
     }
 
     /// <param name="Folder">What the targets start from.</param>

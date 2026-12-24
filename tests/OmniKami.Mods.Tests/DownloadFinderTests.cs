@@ -113,6 +113,13 @@ public class DownloadFinderTests : InFolder
     }
 
     [Fact]
+    public void Papers_are_not_offered()
+    {
+        Zip("invoices.zip", "january.pdf", "february.pdf");
+        Assert.Empty(DownloadFinder.Others(Downloads, Mine, [Mine], null, null));
+    }
+
+    [Fact]
     public void One_that_cannot_be_read_is_there_too()
     {
         File.WriteAllText(Path.Combine(Downloads, "half.zip"), "PK");

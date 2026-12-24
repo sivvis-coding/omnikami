@@ -13,9 +13,29 @@ public static class ModArchive
 
     public static bool IsArchive(string path) => Extensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
-    /// <summary>Names of the files inside, with forward slashes.</summary>
+    /// <summary>Names of the files inside that are for the game, with forward slashes.</summary>
     public static IReadOnlyList<string> List(string archive) => Guard(archive, a =>
-        Few(a).Where(e => e.Key is not null).Select(e => Clean(e.Key!)).ToArray());
+        Few(a).Where(e => e.Key is not null).Select(e => Clean(e.Key!)).Where(n => !IsNote(n)).ToArray());
+
+    /// <summary>
+    /// For whoever installs it, or for another manager of mods. Two mods may well have one with the same name, and one that is beside
+    /// the folder of the mod would hide that it is only what it comes wrapped in.
+    /// </summary>
+    private static bool IsNote(string name)
+    {
+        var file = Path.GetFileNameWithoutExtension(name);
+        bool Has(params string[] words) => words.Any(w => file.Contains(w, StringComparison.OrdinalIgnoreCase));
+        bool Starts(params string[] words) => words.Any(w => file.StartsWith(w, StringComparison.OrdinalIgnoreCase));
+        return Path.GetExtension(name).ToLowerInvariant() switch
+        {
+            ".md" or ".pdf" or ".rtf" or ".doc" or ".docx" or ".nfo" or ".url" => true,
+            ".txt" or "" => Has("readme", "read me", "read_me", "leeme", "léeme", "license", "licence") || Starts("copying", "changelog", "change log", "credits", "install", "instruc", "how to", "extract"),
+            ".html" => Has("readme"),
+            ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" => Starts("preview", "screenshot", "thumbnail"),
+            ".ini" => file.Equals("modinfo", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
+    }
 
     private const string TooBig = "El archivo es demasiado grande para ser un mod.";
 
@@ -26,7 +46,7 @@ public static class ModArchive
         return some.Length > MaxFiles ? throw new ModException(TooBig) : [.. some.Where(e => !e.IsDirectory)];
     }
 
-    /// <summary>Unpacks into an empty folder. Refuses links, encrypted files and anything that would land outside.</summary>
+    /// <summary>Unpacks into an empty folder what is for the game. Refuses links, encrypted files and anything that would land outside.</summary>
     public static void Extract(string archive, string into) => Guard(archive, a =>
     {
         var root = Path.GetFullPath(into);
@@ -46,6 +66,7 @@ public static class ModArchive
             if (!string.IsNullOrEmpty(entry.LinkTarget)) throw new ModException($"El archivo trae un enlace ({name}). No lo instalo.");
             if (SafePath.Inside(root, name) is not { } target)
                 throw new ModException($"El archivo intenta escribir fuera de su carpeta ({name}). No lo instalo.");
+            if (IsNote(name)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             using var from = open();
             using var to = File.Create(target);

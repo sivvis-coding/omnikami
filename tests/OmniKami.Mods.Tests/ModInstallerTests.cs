@@ -553,12 +553,25 @@ public class ModInstallerTests : InFolder
         var game = Profile(Smooth, Fix, Sharp);
         var fix = Archive("dinput8.dll", "fix.ini");
         Assert.Contains("expulsar", Assert.Throws<ModException>(() => _mods.Ask(game, new(true, "Te podrían expulsar."), fix, Fix)).Message);
-        Assert.Contains("instalador", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("setup.exe"), null)).Message);
+        Assert.Contains("instalador", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("setup.exe", "readme.txt"), null)).Message);
+        Assert.Equal("El archivo no trae ningún mod.", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("readme.txt"), null)).Message);
         Assert.Contains("salir de la carpeta", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("../../x.dll", "y.dll"), null)).Message);
         Assert.Contains("Cierra el juego", Assert.Throws<ModException>(() => new ModInstaller(Game, Path.Combine(_root, "store"), () => true).Ask(game, Clean, fix, Fix)).Message);
         Put("Sharp", "dxgi.dll", "sharp.ini");
         Assert.Contains("junto a Sharp. Quita ese primero", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, fix, Fix)).Message);
         Assert.Contains("Choca con «Sharp»", Assert.Throws<ModException>(() => _mods.Ask(game, Clean, Archive("DXGI.dll"), null)).Message);
+    }
+
+    [Fact]
+    public void What_it_would_not_know_how_to_put_is_not_put()
+    {
+        ModException Refused(params string[] files) => Assert.Throws<ModException>(() => _mods.Ask(Profile(), Clean, Archive(files), null));
+        Assert.StartsWith("Trae otros archivos comprimidos.", Refused("Black.zip", "Red.7z", "readme.txt").Message);
+        Assert.StartsWith("Trae opciones para elegir", Refused("fomod/ModuleConfig.xml", "00 Core/a.bin", "10 Extra/b.bin").Message);
+        Assert.StartsWith("Trae 2 versiones", Refused("X/FOMOD/moduleconfig.xml", "X/A/dxgi.dll", "X/B/dxgi.dll").Message); // that much it does know
+        Assert.Equal("El archivo no trae ningún mod.", Refused("fomod/info.xml", "fomod/logo.bmp").Message);
+        PutArchive("X", "fomod/info.xml", "a.bin", "extra.zip"); // only its name and who made it
+        Assert.Equal(["a.bin", "extra.zip"], Snapshot().Keys.Where(f => !f.StartsWith("data") && f != "Nioh3.exe").Order());
     }
 
     [Fact]
@@ -575,6 +588,38 @@ public class ModInstallerTests : InFolder
                 Assert.Contains(f.Path, Assert.Throws<ModException>(() => _mods.Ask(Profile(), Clean, Archive([.. files.Where(n => n.EndsWith(Path.GetFileName(f.Path))), .. files]), null)).Message);
             _mods.Uninstall(mod.Id);
         }
+    }
+
+    /// <summary>Asks and installs, as the screen does.</summary>
+    private InstalledMod PutArchive(string name, params string[] files)
+    {
+        var (archive, unpacked) = (Archive(files), Path.Combine(_root, "unpack", name));
+        _mods.Ask(Profile(), Clean, archive, null);
+        ModArchive.Extract(archive, unpacked);
+        return _mods.Install(name, unpacked);
+    }
+
+    [Fact]
+    public void The_notes_of_a_mod_are_not_for_the_game()
+    {
+        var before = Snapshot();
+        string[] notes = ["README.txt", "x/Read me first.txt", "LÉEME.txt", "readme", "readme.html", "License.txt", "LICENCE", "Changelog.txt", "change log v2.txt", "credits.txt", "Install instructions.txt", "INSTRUCCIONES.txt",
+            "how to install.txt", "EXTRACT_TO_GAME_FOLDER", "!! README_EXTRACT ALL FILES TO GAME FOLDER !!.txt", "notes.md", "Guide.pdf", "Nexus.url", "modinfo.ini", "Preview.png", "screenshot_2.jpg"];
+        string[] own = ["fix.asi", "fix.ini", "enabled.txt", "mods.txt", "textures/wall.png", "ui/install.html", "readme/a.dat"];
+        string[] Of(int mod) => [.. own.Select(f => f.Replace(".", $"{mod}."))];
+        PutArchive("One", [.. notes, .. Of(1)]);
+        PutArchive("Two", [.. notes, .. Of(2)]); // no two mods with a readme could be together
+        Assert.Equal(Of(1).Concat(Of(2)).Order(), Snapshot().Keys.Except(before.Keys).Order());
+    }
+
+    [Theory]
+    [InlineData("README.txt,My mod/fix.asi,My mod/fix.ini", "fix.asi,fix.ini")] // it still comes wrapped
+    [InlineData("modinfo.ini,screenshot.png,natives/stm/x.tex", "natives/stm/x.tex")]
+    public void And_do_not_change_where_the_rest_goes(string files, string goes)
+    {
+        var before = Snapshot();
+        PutArchive("X", files.Split(','));
+        Assert.Equal(goes.Split(',').Order(), Snapshot().Keys.Except(before.Keys).Order());
     }
 
     [Fact]

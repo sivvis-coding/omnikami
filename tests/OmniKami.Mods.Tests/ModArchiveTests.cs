@@ -54,9 +54,10 @@ public class ModArchiveTests : InFolder
     public void Unpacks_a_7z()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "small.7z");
-        Assert.Equal(["sub/OptiScaler.dll", "readme.txt"], ModArchive.List(path).OrderDescending());
+        Assert.Equal(["sub/OptiScaler.dll"], ModArchive.List(path)); // and a readme.txt, that is not for the game
         ModArchive.Extract(path, Out);
         Assert.Equal("library", File.ReadAllText(Path.Combine(Out, "sub", "OptiScaler.dll")).Trim());
+        Assert.Single(Directory.GetFileSystemEntries(Out));
     }
 
     [Theory]

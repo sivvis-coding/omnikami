@@ -56,6 +56,7 @@ public static partial class DownloadFinder
         return [.. Archives(downloads).Take(AtMost).Where(path => !given.Contains(path)).SelectMany(path =>
         {
             if (Contents(path) is not { } files) return [new OtherDownload(path)];
+            if (files.Count == 0) return []; // only papers
             if (game.Mods.FirstOrDefault(m => Matches(files, m)) is { } mod) return [new(path, mod)];
             var one = new OtherDownload(path, NotFor: NotFor(files, others, place));
             return Versions.Of(files, program) is { Count: > 0 and <= MostChoices } versions ? versions.Select(v => one with { Choice = v.Name }) : [one];
