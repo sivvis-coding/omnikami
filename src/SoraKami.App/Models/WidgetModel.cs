@@ -27,6 +27,7 @@ public sealed partial class WidgetModel : ObservableObject
     public ListenModel Voice { get; }
     public AssistantModel Assistant { get; }
 
+    /// <param name="openApp">Opens the whole window once the panel is out of the way.</param>
     public WidgetModel(GameHub hub, ListenModel voice, Action<Action> onScreen, Action hide, Action openApp)
     {
         (_hub, Voice, _hide, _openApp) = (hub, voice, hide, openApp);
@@ -45,6 +46,11 @@ public sealed partial class WidgetModel : ObservableObject
         if (Assistant.Judge()) Tab = 2;
     }
     public void Disappear() { Shown = false; Game = null; Away(); }
+    /// <summary>The game has gone because the panel has come: it is in exclusive full screen, where nothing can be over it.</summary>
+    public void PutAway()
+    {
+        if (HasGame && Toast.Length == 0) Say("El juego se ha minimizado porque está en pantalla completa exclusiva. Con «Volver» lo recuperas. Para verme encima, elige «sin bordes» en sus opciones de pantalla.");
+    }
     /// <summary>Another window is in front. Nobody is listened to, nor talked to, while looking at something else.</summary>
     public void Away() { Assistant.Leave(); Voice.Leave(); Hearing = false; }
 
@@ -125,5 +131,5 @@ public sealed partial class WidgetModel : ObservableObject
     [RelayCommand] private void Next() => Game?.Trophies.Move(1);
     [RelayCommand] private void Previous() => Game?.Trophies.Move(-1);
     [RelayCommand] private void Hide() => _hide();
-    [RelayCommand] private void OpenApp() { _hide(); _openApp(); }
+    [RelayCommand] private void OpenApp() { _openApp(); _hide(); }
 }

@@ -102,14 +102,24 @@ public sealed class Stage : IDisposable
     /// <summary>The widget and the app at the same time; <see cref="Window"/> becomes the widget.</summary>
     public Stage ShowWidget()
     {
-        var w = new WidgetWindow();
-        w.DataContext = new WidgetModel(Hub, Voice, OnScreen, w.Leave, () => { }) { Glance = TimeSpan.FromMilliseconds(50) };
+        // Never the real windows: whoever runs the tests may be playing.
+        var w = new WidgetWindow { Front = () => Front, IsPutAway = _ => PutAway || Exclusive && Window?.IsVisible == true, GiveBack = GivenBack.Add, Fold = TimeSpan.FromMilliseconds(1) };
+        w.DataContext = new WidgetModel(Hub, Voice, OnScreen, w.Leave, () => w.Afterwards(() => TimesOpened++)) { Glance = TimeSpan.FromMilliseconds(50) };
         Window = w;
         Widget.Assistant.Blink = TimeSpan.Zero;
         w.Toggle();
         Settle();
         return this;
     }
+
+    /// <summary>The window that is in front, whether it has put itself away, and those that have been given the controls back.</summary>
+    public nint Front = 1;
+    public bool PutAway;
+    /// <summary>The game puts itself away as soon as the panel comes.</summary>
+    public bool Exclusive;
+    public List<nint> GivenBack { get; } = [];
+    /// <summary>The whole window has been asked for from the panel.</summary>
+    public int TimesOpened { get; private set; }
 
     public void Toggle() { ((WidgetWindow)Window!).Toggle(); Settle(); }
 

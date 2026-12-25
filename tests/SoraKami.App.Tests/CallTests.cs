@@ -138,4 +138,39 @@ public class CallTests
         Call(playing: false);
         Assert.Equal((false, false, 1), (whole.IsVisible, panel.IsVisible, opened));
     }
+
+    [AvaloniaTheory, InlineData(true), InlineData(false)]
+    public void Going_back_gives_the_controls_to_the_game_and_says_so_if_it_had_put_itself_away(bool withB)
+    {
+        using var s = new Stage { Exclusive = true };
+        s.StartGame("Full");
+        s.ShowWidget();
+        s.Until(() => s.Widget.Toast.Length > 0);
+        Assert.StartsWith("El juego se ha minimizado porque está en pantalla completa exclusiva.", s.Widget.Toast);
+        s.Shot("put-away");
+        if (withB) s.Press(Pad.B); else s.Widget.HideCommand.Execute(null);
+        Assert.Equal((false, 1, (nint)1), (s.Window!.IsVisible, s.GivenBack.Count, s.GivenBack[0]));
+    }
+
+    [AvaloniaTheory, InlineData(true, false), InlineData(false, true)]
+    public void Nothing_is_said_of_a_game_that_stays_or_that_was_already_away(bool stays, bool already)
+    {
+        using var s = new Stage { PutAway = already };
+        s.StartGame("Full");
+        s.ShowWidget();
+        for (int i = 0; i < 20; i++) { Thread.Sleep(2); s.Settle(); }
+        Assert.Equal((stays, ""), (!s.PutAway, s.Widget.Toast));
+        s.Press(Pad.B);
+        Assert.Single(s.GivenBack);
+    }
+
+    [AvaloniaFact]
+    public void On_the_way_to_the_whole_window_the_game_is_not_brought_out_only_to_go_again()
+    {
+        using var s = new Stage();
+        s.StartGame("Full");
+        s.ShowWidget();
+        s.Widget.OpenAppCommand.Execute(null);
+        Assert.Equal((false, 1, 0), (s.Window!.IsVisible, s.TimesOpened, s.GivenBack.Count));
+    }
 }

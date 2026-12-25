@@ -56,7 +56,7 @@ public class ModuleTests
     [Fact]
     public void Every_module_explains_itself()
     {
-        foreach (var dir in Directory.GetDirectories(Path.Combine(Root, "src")))
+        foreach (var dir in Directory.GetDirectories(Path.Combine(Root, "src")).Where(d => Directory.EnumerateFiles(d, "*.csproj").Any())) // git leaves the bin and obj of a module that has changed its name
             Assert.True(File.Exists(Path.Combine(dir, "README.md")), $"{Path.GetFileName(dir)} has no README.md");
     }
 }
