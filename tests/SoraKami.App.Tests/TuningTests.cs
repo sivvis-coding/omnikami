@@ -851,7 +851,7 @@ public class TuningTests
         s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 90) };
         Play(s, 30);
         Say(s, "¿Por qué va a tirones?");
-        Assert.Contains(". Otro programa ha cambiado el límite de FPS, quizá Armoury Crate.", read);
+        Assert.Contains(". Otro programa ha cambiado el límite de FPS, quizá AMD Software o Armoury Crate.", read);
         Assert.Contains("\nFPS: 48, límite 90. ", read); // the one that there is, and not ours
         Proposes(s, """{"ris":"50"}""");
         Say(s, "Sube la nitidez");

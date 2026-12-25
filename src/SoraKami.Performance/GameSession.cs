@@ -48,6 +48,8 @@ public sealed class GameSession
     private string _message = "";
     private string? _failed;
     private bool _begun, _back, _ended; // what the plan says nothing about has yet to go back
+    private int _coming; // windows left in which the player has just come to the game
+    private bool _insisted; // since they came
     private GamePlan? _given; // the one whose limit was of another program when a new one was asked for
 
     /// <summary>Who puts the limit. Nobody, when the driver does not obey.</summary>
@@ -85,6 +87,7 @@ public sealed class GameSession
             if (!same || _limiter == Limiter.Nobody) _limiter = (back || !limit && plan.Target is null) && (theirs || given) ? Limiter.Another : Limiter.Us;
             (_plan, _still, _message, _failed) = (plan, plan, "", null);
             _windows.Clear();
+            Coming(); // the panel is in front, or the game has just been opened
             _back |= back;
             Apply(plan.Driver ?? new(), _back);
             try { _scaled = _driver?.Read().Rsr?.On ?? _scaled; }
@@ -113,6 +116,11 @@ public sealed class GameSession
             if (_ended || _windows.Add(frame) is not { } window) return;
             var stats = FrameStats.From(window, _keeper.Cap);
             _message = "";
+            if (Insist())
+            {
+                Tell(FrameStats.Empty); // it was measured without the limit
+                return;
+            }
             NoticeOthers();
             if (_history.Count % PerMinute == 0) Look();
             _history.Add((AsNow, stats));
@@ -126,7 +134,15 @@ public sealed class GameSession
     }
 
     /// <summary>The player is looking at something else: what was being measured is not play.</summary>
-    public void Away() { lock (_lock) _windows.Clear(); }
+    public void Away()
+    {
+        lock (_lock)
+        {
+            _windows.Clear();
+            Coming();
+        }
+    }
+    private void Coming() => (_coming, _insisted) = (2, false);
 
     /// <summary>How it goes now. What was measured with another plan or another limit says less about this one, but more than a few seconds.</summary>
     public FrameStats Going => WithThis is { Seconds: >= 60 } enough ? enough : Overall;
@@ -215,6 +231,24 @@ public sealed class GameSession
         return _driver?.ReadCap() is { } now ? now with { On = false } : null;
     }
 
+    // Some programs have a profile for each game, and with it they put back the limit there was as soon as the game is in front. Nobody has
+    // chosen that, so ours goes in again, once each time that the player comes to the game. If it does not stay, it is of whoever insists.
+    private bool Insist()
+    {
+        if (_coming == 0) return false;
+        _coming--;
+        if (_driver is null || _limiter != Limiter.Us || _insisted) return false;
+        try
+        {
+            var cap = _driver.ReadCap();
+            if (_driver.Theirs(new(Cap: cap)).Cap is null || !_driver.IsUndone(cap)) return false;
+        }
+        catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { return false; }
+        (_insisted, _message) = (true, $"Otro programa había quitado {(_keeper.Cap is { } ours ? $"el límite de {ours}" : "lo de ir sin límite")} al volver al juego. Lo he puesto otra vez.");
+        Apply(new());
+        return true;
+    }
+
     // Two programs setting the same limit would fight for ever. The other one wins, and the player is told.
     private void NoticeOthers()
     {
@@ -251,7 +285,7 @@ public sealed class GameSession
         var why = _limiter switch
         {
             Limiter.Another when _plan is { Target: null, Free: false } => "Ya tenías puesto un límite de FPS fuera de SoraKami y lo respeto. Si quieres otro, o ninguno, elígelo aquí.",
-            Limiter.Another => "Otro programa ha cambiado el límite de FPS, quizá Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.",
+            Limiter.Another => "Otro programa ha cambiado el límite de FPS, quizá AMD Software o Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.",
             Limiter.Nobody => _failed!,
             _ => "",
         };
