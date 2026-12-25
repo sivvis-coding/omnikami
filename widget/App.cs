@@ -34,7 +34,7 @@ internal sealed partial class App : Application
             frame.RequestedTheme = _widget.RequestedTheme;
             Show(frame, "Abre SoraKami encima del juego.");
         }
-        catch (Exception e) { Show(frame, $"Game Bar me ha abierto, pero no nos entendemos.\n{e.GetType().Name}: {e.Message}"); }
+        catch (Exception e) { Show(frame, $"Game Bar me ha abierto, pero no nos entendemos.\nDetalle técnico: {e.GetType().Name}: {e.Message}"); }
     }
 
     private const string NotThere = "No he podido abrirlo. Abre SoraKami en el escritorio, entra en «Ajustes» y pon «Abrirme desde Game Bar: sí».";
@@ -47,7 +47,7 @@ internal sealed partial class App : Application
         {
             string how;
             try { how = await _widget!.LaunchUriAsync(new Uri("sorakami:panel")) ? "Abriendo SoraKami…" : NotThere; }
-            catch (Exception e) { how = $"{NotThere}\n{e.GetType().Name}: {e.Message}"; }
+            catch (Exception e) { how = $"{NotThere}\nDetalle técnico: {e.GetType().Name}: {e.Message}"; }
             await told.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () => told.Text = how);
         };
         frame.Content = new StackPanel { Padding = new Thickness(20), Spacing = 16, Children = { told, button } };

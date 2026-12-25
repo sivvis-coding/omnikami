@@ -48,10 +48,10 @@ public sealed class DemoHandheld : IHandheld
         /// <summary>With fewer the pretend game slows down.</summary>
         public int Needs { get; set; } = 12;
         public int? Mode() => Picked;
-        public int WattsOf(int mode) => mode switch { 1 => 25, 2 => 13, _ => 17 };
+        public int? WattsOf(int mode) => mode switch { 0 => 17, 1 => 25, 2 => 13, _ => null };
         public int Least => 7;
         public void Write(int watts) => Watts = Refuses ? throw new PowerException("La consola no me deja cambiar los vatios. Los dejo como estaban.") : watts;
-        public void Back(int mode) => Watts = WattsOf(mode);
+        public void Back(int mode) => Watts = WattsOf(mode)!.Value;
     }
     public DemoPower Asus { get; } = new();
     public List<InstalledGame> Library { get; } = [];

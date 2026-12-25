@@ -9,10 +9,11 @@ public class PowerTests : InFolder
         public int Watts = 25;
         public bool Refuses;
         public int? Mode() => Now;
-        public int WattsOf(int mode) => mode switch { 1 => 25, 2 => 13, _ => 17 };
+        public int? WattsOf(int mode) => mode switch { 0 => 17, 1 => 25, 2 => 13, _ => null };
         public int Least => 7;
         public void Write(int watts) => Watts = Refuses ? throw new PowerException("no") : watts;
-        public void Back(int mode) => Watts = WattsOf(mode);
+        public int Extra; // what a mode gives over its watts
+        public void Back(int mode) => (Now, Watts) = (mode, WattsOf(mode)!.Value + Extra);
     }
 
     private readonly FakePower _asus = new();
@@ -69,7 +70,9 @@ public class PowerTests : InFolder
     {
         var s = Session(Saving);
         Play(s, 10, needs: 12);
-        Play(s, 3, needs: 18);
+        Play(s, .25, needs: 18);
+        Assert.Equal((25, 60), (_asus.Watts, s.State.Cap)); // all of them, and not little by little
+        Play(s, 8, needs: 18);
         Assert.Equal((18, 60), (_asus.Watts, s.State.Cap));
         Play(s, 5, needs: 1, most: 45); // not even with all of them
         Assert.Equal(40, s.State.Cap);
@@ -80,9 +83,11 @@ public class PowerTests : InFolder
     public void Another_day_it_begins_where_it_was()
     {
         var s = Session(Saving, enough: (60, 14));
+        Assert.Equal(25, _asus.Watts); // nobody has seen yet how it runs, and perhaps nobody will
+        Play(s, .1, needs: 14);
         Assert.Equal(15, _asus.Watts);
         s.End();
-        Session(Saving with { Target = 40 }, enough: (60, 14)); // that was for another limit
+        Play(Session(Saving with { Target = 40 }, enough: (60, 14)), .1, needs: 14); // that was for another limit
         Assert.Equal(25, _asus.Watts);
     }
 
@@ -151,6 +156,76 @@ public class PowerTests : InFolder
         Assert.NotNull(s.State.Watts);
         s.End();
         Assert.Equal(13, _asus.Watts);
+    }
+
+    [Fact]
+    public void Watts_set_by_hand_in_Armoury_Crate_are_never_taken_for_a_mode_of_which_they_are_known()
+    {
+        var s = Session(Saving);
+        Play(s, 2, needs: 10);
+        (_asus.Now, _asus.Watts) = (4, 30);
+        Play(s, 1, needs: 10);
+        Assert.Equal((4, 30, null), (_asus.Now, _asus.Watts, s.State.Watts));
+        s.End();
+        Assert.Equal((4, 30, false), (_asus.Now, _asus.Watts, Guard().Changed));
+        Assert.Null(Guard().Most);
+    }
+
+    [Fact]
+    public void All_the_watts_are_those_of_the_mode_with_what_it_gives_over_them()
+    {
+        (_asus.Now, _asus.Watts, _asus.Extra) = (0, 21, 4);
+        var s = Session(Saving);
+        Play(s, 5, needs: 19); // with the 17 that the mode says it would not do
+        Assert.Equal((21, 60), (_asus.Watts, s.State.Cap));
+    }
+
+    [Fact]
+    public void When_nobody_measures_any_more_all_of_them_are_back_until_somebody_does()
+    {
+        var s = Session(Saving);
+        Play(s, 8, needs: 15);
+        s.Unmeasured();
+        Assert.Equal((25, null, false), (_asus.Watts, s.State.Watts, Guard().Changed));
+        s.SetPlan(Saving with { Driver = new(Ris: new(true, 50)) }, limit: false);
+        Assert.Equal(25, _asus.Watts);
+        Play(s, .1, needs: 15);
+        Assert.Equal(16, _asus.Watts); // from where it was
+    }
+
+    [Fact]
+    public void In_a_lighter_place_the_limit_goes_up_again_although_with_so_few_watts_there_is_no_room_to_be_seen()
+    {
+        var s = Session(Saving);
+        Play(s, 2, needs: 1, most: 45);
+        Assert.Equal(40, s.State.Cap);
+        // Each watt gives 6 FPS, so with the fewest that hold 40 it could not go much further.
+        for (double t = 0; t < 25 * 60_000;)
+        {
+            double busy = 1000 / (6.0 * _asus.Watts), ms = Math.Max(busy, 1000.0 / s.State.Cap!.Value);
+            s.Add(new("g", 1, ms, 5, busy, false));
+            t += ms;
+        }
+        Assert.Equal((60, true), (s.State.Cap, _asus.Watts < 25));
+    }
+
+    [Fact]
+    public void A_game_that_ignores_the_limit_is_told_and_keeps_its_watts()
+    {
+        var s = Session(new(40, Saving: true));
+        for (double t = 0; t < 6 * 60_000; t += 1000.0 / 115) s.Add(new("g", 1, 1000.0 / 115, 5, 6, false));
+        Assert.Equal((true, 25, null), (s.State.Ignored, _asus.Watts, s.Enough));
+    }
+
+    [Fact]
+    public void On_another_screen_what_was_enough_is_looked_for_again()
+    {
+        var s = Session(Saving);
+        Play(s, 2, needs: 1, most: 45);
+        Play(s, 9, needs: 10, most: 45);
+        Assert.Equal((40, true), (s.State.Cap, s.Enough is { Fps: 40 }));
+        s.OnScreen(60);
+        Assert.Null(s.Enough);
     }
 
     [Fact]

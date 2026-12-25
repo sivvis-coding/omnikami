@@ -46,6 +46,8 @@ public sealed class GameSession
     private readonly PowerGuard? _power;
     private (int Fps, int Watts)? _enough;
     private WattKeeper? _watts; // null while they are not ours
+    private bool _measured; // somebody is looking at how it runs. Without that nobody would give the watts back
+    private int _settled; // windows with the fewest watts and a limit lower than the chosen one
     private int _gone; // looks in a row with something else in front
     private readonly SessionLog _log;
     private readonly Func<Conditions> _conditions;
@@ -104,7 +106,7 @@ public sealed class GameSession
             if (_ended) return;
             bool same = !limit && plan.Target == _plan.Target && plan.Auto == _plan.Auto;
             if (!limit && plan == _plan) _again++; // it was not as the plan says, so neither is what was measured
-            NoticeOthers(); // nobody has looked since the panel is open
+            if (limit || !Insist()) NoticeOthers(); // nobody has looked since the panel is open
             bool theirs = _limiter == Limiter.Another, given = _given is { } old && old.Target == plan.Target;
             if (!same) _keeper = new(plan.Target, _refreshHz);
             if (!same && !back) _given = limit ? null : theirs ? _plan : given ? null : _given;
@@ -147,6 +149,7 @@ public sealed class GameSession
             NoticeOthers(); // without permission to measure nobody else looks
             (_refreshHz, _keeper) = (refreshHz, new(_plan.Target, refreshHz));
             if (_plan.Target is not null && _limiter == Limiter.Us) Apply(new());
+            Save(again: true);
         }
     }
 
@@ -169,18 +172,23 @@ public sealed class GameSession
                 return;
             }
             NoticeOthers();
+            if (!_measured)
+            {
+                _measured = true;
+                Save(again: true);
+            }
             if (_history.Count % PerMinute == 0) LookAtMachine();
             _history.Add((AsNow, stats));
-            // With fewer watts it is not the game that falls short, so the limit waits until they are back.
-            if (_watts is { Short: true } && TakeAway(stats)) _over = 0;
-            else if (_plan.Auto && _limiter == Limiter.Us && _driver is not null && _keeper.Observe(stats) is { Action: not KeeperAction.None } move)
+            // With fewer watts it is not the game that falls short, so the limit does not go down until they are back.
+            bool fair = _watts is not { Short: true } || _keeper.Cap is { } now && WattKeeper.Holds(stats, now);
+            if (fair && _plan.Auto && _limiter == Limiter.Us && _driver is not null && _keeper.Observe(stats) is { Action: not KeeperAction.None } move)
             {
                 _message = move.Reason;
                 Apply(new());
                 Save(again: true);
                 _over = 0; // it was measured with the limit before
             }
-            else if (_watts is { Short: false } && TakeAway(stats)) _over = 0;
+            else if (_watts is not null && TakeAway(stats)) _over = 0;
             else _over = _limiter == Limiter.Us && _keeper.Cap is { } cap && stats.AvgFps > cap * WellOver ? _over + 1 : 0;
             Tell(stats);
         }
@@ -193,13 +201,14 @@ public sealed class GameSession
     {
         try
         {
-            if (!_plan.Saving || _power is null || _limiter != Limiter.Us || _keeper.Cap is not { } cap)
+            if (!_plan.Saving || !_measured || _power is null || _limiter != Limiter.Us || _keeper.Cap is not { } cap)
             {
                 _watts = null;
                 _power?.Restore();
                 return;
             }
             if (_watts is not null && !again) return;
+            _settled = 0;
             if (_watts is not null) _power.Restore();
             // With one more than what was enough: it is easier to take it away than to begin short.
             _watts = _power.Most is { } most ? new(_power.Least, most, _enough is { } e && e.Fps == cap ? e.Watts + 1 : null) : null;
@@ -212,14 +221,36 @@ public sealed class GameSession
     private bool TakeAway(FrameStats stats)
     {
         if (_limiter != Limiter.Us || _keeper.Cap is not { } cap) { Save(again: false); return false; }
-        bool wasShort = _watts!.Short, changed = _watts.Observe(stats, cap);
-        if (!changed) return wasShort;
+        if (stats.AvgFps > cap * WellOver) return false; // it does not keep to the limit, so that it holds it says nothing
+        bool wasShort = _watts!.Short;
+        if (!_watts.Observe(stats, cap))
+        {
+            // With so few watts nobody could tell that there is room for a higher limit, as in a lighter place.
+            _settled = _watts is { Found: true, Short: true } && cap < _keeper.Chosen ? _settled + 1 : 0;
+            if (_settled < WindowsToTryAgain) return wasShort && !WattKeeper.Holds(stats, cap);
+            _watts.Anew();
+        }
+        _settled = 0;
         try
         {
             if (!_power!.Write(_watts.Watts)) LeaveWatts("Has cambiado de modo en Armoury Crate, así que dejo los vatios como los has puesto.");
         }
         catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { LeaveWatts(e.Message); }
         return true;
+    }
+
+    private const int WindowsToTryAgain = 10 * PerMinute;
+
+    /// <summary>Nobody measures any more, so nobody would see that the game falls short: all the watts go back until somebody does.</summary>
+    public void Unmeasured()
+    {
+        lock (_lock)
+        {
+            if (_ended) return;
+            (_enough, _measured) = (Enough ?? _enough, false);
+            Save(again: true);
+            State = State with { Watts = null, Found = false };
+        }
     }
 
     private void LeaveWatts(string why)

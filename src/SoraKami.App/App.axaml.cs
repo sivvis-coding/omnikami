@@ -52,11 +52,11 @@ public sealed class App : Application
             var summon = new Summon(() => hub.Calls);
             summon.Called += what => onScreen(() =>
             {
-                widget.Call(what, window, playing: hub.Active is not null, Open);
+                if (widget.Call(what, window, playing: hub.Active is not null, Open) is not { } brought) return; // it was to put it away
                 var when = DateTime.Now;
                 DispatcherTimer.RunOnce(() => // Windows takes a moment
                 {
-                    if (widget.IsVisible || window.IsVisible) model.Settings.Came(when, widget.IsActive || window.IsActive); // if not, it was to put it away
+                    if (brought.IsVisible) model.Settings.Came(when, widget.IsActive || window.IsActive); // if not, the player has been quick to go back
                 }, TimeSpan.FromSeconds(1));
             });
             // With SoraKami in front they always arrive, so those do not tell anything.
