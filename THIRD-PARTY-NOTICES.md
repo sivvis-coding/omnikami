@@ -162,7 +162,7 @@ PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 ## Typefaces
 
-M PLUS 1, with the SIL Open Font License 1.1. Who made it, and the licence, in [FONTS-LICENSE.txt](https://github.com/sivvis-coding/omnikami/blob/main/src/SoraKami.App/Assets/FONTS-LICENSE.txt).
+M PLUS 1, with the SIL Open Font License 1.1. Who made it, and the licence, in [FONTS-LICENSE.txt](https://github.com/sivvis-coding/sorakami/blob/main/src/SoraKami.App/Assets/FONTS-LICENSE.txt).
 
 ## Not inside, but downloaded if you ask for it
 

@@ -59,7 +59,7 @@ public sealed class UpdaterTests : InFolder
     [Theory]
     [InlineData("omnikami")]
     [InlineData("sorakami")]
-    public async Task Finds_it_where_it_is_going_to_be(string repository)
+    public async Task Finds_it_with_either_name_of_the_repository(string repository)
     {
         var address = $"https://github.com/sivvis-coding/{repository}/releases/download/v0.2.0/SoraKami.exe";
         _hub.Releases = $"[{Release("v0.2.0", address: address)}]";
