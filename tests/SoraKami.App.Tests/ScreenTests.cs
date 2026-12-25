@@ -138,6 +138,51 @@ public class ScreenTests
         Assert.Equal((headline, Diagnosis.WhatLimits(FrameStats.Empty with { Limit = stops, AvgFps = fps }, 40)), (s.Game.Performance.Headline, s.Game.Performance.Detail));
     }
 
+    [AvaloniaTheory, InlineData(true), InlineData(false)]
+    public void A_limit_of_another_program_is_not_taken_for_what_the_player_chose(bool inThePanel)
+    {
+        using var s = new Stage();
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(40));
+        if (!inThePanel) s.Show();
+        s.StartGame("Full");
+        if (inThePanel) s.ShowWidget();
+        var fps = inThePanel ? s.Widget.Game!.Performance : s.Game.Performance;
+        Play(11);
+        Assert.Equal(("Va fino", true, false), (fps.Headline, fps.Is40, fps.CanPutBack));
+
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 1000) };
+        Play(6);
+        Assert.Equal(("Tu límite de 40 no está puesto", "sin límite", Mood.Startled), (fps.Headline, fps.CapText, fps.Mood));
+        Assert.Equal((false, false, true), (fps.Is40, fps.IsFree, fps.CanPutBack));
+        Assert.EndsWith("pulsa «Volver a ponerlo» en la pestaña de los FPS.", fps.Detail);
+        Assert.Equal(40, fps.Wanted); // that is still what they want
+        s.Shot(inThePanel ? "lost-limit-panel" : "lost-limit");
+
+        var button = s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Volver a ponerlo" && b.IsEffectivelyVisible);
+        button.Focus();
+        s.Press(Pad.A);
+        Assert.Equal((new Setting(true, 40), true, false), (s.Handheld.Amd.State.Cap!.Value, fps.Is40, fps.CanPutBack));
+        Play(6);
+        Assert.Equal(("Va fino", "límite 40"), (fps.Headline, fps.CapText));
+
+        void Play(double seconds) { foreach (var f in s.Handheld.Play(seconds)) s.Hub.Session!.Add(f); s.Settle(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(60, false, "No llega a su límite", "límite 60")] [InlineData(1000, false, "Sin límite", "sin límite")] [InlineData(1000, true, "Sin límite", "sin límite")]
+    public void What_nobody_asked_for_here_is_never_a_goal(int cap, bool free, string headline, string text)
+    {
+        using var s = new Stage().Show();
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, cap) };
+        if (free) s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(null, Free: true));
+        s.StartGame("Full");
+        foreach (var f in s.Handheld.Play(6)) s.Hub.Session!.Add(f);
+        s.Settle();
+        var fps = s.Game.Performance;
+        Assert.Equal((headline, text, cap == 1000, false), (fps.Headline, fps.CapText, fps.IsFree, fps.CanPutBack));
+        Assert.Equal(cap == 60, fps.Detail.StartsWith("Ya tenías puesto un límite"));
+    }
+
     [AvaloniaFact]
     public void A_symptom_brings_advice_that_can_be_applied_and_undone()
     {

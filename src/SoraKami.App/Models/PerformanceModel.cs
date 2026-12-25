@@ -40,6 +40,7 @@ public sealed partial class PerformanceModel : ObservableObject
     private readonly Action<string> _say;
     private readonly Action _showMods;
     private FrameStats _stats = FrameStats.Empty;
+    private bool _ours = true; // the last time that everything was looked at
 
     [ObservableProperty] public partial string Headline { get; private set; } = "";
     [ObservableProperty] public partial string Detail { get; private set; } = "";
@@ -74,11 +75,16 @@ public sealed partial class PerformanceModel : ObservableObject
     private GamePlan Plan => _hub.Saved(_game.Profile.Id).Plan;
     private GameSession? Session => _hub.SessionOf(_game);
 
-    public bool Is30 => Plan.Target == 30;
-    public bool Is40 => Plan.Target == 40;
-    public bool Is60 => Plan.Target == 60;
-    public bool IsCustom => Plan.Target is { } t && !Presets.Contains(t);
-    public bool IsFree => Plan.Target is null && (Plan.Free || Session?.Limits != false);
+    // Only what is being done is marked, or what will be when the game is open.
+    private int? Done => Session?.Limits == false ? null : Plan.Target;
+    public bool Is30 => Done == 30;
+    public bool Is40 => Done == 40;
+    public bool Is60 => Done == 60;
+    public bool IsCustom => Done is { } t && !Presets.Contains(t);
+    public bool IsFree => Plan.Target is null && Session?.State.Cap is null;
+    /// <summary>What they chose is not being done.</summary>
+    public bool CanPutBack => Plan.Target is not null && Session?.Limits == false;
+    [RelayCommand] private void PutBack() => Change(plan => plan);
     public bool Auto => Plan.Auto;
     public string AutoText => Auto ? "Automático: sí" : "Automático: no";
     public bool IsBlurry => Symptom == Games.Symptom.Blurry;
@@ -154,14 +160,15 @@ public sealed partial class PerformanceModel : ObservableObject
     /// <summary>New measurements while playing. Only the text changes, so that the cards do not move under the player's thumb.</summary>
     public void Show(LiveState live)
     {
-        bool first = _stats.Frames == 0;
+        bool first = _stats.Frames == 0 || live.Ours != _ours;
         _stats = live.Stats;
         Describe(live);
-        if (first && live.Stats.Frames > 0) Refresh();
+        if (first && (live.Stats.Frames > 0 || live.Ours != _ours)) Refresh();
     }
 
     public void Refresh()
     {
+        _ours = Session?.State.Ours != false;
         if (Session is { } s)
         {
             _stats = s.Overall;
@@ -173,7 +180,7 @@ public sealed partial class PerformanceModel : ObservableObject
             var verdict = Diagnosis.Explain(history[^1], history);
             Mood = Mood.Calm;
             Headline = "Última partida";
-            Display(_stats, history[^1].FinalCap, history[^1].ChosenFps, []);
+            Display(_stats, LiveState.Real(history[^1].FinalCap), history[^1].ChosenFps, []);
             Detail = verdict.Summary;
         }
         else
@@ -216,21 +223,24 @@ public sealed partial class PerformanceModel : ObservableObject
 
     private void Describe(LiveState live)
     {
-        Mood = live is { Stats.Frames: > 0, Cap: { } most } && !live.Stats.Reaches(most) ? Mood.Startled : Mood.Calm;
+        // What they chose and what there is are two things, and only the first one is a goal.
+        var lost = live is { Ours: false, Plan.Target: { } chosen } ? $"Tu límite de {chosen} no está puesto" : null;
+        Mood = lost is not null || live is { Stats.Frames: > 0, Cap: { } most } && !live.Stats.Reaches(most) ? Mood.Startled : Mood.Calm;
         if (live.Stats.Frames == 0)
         {
             var why = NotAllowed(_hub.Handheld.Permission());
             (HasNumbers, Average) = (false, null);
-            Headline = why is null ? "Midiendo…" : "Sin medir";
+            Headline = lost ?? (why is null ? "Midiendo…" : "Sin medir");
             Detail = live.Message.Length > 0 ? live.Message : why ?? "Vuelve al juego y dame unos segundos de partida.";
             return;
         }
         Display(live.Stats, live.Cap, live.Plan.Target, Session?.Recent(Views.Graph.Count) ?? []);
-        Headline = live switch
+        Headline = lost ?? live switch
         {
             { Cap: null } => "Sin límite",
             { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"Ajustado a {now}",
-            { Cap: { } now } when !live.Stats.Reaches(now) => $"No llega a {now}",
+            { Cap: { } now, Ours: true } when !live.Stats.Reaches(now) => $"No llega a {now}",
+            { Cap: { } now } when !live.Stats.Reaches(now) => "No llega a su límite", // nobody has chosen it here
             _ => "Va fino",
         };
         Detail = live switch
