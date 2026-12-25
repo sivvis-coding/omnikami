@@ -211,13 +211,18 @@ public class AdvisorTests
     public void Nothing_measured_yet_means_no_guesses_about_speed() =>
         Assert.Empty(Advisor.Advise(new(Plain, FrameStats.Empty, Off, new Dictionary<Option, string>(), new(60), [], []), null));
 
+    private static IReadOnlyList<GameProfile> Games()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root!.FullName, "SoraKami.slnx"))) root = root.Parent;
+        return GameCatalog.Load(GameFolder.InDirectory(Path.Combine(root.FullName, "games"))).Games;
+    }
+
     /// <summary>Whatever game folders say, these must hold in every situation.</summary>
     [Fact]
     public void No_game_folder_can_break_the_basic_rules()
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(root!.FullName, "SoraKami.slnx"))) root = root.Parent;
-        var games = GameCatalog.Load(GameFolder.InDirectory(Path.Combine(root.FullName, "games"))).Games.Append(Rich).Append(Plain);
+        var games = Games().Append(Rich).Append(Plain);
 
         foreach (var game in games)
         foreach (var fps in new[] { 25.0, 37, 45, 70 })
@@ -313,5 +318,56 @@ public class AdvisorTests
         // Two that scale the image spoil it.
         var both = Proposal.All([Rsr(true), new("", "", Set: new Dictionary<Option, string> { [Option.Upscaler] = "FSR" })], null, At(40, Limit.Gpu, driver: Off, settings: new(Usual) { [Option.Upscaler] = "OFF" }))!;
         Assert.Empty(both.Set);
+    }
+
+    /// <summary>By hand, from the lowest to the highest and with all of them at once, nothing is written that the game does not admit.</summary>
+    [Fact]
+    public void Moving_the_graphics_never_leaves_what_the_game_admits()
+    {
+        var games = Games().Where(g => g.Settings is { Options.Count: > 1 }).ToArray();
+        Assert.NotEmpty(games);
+        foreach (var game in games)
+        {
+            var options = game.Settings!.Options;
+            var all = options.ToDictionary(o => o.Key, o => o.Value.Values?[0] ?? $"{o.Value.Min}");
+            Situation With(IReadOnlyDictionary<Option, string> settings) => At(60, Limit.Cap, game, settings: new(settings));
+            foreach (var option in Proposals.Knobs(With(all)).Select(k => k.Option))
+            {
+                var (value, steps) = (all[option], 0);
+                while (Proposals.Knobs(With(all.With(new Dictionary<Option, string> { [option] = value }))).Single(k => k.Option == option).More is { } more)
+                {
+                    Assert.True(options[option].Allows(more) && ++steps < 50, $"{game.Name}: {option} {more}");
+                    value = more;
+                }
+                Assert.True(steps > 0, $"{game.Name}: {option} does not move");
+            }
+            foreach (var level in Enum.GetValues<Level>())
+            {
+                var set = Proposals.At(level, With(all));
+                Assert.All(set, o => Assert.True(options[o.Key].Allows(o.Value) && o.Value != options[o.Key].Off, $"{game.Name}: {o}"));
+                Assert.Equal((0, true), (Proposals.At(level, With(all.With(set))).Count, Proposals.HasLevels(With(all.With(set)))));
+            }
+        }
+    }
+
+    [Fact]
+    public void Each_level_takes_the_word_of_the_game_that_is_closest()
+    {
+        var game = GameProfile.Generic("G", "g.exe", null) with
+        {
+            Settings = new("%GAME%/a.ini", SettingsFormat.Ini, new Dictionary<Option, OptionMap>
+            {
+                [Option.Shadows] = new("a", ["OFF", "LIGHTEST", "LIGHT", "STANDARD", "HIGH", "VERY_HIGH", "HIGHEST"], Off: "OFF"), [Option.Textures] = new("b", ["LONG_NAME_LOW", "LONG_NAME_MEDIUM", "LONG_NAME_HIGH", "LONG_NAME_STRANGE"]),
+                [Option.Effects] = new("c", ["LIMITED", "NORMAL"]), [Option.DrawDistance] = new("d", Min: 0, Max: 1), [Option.MotionBlur] = new("e", ["OFF", "HIGH"], Off: "OFF"),
+            }),
+        };
+        var now = At(60, Limit.Cap, game, settings: new() { [Option.Shadows] = "OFF", [Option.Textures] = "LONG_NAME_STRANGE", [Option.Effects] = "?", [Option.DrawDistance] = "0.5", [Option.MotionBlur] = "OFF" });
+        string Of(Level level) => string.Join(' ', Proposals.At(level, now).OrderBy(o => o.Key).Select(o => o.Value));
+        Assert.Equal("LIGHT LIMITED LONG_NAME_LOW", Of(Level.Low));
+        Assert.Equal("STANDARD NORMAL LONG_NAME_MEDIUM", Of(Level.Medium));
+        Assert.Equal("HIGH NORMAL LONG_NAME_HIGH", Of(Level.High));
+        Assert.Equal("HIGHEST NORMAL LONG_NAME_HIGH", Of(Level.Highest));
+        Assert.Null(Proposals.LevelOf(now));
+        Assert.Equal(Level.Low, Proposals.LevelOf(now with { Settings = now.Settings.With(Proposals.At(Level.Low, now)) }));
     }
 }

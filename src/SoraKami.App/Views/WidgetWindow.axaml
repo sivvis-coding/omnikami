@@ -45,6 +45,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <v:GraphicsPanel />
             </StackPanel></Panel>
 
             <Panel IsVisible="{Binding OnTrophies}"><StackPanel Spacing="12" DataContext="{Binding Game.Trophies}" x:DataType="m:TrophiesModel">

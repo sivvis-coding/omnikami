@@ -31,6 +31,19 @@ public sealed partial class AdviceCard(Advice advice, Action<AdviceCard> act, st
     [RelayCommand] private void Act() => act(this);
 }
 
+/// <summary>One option of the graphics, with a button on each side.</summary>
+public sealed partial class KnobRow(Knob knob, Action<Option, string> to) : ObservableObject
+{
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Now))] public partial Knob Knob { get; set; } = knob;
+    public string Name => Knob.Name;
+    public string Now => Knob.Now;
+    public string LessName => $"Menos: {Name}";
+    public string MoreName => $"Más: {Name}";
+    // At the end of the way the button stays: if it went, the gamepad would be left on another one.
+    [RelayCommand] private void Less() { if (Knob.Less is { } value) to(Knob.Option, value); }
+    [RelayCommand] private void More() { if (Knob.More is { } value) to(Knob.Option, value); }
+}
+
 public sealed partial class PerformanceModel : ObservableObject
 {
     public static readonly int[] Presets = [30, 40, 60];
@@ -227,10 +240,53 @@ public sealed partial class PerformanceModel : ObservableObject
         var now = _hub.SituationOf(_game, _say);
         foreach (var a in Advisor.Advise(now, Symptom)) Advice.Add(new(a, Act, file));
         NothingToAdvise = Advice.Count == 0;
+        ShowKnobs(now);
         // In the panel, what changes the game has no button of its own.
         bool useful = Advice.Count(a => a.Advice is { Set: not null } or { Driver: not null }) > 1 || Session is not null && Advice.Any(a => a.Advice.Set is not null);
         _all = useful && Proposal.All(Advice.Select(a => a.Advice), Symptom, now) is { } what ? (what, now) : null;
         AllText = _all is { } all && Proposals.Changes(all.What, all.Now) is var (atOnce, later) ? string.Join('\n', atOnce.Concat(later)) : "";
+    }
+
+    // --- the graphics by hand ---
+
+    public ObservableCollection<KnobRow> Knobs { get; } = [];
+    [ObservableProperty] public partial bool HasKnobs { get; private set; }
+    /// <summary>All of the quality can go to one level with one button.</summary>
+    [ObservableProperty] public partial bool HasLevels { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLow), nameof(IsMedium), nameof(IsHigh), nameof(IsHighest))] public partial Level? Level { get; private set; }
+    public bool IsLow => Level == Performance.Level.Low;
+    public bool IsMedium => Level == Performance.Level.Medium;
+    public bool IsHigh => Level == Performance.Level.High;
+    public bool IsHighest => Level == Performance.Level.Highest;
+    [ObservableProperty] public partial bool Adjusting { get; private set; }
+    public string KnobsWhen => Session is null ? "Lo verás la próxima vez que abras el juego." : "Lo cambio en cuanto cierres el juego.";
+    [RelayCommand] private void Adjust() => Adjusting = !Adjusting;
+
+    private void ShowKnobs(Situation now)
+    {
+        var knobs = Proposals.Knobs(now);
+        // The same rows, so that the gamepad stays where it is.
+        if (knobs.Select(k => k.Option).SequenceEqual(Knobs.Select(k => k.Knob.Option))) foreach (var (row, knob) in Knobs.Zip(knobs)) row.Knob = knob;
+        else
+        {
+            Knobs.Clear();
+            foreach (var knob in knobs) Knobs.Add(new(knob, (option, value) => Change(_ => new Dictionary<Option, string> { [option] = value })));
+        }
+        (HasKnobs, HasLevels, Level) = (knobs.Count > 0, Proposals.HasLevels(now), Proposals.LevelOf(now));
+    }
+
+    [RelayCommand]
+    private void SetLevel(string level) => Change(now => Proposals.At(Enum.Parse<Performance.Level>(level), now));
+
+    private void Change(Func<Situation, IReadOnlyDictionary<Option, string>> to)
+    {
+        var now = _hub.SituationOf(_game, _say);
+        var what = new Proposal(Goal.Other, now.Plan, to(now));
+        if (what.Set.Count == 0) { _say("Ya está así."); return; }
+        if (Proposals.Against(what, now) is { } why) { _say(why); return; }
+        try { _hub.Carry(_game, what, now); }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
+        Refresh();
     }
 
     /// <summary>Like agreeing on it in the panel: at once what can be, the rest when the game is closed, and it can be undone.</summary>

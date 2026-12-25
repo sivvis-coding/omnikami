@@ -12,6 +12,7 @@
         <StackPanel Spacing="14">
           <v:FpsPanel />
           <TextBlock Classes="note" Text="Con el automático, si el juego no aguanta lo que has elegido bajo a 40 o a 30 para que vaya estable, y vuelvo a subir cuando pueda." />
+          <v:GraphicsPanel />
         </StackPanel>
         <StackPanel Spacing="14">
           <TextBlock Classes="title" Text="¿Qué le notas?" />
