@@ -70,6 +70,29 @@ public class StartTests
     }
 
     [AvaloniaFact]
+    public void In_Xbox_mode_it_says_how_far_a_call_gets()
+    {
+        using var s = new Stage().Show();
+        var settings = s.Main.Settings;
+        settings.OpenedAlone(DateTime.Now);
+        settings.HearsOutside = true;
+        Assert.Equal("", settings.HeardText); // on the desktop it is seen
+        settings.HearsOutside = false;
+        s.Handheld.InXboxMode = true;
+        settings.OpenedAlone(DateTime.Now);
+        Assert.Equal("Con otra cosa delante, aún no me ha llegado ningún botón del mando.", settings.HeardText);
+        settings.HearsOutside = true;
+        Assert.Equal("Los botones del mando me llegan, pero aún no me has llamado con Menú + LB.", settings.HeardText);
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        s.Shot("heard");
+        settings.Came(new(2026, 12, 25, 9, 5, 0), front: false);
+        Assert.Equal("Me has llamado a las 09:05, pero Windows no me ha dejado ponerme delante.", settings.HeardText);
+        settings.Came(new(2026, 12, 25, 9, 6, 0), front: true);
+        Assert.Equal("Me has llamado a las 09:06 y he venido.", settings.HeardText);
+    }
+
+    [AvaloniaFact]
     public async Task Once_it_has_started_in_Xbox_mode_there_is_no_step_left()
     {
         using var s = new Stage();
