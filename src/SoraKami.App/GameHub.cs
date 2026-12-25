@@ -20,9 +20,44 @@ namespace SoraKami.App;
 /// <param name="Mode">What goes first, while nothing else has been chosen after it,</param>
 /// <param name="Since">and when that was picked.</param>
 /// <param name="Enough">The fewest watts with which it held a limit.</param>
+/// <param name="Battery">What of it is not the same without the charger is for playing with the battery.</param>
+/// <param name="Other">That, the other way. Null if nothing has been chosen there: then what is chosen here is for both.</param>
 public sealed record SavedGame(GamePlan Plan, string? ExePath = null, string? AddedName = null,
-    GamePlan? Before = null, bool Restore = false, IReadOnlyDictionary<Option, string>? Later = null, Trial? Trial = null, PlayMode? Mode = null, DateTimeOffset? Since = null, Enough? Enough = null);
+    GamePlan? Before = null, bool Restore = false, IReadOnlyDictionary<Option, string>? Later = null, Trial? Trial = null, PlayMode? Mode = null, DateTimeOffset? Since = null, Enough? Enough = null,
+    bool Battery = false, PowerChoice? Other = null)
+{
+    private PowerChoice Chosen => new(Plan.Target, Plan.Auto, Plan.Free, Plan.Saving, Before, Mode, Since, Enough);
+
+    /// <summary>How it is with the battery, or with the charger.</summary>
+    public SavedGame On(bool battery)
+    {
+        if (battery == Battery) return this;
+        var (here, there) = (Chosen, Other ?? Chosen);
+        return this with
+        {
+            Plan = Plan with { Target = there.Target, Auto = there.Auto, Free = there.Free, Saving = there.Saving },
+            Before = there.Before, Mode = there.Mode, Since = there.Since, Enough = there.Enough,
+            Trial = there.Target == here.Target ? Trial : null, // with another limit nobody could tell what has helped
+            Battery = battery,
+            Other = here == PowerChoice.None || here == Other ? null : here,
+        };
+    }
+
+    /// <summary>The graphics and the driver are the same with the battery and with the charger, so a mode is for both.</summary>
+    /// <param name="mode">The one just picked, if it is that.</param>
+    public SavedGame Both(PlayMode? mode) => Other is null ? this : this with
+    {
+        Other = mode is null ? Other with { Mode = null } : Chosen with { Saving = Other.Saving, Enough = Other.Enough },
+    };
+}
 public sealed record Enough(int Fps, int Watts);
+
+/// <summary>What is not the same with the battery as with the charger.</summary>
+public sealed record PowerChoice(int? Target, bool Auto, bool Free, bool Saving, GamePlan? Before, PlayMode? Mode, DateTimeOffset? Since, Enough? Enough)
+{
+    public static PowerChoice None { get; } = new(null, true, false, false, null, null, null, null);
+    public PowerChoice Undone() => this with { Target = (Before ?? new(Target)).Target, Free = Before?.Free ?? Free, Before = null, Saving = false, Mode = null };
+}
 
 /// <summary>
 /// Joins the modules: knows the games, notices when one opens or closes and runs its session.
@@ -40,6 +75,8 @@ public sealed class GameHub : IDisposable
     private IDisposable? _measuring;
     private int _looks, _idle, _measureFailures;
     private RunningGame? _running;
+    private bool _battery;
+    private int _turned; // looks in a row in which it was the other way
     private bool _waiting = true; // for its game to be closed, perhaps since the last time the app was open
 
     public IHandheld Handheld { get; }
@@ -92,6 +129,7 @@ public sealed class GameHub : IDisposable
     public GameHub(IHandheld handheld, IEnumerable<GameFolder>? builtIn = null)
     {
         Handheld = handheld;
+        _battery = handheld.OnBattery;
         _builtIn = builtIn ?? BuiltInGames();
         Log = new(Path.Combine(handheld.DataFolder, "sessions.jsonl"));
         Reports = new(Path.Combine(handheld.DataFolder, "reports"), Cleaner.ForThisMachine());
@@ -199,7 +237,7 @@ public sealed class GameHub : IDisposable
         return Games.First(g => g.Profile.Id == id);
     }
 
-    public SavedGame Saved(string id) { lock (_lock) return _saved.GetValueOrDefault(id) ?? new(new()); }
+    public SavedGame Saved(string id) { lock (_lock) return (_saved.GetValueOrDefault(id) ?? new(new())).On(_battery); }
 
     private void Save(string id, SavedGame game)
     {
@@ -244,13 +282,14 @@ public sealed class GameHub : IDisposable
         lock (_lock)
         {
             var saved = Saved(game.Profile.Id);
-            Save(game.Profile.Id, saved with
+            var then = saved with
             {
                 Plan = plan,
                 Before = plan.Target == saved.Plan.Target && saved.Before is { } before ? before with { Auto = plan.Auto } : null, // the automatic does not make it theirs
                 Trial = plan == saved.Plan ? saved.Trial : null, // with something else changed nobody could tell what has helped
                 Mode = plan with { Saving = saved.Plan.Saving } == saved.Plan ? saved.Mode : null,
-            });
+            };
+            Save(game.Profile.Id, plan.Driver == saved.Plan.Driver ? then : then.Both(null));
             SessionOf(game)?.SetPlan(plan, limit);
         }
         PlanChanged?.Invoke(game.Profile.Id);
@@ -305,14 +344,15 @@ public sealed class GameHub : IDisposable
             saved = saved with { Plan = now.Plan, Trial = saved.Trial is { } trial ? trial with { OldPlan = trial.OldPlan.Without(theirs) } : null };
             // Something else that nobody could judge is going to change with it.
             bool mixed = saved is { Later: not null, Trial: null } || saved.Restore && proposal.Set.Count > 0;
-            Save(game.Profile.Id, saved with
+            var then = saved with
             {
                 Plan = proposal.Plan,
                 Before = ByHand(saved, proposal.Plan),
                 Later = proposal.Set.Count == 0 ? saved.Later : saved.Later.With(proposal.Set),
                 Trial = mixed ? null : Trial.Of(proposal, now, session?.Lately(), saved.Trial),
                 Mode = mode, Since = mode is null ? null : DateTimeOffset.Now,
-            });
+            };
+            Save(game.Profile.Id, mode is null && proposal.Set.Count == 0 && proposal.Plan.Driver == saved.Plan.Driver ? then : then.Both(mode));
             Put(session, proposal.Plan, saved.Plan);
             _waiting = true;
             was = saved;
@@ -330,6 +370,7 @@ public sealed class GameHub : IDisposable
         lock (_lock)
         {
             if (SessionOf(game) is not { } session) return;
+            before = before.On(_battery); // it may have been plugged in since
             var (saved, plan) = (Saved(game.Profile.Id), Still(game, before.Plan));
             Save(game.Profile.Id, before with { Plan = plan, ExePath = saved.ExePath });
             Put(session, plan, saved.Plan, back: true);
@@ -365,7 +406,7 @@ public sealed class GameHub : IDisposable
     /// <summary>The last change stays without being judged any more: the player is happy with it, or nobody could tell.</summary>
     public void Keep(KnownGame game) { lock (_lock) Save(game.Profile.Id, Saved(game.Profile.Id) with { Trial = null }); }
 
-    public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null } or { Plan.Saving: true } || SessionOf(game) is { Failed: not null }
+    public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null } or { Plan.Saving: true } or { Other.Saving: true } || SessionOf(game) is { Failed: not null }
         || !Saved(game.Profile.Id).Restore && SettingsOf(game)?.CanRestore == true || Active is null && Handheld.Driver?.Changed == true;
 
     /// <summary>Everything changed for this game goes back to how it was, except its mods and the FPS picked by hand.</summary>
@@ -379,7 +420,7 @@ public sealed class GameHub : IDisposable
             bool later = settings?.CanRestore == true && IsOpen(game);
             if (!later) settings?.Restore();
             var plan = (saved.Before ?? saved.Plan) with { Driver = null, Saving = false };
-            Save(game.Profile.Id, saved with { Plan = plan, Before = null, Restore = later, Later = null, Trial = null, Mode = null });
+            Save(game.Profile.Id, saved with { Plan = plan, Before = null, Restore = later, Later = null, Trial = null, Mode = null, Other = saved.Other?.Undone() });
             _waiting = true;
             string? failed = null;
             if (SessionOf(game) is { } session)
@@ -488,6 +529,7 @@ public sealed class GameHub : IDisposable
 
     public void Tick()
     {
+        Turn();
         bool changed = true;
         // Slow, so nobody waits for it. And what cannot be seen is not being played, though it is in the folder of a game.
         var programs = Active is null ? Handheld.Programs().Where(p => p.HasWindow || p.InFront).ToArray() : [];
@@ -527,6 +569,38 @@ public sealed class GameHub : IDisposable
         if (changed) ActiveChanged?.Invoke();
         // It is open for days, and games come and go. Without this a new one would not even be recognised.
         else if (Active is null && ++_idle % 30 == 0) LookForGames();
+    }
+
+    // For the plug. While it goes in it may come and go, so once is not enough.
+    private void Turn()
+    {
+        _turned = Handheld.OnBattery != _battery ? _turned + 1 : 0;
+        if (_turned < 2) return;
+        string[] others;
+        string? told = null;
+        lock (_lock)
+        {
+            KeepEnough();
+            var before = _saved.Keys.ToDictionary(id => id, Saved);
+            (_battery, _turned) = (!_battery, 0);
+            others = [.. before.Where(b => Saved(b.Key) is var now && (now.Plan, now.Mode, now.Other) != (b.Value.Plan, b.Value.Mode, b.Value.Other)).Select(b => b.Key)];
+            if (_running is { } running && Session is { } session)
+            {
+                var (then, now) = (before.GetValueOrDefault(running.Game.Profile.Id)?.Plan, Saved(running.Game.Profile.Id));
+                session.Turn(Still(running.Game, now.Plan), now.Enough is { } enough ? (enough.Fps, enough.Watts) : null);
+                if (then is not null && then != now.Plan) told = session.Failed ?? $"Ahora {With(_battery)}: {Say(now.Plan.Target, now.Plan.Saving)}.";
+            }
+        }
+        if (told is not null) Tell(told);
+        foreach (var id in others) PlanChanged?.Invoke(id);
+    }
+
+    public static string With(bool battery) => battery ? "con batería" : "con el cargador";
+    public static string Say(int? fps, bool saving) => $"{(fps is { } f ? $"{f} FPS" : "sin límite de FPS")}{(saving ? ", ahorrando vatios" : "")}";
+
+    private void KeepEnough()
+    {
+        if (Session?.Enough is var (fps, watts) && _running is { Game.Profile.Id: var id }) Save(id, Saved(id) with { Enough = new(fps, watts) });
     }
 
     private void LookForGames()
@@ -593,13 +667,10 @@ public sealed class GameHub : IDisposable
 
     private void Stop()
     {
+        try { KeepEnough(); }
+        catch (Exception e) when (Trouble.Expected(e)) { } // it will be looked for again
         _measuring?.Dispose();
         _measuring = null;
-        try
-        {
-            if (Session?.Enough is var (fps, watts) && _running is { } played) Save(played.Game.Profile.Id, Saved(played.Game.Profile.Id) with { Enough = new(fps, watts) });
-        }
-        catch (Exception e) when (Trouble.Expected(e)) { } // it will be looked for again
         try { Session?.End(); }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"{(Handheld.Driver?.Changed == true ? "No he podido dejar el driver como estaba" : "No he podido guardar cómo ha ido")}. {Trouble.Text(e)}"); }
         (_running, Session, _waiting) = (null, null, true);
