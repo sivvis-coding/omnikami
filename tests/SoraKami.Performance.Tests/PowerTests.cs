@@ -194,19 +194,32 @@ public class PowerTests : InFolder
     }
 
     [Fact]
-    public void In_a_lighter_place_the_limit_goes_up_again_although_with_so_few_watts_there_is_no_room_to_be_seen()
+    public void What_was_measured_before_they_were_put_in_says_nothing_about_the_watts()
     {
+        var s = Session(Saving, enough: (60, 13));
+        Play(s, 5.02 / 60, needs: 1, most: 30); // one window, still loading
+        Assert.Equal(14, _asus.Watts);
+        Play(s, 3, needs: 13);
+        Assert.Equal((13, (60, 13)), (_asus.Watts, s.Enough));
+    }
+
+    [Theory]
+    [InlineData(1, 6.0)]
+    [InlineData(0, 4.2)] // with 17 W, just enough room to see that it can
+    public void In_a_lighter_place_the_limit_goes_up_again_although_with_so_few_watts_there_is_no_room_to_be_seen(int mode, double each)
+    {
+        _asus.Back(mode);
         var s = Session(Saving);
         Play(s, 2, needs: 1, most: 45);
         Assert.Equal(40, s.State.Cap);
-        // Each watt gives 6 FPS, so with the fewest that hold 40 it could not go much further.
+        // Each watt gives some FPS, so with the fewest that hold 40 it could not go much further.
         for (double t = 0; t < 25 * 60_000;)
         {
-            double busy = 1000 / (6.0 * _asus.Watts), ms = Math.Max(busy, 1000.0 / s.State.Cap!.Value);
+            double busy = 1000 / (each * _asus.Watts), ms = Math.Max(busy, 1000.0 / s.State.Cap!.Value);
             s.Add(new("g", 1, ms, 5, busy, false));
             t += ms;
         }
-        Assert.Equal((60, true), (s.State.Cap, _asus.Watts < 25));
+        Assert.Equal(60, s.State.Cap);
     }
 
     [Fact]

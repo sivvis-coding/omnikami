@@ -136,6 +136,7 @@ public sealed class GameSession
             try { _power?.Restore(); }
             catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { } // when the game is closed
             (_watts, _enough) = (null, enough);
+            Coming(); // with the plug, other programs put their own too
             SetPlan(plan, limit: false);
         }
     }
@@ -176,6 +177,7 @@ public sealed class GameSession
             {
                 _measured = true;
                 Save(again: true);
+                _watts?.Again(); // this window was without them
             }
             if (_history.Count % PerMinute == 0) LookAtMachine();
             _history.Add((AsNow, stats));
@@ -222,6 +224,7 @@ public sealed class GameSession
     {
         if (_limiter != Limiter.Us || _keeper.Cap is not { } cap) { Save(again: false); return false; }
         if (stats.AvgFps > cap * WellOver) return false; // it does not keep to the limit, so that it holds it says nothing
+        if (_keeper.Rising && !_watts!.Found && WattKeeper.Holds(stats, cap)) return false; // with fewer the room would be gone before the limit goes up
         bool wasShort = _watts!.Short;
         if (!_watts.Observe(stats, cap))
         {

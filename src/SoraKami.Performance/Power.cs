@@ -64,13 +64,14 @@ public sealed class PowerGuard(IPower power, string undoFile)
 
 /// <summary>
 /// Looks for the fewest watts with which a game still holds its limit. FPS do not go up as watts do, so it is not worked out: it takes one
-/// away, plays for a while, and goes on for as long as it holds.
+/// away, plays for a while, and goes on for as long as it holds. When it does not, it has all of them again, and goes down to one more than those.
 /// </summary>
 /// <param name="start">Those that were enough another day.</param>
 public sealed class WattKeeper(int least, int most, int? start = null)
 {
     private const int GoodToLower = 3;
     private int _floor = least, _good;
+    private bool _known; // the floor is where it did not hold
     private bool _fresh; // the last window may have begun before the change
 
     public int Watts { get; private set; } = Math.Clamp(start ?? most, least, most);
@@ -98,12 +99,13 @@ public sealed class WattKeeper(int least, int most, int? start = null)
             _good = 0;
             if (!Short) return false;
             // All at once, or the player would notice. The place where it takes the most is what counts from now on.
-            (_floor, Found) = (Math.Min(Watts + 1, most), false);
+            (_floor, _known, Found) = (Math.Min(Watts + 1, most), true, false);
             return To(most);
         }
         if (Watts <= _floor) { Found = true; return false; }
         if (++_good < GoodToLower) return false;
-        return To(Watts - 1);
+        // Once it is known where it does not hold there is no need to feel the way, and half of what is left is soon there.
+        return To(Watts - (_known ? Math.Max(1, (Watts - _floor) / 2) : 1));
     }
 
     private bool To(int watts) { (Watts, _good, _fresh) = (watts, 0, true); return true; }

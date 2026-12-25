@@ -62,8 +62,11 @@ public class GameSessionTests : InFolder
         var was = _amd.Now.Cap;
         var s = Session(new(40));
         Play(s, 40, 20);
-        s.Away();
-        s.Here();
+        if (!plugged)
+        {
+            s.Away();
+            s.Here();
+        }
         _amd.Now = _amd.Now with { Cap = was };
         if (plugged) s.Turn(new(40), null); else s.SetPlan(new(40, Saving: true), limit: false);
         Assert.Equal((true, new Setting(true, 40)), (s.Limits, _amd.Now.Cap!.Value));
