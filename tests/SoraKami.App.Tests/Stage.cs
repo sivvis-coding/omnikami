@@ -65,7 +65,7 @@ public sealed class Stage : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
         File.WriteAllText(SettingsPath, "[Video]\nBlur=1\nScale=25\n");
         Handheld.Voice.Speed = 50;
-        Hub = new(Handheld, games ?? [Full]);
+        Hub = new(Handheld, games ?? [Full]) { MoreOptions = true };
         Voice = new(Hub, OnScreen);
         if (games is null) Assert.Empty(Hub.Errors);
     }

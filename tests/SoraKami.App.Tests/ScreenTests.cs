@@ -293,35 +293,100 @@ public class ScreenTests
         tab.Knobs[4].LessCommand.Execute(null);
         s.Hub.Tick();
         Assert.Equal("[Video]\nMode=1\nShadows=Q_VERY_HIGH\nTextures=LOW\nBlur=0\nFar=0.4\n", File.ReadAllText(s.SettingsPath));
-
-        Assert.Null(tab.Level); // each one is at its own
-        tab.SetLevelCommand.Execute("High");
-        Assert.True(tab.IsHigh);
-        s.Hub.Tick();
-        Assert.Equal("[Video]\nMode=1\nShadows=Q_HIGH\nTextures=HIGH\nBlur=0\nFar=0.4\n", File.ReadAllText(s.SettingsPath)); // what is of taste stays
         tab.UndoCommand.Execute(null);
         s.Hub.Tick();
         Assert.Equal(AsItWas, File.ReadAllText(s.SettingsPath));
     }
 
     [AvaloniaFact]
-    public void In_the_panel_the_graphics_can_be_moved_too_and_change_when_the_game_is_closed()
+    public void With_two_buttons_everything_is_set_and_nothing_else_is_in_sight()
+    {
+        using var s = new Stage([Pretty]);
+        s.Hub.MoreOptions = false;
+        File.WriteAllText(s.SettingsPath, AsItWas);
+        s.Show().Press(Pad.A);
+        var tab = s.Game.Performance;
+        string[] InSight() => [.. s.Window!.GetVisualDescendants().OfType<PerformanceView>().Single().GetVisualDescendants().OfType<Button>()
+            .Where(b => b.IsEffectivelyVisible && b.TemplatedParent is null).Select(b => Avalonia.Automation.AutomationProperties.GetName(b) ?? $"{b.Content}")];
+        Assert.Equal(["Rendimiento", "Calidad", "Más opciones"], InSight());
+        s.Shot("modes");
+
+        s.Press(Pad.Right, Pad.A); // the first one is where the gamepad is
+        s.Hub.Tick();
+        Assert.Equal((false, true, 60), (tab.IsPerformance, tab.IsQuality, s.Hub.Games[0] is var g ? s.Hub.PlanOf(g).Target : 0));
+        Assert.Equal("[Video]\nMode=1\nShadows=Q_HIGH\nTextures=HIGH\nBlur=1\nFar=0.500000\n", File.ReadAllText(s.SettingsPath));
+
+        tab.PlayCommand.Execute("Performance");
+        s.Hub.Tick();
+        s.Settle();
+        s.Shot("modes-performance");
+        Assert.Equal((true, false, 120), (tab.IsPerformance, tab.IsQuality, s.Hub.PlanOf(s.Hub.Games[0]).Target));
+        Assert.Contains("Shadows=Q_MEDIUM\nTextures=LOW", File.ReadAllText(s.SettingsPath));
+        Assert.Equal(["Rendimiento", "Calidad", "Más opciones", "Deshacer todo"], InSight());
+
+        tab.PickCommand.Execute("40"); // by hand, so it is none of them any more
+        Assert.Equal((false, false), (tab.IsPerformance, tab.IsQuality));
+        tab.UndoCommand.Execute(null);
+        s.Hub.Tick();
+        Assert.Equal(AsItWas, File.ReadAllText(s.SettingsPath));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PlayMode.Quality, 60, "Va a 60 FPS también en Calidad.")]
+    [InlineData(PlayMode.Quality, 40, "En Calidad va a 40 FPS.")]
+    [InlineData(PlayMode.Quality, 22, "En Calidad se queda en 22 FPS. Le va mejor Rendimiento.")]
+    [InlineData(PlayMode.Performance, 120, "Va a 120 FPS.")]
+    [InlineData(PlayMode.Performance, 90, "Va a 90 FPS.")]
+    [InlineData(PlayMode.Performance, 30, "Va a 30 FPS. Pulsa Rendimiento otra vez y le saco más.")]
+    public void After_playing_it_says_how_far_the_mode_gets_in_that_game(PlayMode mode, double fps, string text)
+    {
+        using var s = new Stage([Pretty]);
+        File.WriteAllText(s.SettingsPath, AsItWas.Replace("LOW", "HIGH"));
+        s.Show().Press(Pad.A);
+        var tab = s.Game.Performance;
+        tab.PlayCommand.Execute($"{mode}");
+        s.Hub.Tick();
+        Assert.Equal("Listo. Juega un rato y te digo cómo va.", tab.ModeText);
+        void Played() { s.Hub.Log.Add(new("full", DateTimeOffset.Now, 10, 60, 60, FrameStats.Empty with { Frames = 5000, AvgFps = fps, CapableFps = fps }, s.Handheld.Now([], null))); tab.Refresh(); }
+        Played();
+        Assert.Equal(text, tab.ModeText);
+        if (!text.Contains("otra vez")) return;
+
+        tab.PlayCommand.Execute($"{mode}");
+        s.Hub.Tick();
+        Assert.Contains("Shadows=Q_LOW\nTextures=LOW", File.ReadAllText(s.SettingsPath));
+        Assert.Equal("Listo. Juega un rato y te digo cómo va.", tab.ModeText);
+        Played();
+        Assert.Equal("Este juego da para 30 FPS como mucho.", tab.ModeText);
+    }
+
+    [AvaloniaFact]
+    public void Of_a_game_whose_graphics_are_not_known_it_says_what_is_left_to_the_player()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.Right, Pad.A);
+        s.Game.Performance.PlayCommand.Execute("Quality");
+        Assert.Equal("No sé cambiar los gráficos de este juego: ponlos en alto en su menú. De los FPS me encargo yo.", s.Game.Performance.ModeText);
+    }
+
+    [AvaloniaFact]
+    public void In_the_panel_the_FPS_change_at_once_and_the_graphics_when_the_game_is_closed()
     {
         using var s = new Stage([Pretty]);
         File.WriteAllText(s.SettingsPath, AsItWas);
         s.StartGame("Full");
         s.ShowWidget();
         while (!s.Widget.OnPerformance) s.Press(Pad.RB);
+        s.Hub.MoreOptions = false;
         var tab = s.Widget.Game!.Performance;
-        tab.AdjustCommand.Execute(null);
-        tab.SetLevelCommand.Execute("Low");
+        tab.PlayCommand.Execute("Quality");
         s.Settle();
-        s.Shot("graphics-panel");
+        s.Shot("modes-panel");
         s.Hub.Tick();
-        Assert.Equal(("bajo", AsItWas), (tab.Knobs[1].Now, File.ReadAllText(s.SettingsPath)));
+        Assert.Equal((60, "Los FPS, ya. Los gráficos cambian en cuanto cierres el juego.", AsItWas), (s.Hub.Session!.State.Cap, tab.ModeText, File.ReadAllText(s.SettingsPath)));
         s.CloseGame();
         s.Hub.Tick();
-        Assert.Contains("Shadows=Q_LOW", File.ReadAllText(s.SettingsPath));
+        Assert.Contains("Shadows=Q_HIGH", File.ReadAllText(s.SettingsPath));
     }
 
     [AvaloniaFact]
@@ -724,8 +789,8 @@ public class ScreenTests
         using var s = new Stage();
         s.StartGame("Full");
         s.ShowWidget();
-        s.Press(Pad.A); // it starts on 30
-        Assert.Equal(new Performance.Setting(true, 30), s.Handheld.Amd.State.Cap);
+        s.Press(Pad.A); // it starts on the FPS first
+        Assert.Equal(new Performance.Setting(true, 120), s.Handheld.Amd.State.Cap);
         s.Press(Pad.RB);
         var t = s.Widget.Game!.Trophies;
         Assert.Equal("Primer jefe", t.Title);

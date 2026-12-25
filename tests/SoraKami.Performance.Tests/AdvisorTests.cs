@@ -367,7 +367,76 @@ public class AdvisorTests
         Assert.Equal("STANDARD NORMAL LONG_NAME_MEDIUM", Of(Level.Medium));
         Assert.Equal("HIGH NORMAL LONG_NAME_HIGH", Of(Level.High));
         Assert.Equal("HIGHEST NORMAL LONG_NAME_HIGH", Of(Level.Highest));
-        Assert.Null(Proposals.LevelOf(now));
-        Assert.Equal(Level.Low, Proposals.LevelOf(now with { Settings = now.Settings.With(Proposals.At(Level.Low, now)) }));
+        Assert.DoesNotContain(Option.Shadows, Proposals.At(Level.Medium, now, atMost: true)); // they were off
+    }
+
+    private static Situation Real(string id, int fps, Limit limit, Dictionary<Option, string>? but = null, string[]? mods = null)
+    {
+        var game = Games().Single(g => g.Id == id);
+        var options = game.Settings!.Options.ToDictionary(o => o.Key, o => o.Value.Off ?? o.Value.Values?[^1] ?? $"{o.Value.Min}");
+        return At(fps, limit, game, mods: mods, settings: new(options.With(but)));
+    }
+
+    [Theory]
+    [InlineData("nioh-3", "FSR", "FSR")]
+    [InlineData("stellar-blade", "SB_GAMEUSERSETTINGS_MEDIUM", "SB_GAMEUSERSETTINGS_LOW")]
+    public void For_the_FPS_the_scaling_and_the_frames_of_the_game_go_before_worse_graphics(string id, string scaling, string frames)
+    {
+        var now = Real(id, 45, Limit.Gpu);
+        var what = Proposal.For(PlayMode.Performance, now, hz: 120, @short: true);
+        Assert.Equal((120, true, scaling, frames), (what.Plan.Target, what.Plan.Auto, what.Set[Option.Upscaler], what.Set[Option.FrameGeneration]));
+        Assert.Equal(Proposals.At(Level.Medium, now)[Option.Shadows], what.Set[Option.Shadows]); // not the lowest yet
+
+        // With too few real frames there is nothing to put in between, so the graphics pay for it.
+        what = Proposal.For(PlayMode.Performance, now = Real(id, 28, Limit.Gpu), hz: 120, @short: true);
+        Assert.Equal((false, Proposals.At(Level.Low, now)[Option.Shadows]), (what.Set.ContainsKey(Option.FrameGeneration), what.Set[Option.Shadows]));
+        Assert.False(Proposal.For(PlayMode.Performance, Real(id, 70, Limit.Gpu), hz: 120).Set.ContainsKey(Option.FrameGeneration)); // it does not need them
+    }
+
+    [Theory]
+    [InlineData("nioh-3")]
+    [InlineData("stellar-blade")]
+    public void For_the_image_no_frame_is_made_up_and_the_limit_is_60(string id)
+    {
+        var on = Games().Single(g => g.Id == id).Settings!.Options[Option.FrameGeneration].On!;
+        var now = Real(id, 80, Limit.Gpu, new() { [Option.FrameGeneration] = on, [Option.Shadows] = Real(id, 80, Limit.Gpu).Game.Settings!.Options[Option.Shadows].Values![0] });
+        var what = Proposal.For(PlayMode.Quality, now, hz: 120);
+        Assert.Equal((60, now.Game.Settings!.Options[Option.FrameGeneration].Off, Proposals.At(Level.High, now)[Option.Shadows]), (what.Plan.Target, what.Set[Option.FrameGeneration], what.Set[Option.Shadows]));
+    }
+
+    [Fact]
+    public void The_resolution_only_goes_down_as_much_as_each_mode_needs()
+    {
+        Assert.Equal("60FPS", Proposal.For(PlayMode.Performance, Real("nioh-3", 45, Limit.Gpu), 120).Set[Option.DynamicResolution]);
+        var quality = Proposal.For(PlayMode.Quality, Real("nioh-3", 45, Limit.Gpu), 120).Set;
+        Assert.Equal(("30FPS", "60"), (quality[Option.DynamicResolution], quality[Option.RenderScaleMin]));
+    }
+
+    [Fact]
+    public void What_an_installed_mod_needs_goes_before_any_mode()
+    {
+        var set = Proposal.For(PlayMode.Performance, Real("nioh-3", 45, Limit.Gpu, mods: ["optiscaler", "nioh3fps"]), 120).Set;
+        Assert.Equal(("XESS", false), (set[Option.Upscaler], set.ContainsKey(Option.FrameGeneration)));
+    }
+
+    /// <summary>Whatever game folders say, a mode never writes what the game does not admit, nor what our own rules forbid.</summary>
+    [Fact]
+    public void No_game_folder_can_break_a_mode()
+    {
+        foreach (var game in Games().Append(Rich).Append(Plain))
+        foreach (var mode in Enum.GetValues<PlayMode>())
+        foreach (var fps in new[] { 0, 25, 45, 70, 118 })
+        foreach (var limit in Enum.GetValues<Limit>())
+        foreach (var afmf in new[] { false, true })
+        foreach (var @short in new[] { false, true })
+        {
+            var options = game.Settings?.Options.ToDictionary(o => o.Key, o => o.Value.Values?[^1] ?? $"{o.Value.Max}") ?? [];
+            var now = At(fps, limit, game, settings: options) with { Driver = Off with { Afmf = new(afmf, 0) } };
+            if (fps == 0) now = now with { Stats = FrameStats.Empty };
+            var what = Proposal.For(mode, now, 120, @short);
+            Assert.All(what.Set, o => Assert.True(game.Settings!.Options[o.Key].Allows(o.Value), $"{game.Name}: {o}"));
+            Assert.Null(Proposals.Against(what, now));
+            Assert.Equal(mode == PlayMode.Performance ? 120 : 60, what.Plan.Target);
+        }
     }
 }

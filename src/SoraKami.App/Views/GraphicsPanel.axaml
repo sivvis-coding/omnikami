@@ -2,17 +2,10 @@
              xmlns:m="using:SoraKami.App.Models" x:Class="SoraKami.App.Views.GraphicsPanel" x:DataType="m:PerformanceModel" IsVisible="{Binding HasKnobs}">
   <!-- The graphics of the game, by hand. The same in the window and in the widget. -->
   <StackPanel Spacing="14">
-    <TextBlock Classes="title" Text="Gráficos del juego" />
-    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12" IsVisible="{Binding HasLevels}">
-      <Button Content="Bajo" Classes="fill" Classes.chosen="{Binding IsLow}" Command="{Binding SetLevelCommand}" CommandParameter="Low" AutomationProperties.Name="Todo en bajo" />
-      <Button Content="Medio" Classes="fill" Classes.chosen="{Binding IsMedium}" Grid.Column="1" Command="{Binding SetLevelCommand}" CommandParameter="Medium" AutomationProperties.Name="Todo en medio" />
-      <Button Content="Alto" Classes="fill" Classes.chosen="{Binding IsHigh}" Grid.Column="2" Command="{Binding SetLevelCommand}" CommandParameter="High" AutomationProperties.Name="Todo en alto" />
-      <Button Content="Máx." Classes="fill" Classes.chosen="{Binding IsHighest}" Grid.Column="3" Command="{Binding SetLevelCommand}" CommandParameter="Highest" AutomationProperties.Name="Todo al máximo" />
-    </Grid>
-    <TextBlock Classes="note" Text="{Binding KnobsWhen}" />
-    <Button Content="Ajustar uno a uno" Classes="fill" Classes.chosen="{Binding Adjusting}" Command="{Binding AdjustCommand}" />
+    <Button Content="Gráficos uno a uno" Classes="fill" Classes.chosen="{Binding Adjusting}" Command="{Binding AdjustCommand}" />
     <Border Classes="card" IsVisible="{Binding Adjusting}">
       <StackPanel Spacing="12">
+        <TextBlock Classes="note" Text="{Binding KnobsWhen}" />
         <ItemsControl ItemsSource="{Binding Knobs}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>

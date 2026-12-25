@@ -62,6 +62,55 @@ public static class Advisor
         return all;
     }
 
+    // --- one button for all of it ---
+
+    /// <summary>What a mode is made of. As in <see cref="Advise"/>, the first ones are the most important.</summary>
+    /// <param name="s">With the FPS of that mode.</param>
+    /// <param name="short">It has been played like this already, and it was not enough.</param>
+    public static IReadOnlyList<Advice> For(PlayMode mode, Situation s, bool @short = false)
+    {
+        List<Advice> all = [.. Clashes(s).Select(c => Alone(s, c)), .. Limit(s)];
+        if (mode == PlayMode.Performance)
+        {
+            // First what gives FPS for little: scaling, and frames in between if there are enough real ones.
+            if (Upscaling(s) is { } scale) all.Add(Alone(s, new("Activa el escalado del juego", "", Set: scale)));
+            var between = s.Stats.Reaches(Smooth) ? [] : Generation(s).Where(a => a is { Set: not null } or { Driver: not null }).Select(a => Alone(s, a)).ToArray();
+            all.AddRange(between);
+            all.Add(new("Baja los gráficos", "", Set: Proposals.At(@short && between.Length == 0 ? Level.Low : Level.Medium, s, atMost: true)));
+        }
+        else
+        {
+            if (IsOn(s, Option.FrameGeneration) && s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration)?.Off is { } off && s.Holder(Option.FrameGeneration) is null)
+                all.Add(new("Quita los fotogramas generados", "", Set: new Dictionary<Option, string> { [Option.FrameGeneration] = off }));
+            if (s.Driver.Afmf is { On: true }) all.Add(new("Apaga AFMF", "", Driver: new(Afmf: new(false, 0))));
+            all.Add(new("Sube los gráficos", "", Set: Proposals.At(Level.High, s)));
+            all.AddRange(Recipe(s, Symptom.Blurry).Where(a => a.Set is not null));
+        }
+        if (Dynamic(s, mode == PlayMode.Performance ? Smooth : TargetKeeper.Floor) is { } dynamic) all.Add(new("Ajusta la resolución dinámica", "", Set: dynamic));
+        all.AddRange(Screen(s).Where(a => a.Set is not null));
+        return all;
+    }
+
+    /// <summary>What a game has to reach for the player to call it smooth.</summary>
+    public const int Smooth = 60;
+
+    // In its middle, as nobody has said what each value of a game looks like, or with the one for this graphics card.
+    private static Dictionary<Option, string>? Upscaling(Situation s)
+    {
+        if (IsOn(s, Option.Upscaler) || s.Holder(Option.Upscaler) is not null || !s.Settings.ContainsKey(Option.Upscaler)
+            || s.Game.Settings?.Options.GetValueOrDefault(Option.Upscaler) is not { Values: { } values, Off: { } off } map) return null;
+        var on = values.Where(v => v != off && !v.Contains("DLSS", StringComparison.OrdinalIgnoreCase)).ToArray();
+        return (map.On ?? on.FirstOrDefault(v => v.Contains("FSR", StringComparison.OrdinalIgnoreCase)) ?? on.ElementAtOrDefault((on.Length - 1) / 2)) is { } best ? new() { [Option.Upscaler] = best } : null;
+    }
+
+    // The game itself lowers the resolution, but only as much as it takes to reach those FPS.
+    private static Dictionary<Option, string>? Dynamic(Situation s, int fps)
+    {
+        if (!s.Settings.ContainsKey(Option.DynamicResolution) || s.Holder(Option.DynamicResolution) is not null
+            || s.Game.Settings?.Options.GetValueOrDefault(Option.DynamicResolution) is not { Values: { } values } map) return null;
+        return values.FirstOrDefault(v => v != map.Off && FpsOf(v) == fps) is { } best && !s.Is(Option.DynamicResolution, best) ? new() { [Option.DynamicResolution] = best } : null;
+    }
+
     // --- without borders or in exclusive full screen ---
 
     // The panel needs the first, and the limit of AMD the second. With another limit, or without any, the panel wins.
@@ -230,6 +279,11 @@ public static class Advisor
                 yield return new("Prueba Lossless Scaling", "Pon el juego en ventana sin bordes a 900p y deja que lo amplíe con FSR. Es de pago, en Steam.");
         }
 
+        foreach (var a in Generation(s)) yield return a;
+    }
+
+    private static IEnumerable<Advice> Generation(Situation s)
+    {
         if (Generates(s) || s.Holder(Option.FrameGeneration) is not null || !s.Stats.Reaches(RealFpsForGeneration) || s.Target is { } t && t <= RealFpsForGeneration) yield break;
         const string feel = "Se ve más fluido, pero no responde más rápido. Va bien si ya mantienes 40 FPS reales; en juegos de reflejos, prueba si te compensa.";
         if (s.Game.Settings?.Options.GetValueOrDefault(Option.FrameGeneration)?.On is { } on && s.Settings.ContainsKey(Option.FrameGeneration))

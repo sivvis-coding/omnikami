@@ -22,30 +22,31 @@
 
             <Panel IsVisible="{Binding OnPerformance}"><StackPanel Spacing="14" DataContext="{Binding Game.Performance}" x:DataType="m:PerformanceModel">
               <v:FpsPanel />
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
-                <Button Content="Se ve borroso" Classes="fill" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
-                <Button Content="Va a tirones" Classes="fill" Grid.Column="1" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
-              </Grid>
-              <Border Classes="card" Padding="16,12" IsVisible="{Binding AllText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <StackPanel Spacing="6">
-                  <TextBlock Classes="title" Text="Todo lo que recomiendo" /><TextBlock Text="{Binding AllText}" /><TextBlock Classes="note" Text="{Binding AllWhen}" />
-                  <Button Classes="main" Content="Aplicar todo" Command="{Binding ApplyAllCommand}" Margin="0,4,0,0" MinWidth="120" />
-                </StackPanel>
-              </Border>
-              <ItemsControl ItemsSource="{Binding AdviceInGame}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="m:AdviceCard">
-                    <Border Classes="card" Margin="0,2,0,12" Padding="16,12">
-                      <StackPanel Spacing="5">
-                        <TextBlock Classes="title" Text="{Binding Title}" /><TextBlock Text="{Binding Why}" /><TextBlock Classes="note" Text="{Binding Trust}" />
-                        <TextBlock Classes="strong" Text="Para cuando cierres el juego: con «Aplicar todo», o desde la ventana entera." IsVisible="{Binding NeedsClosedGame}" />
-                        <Button Classes="main" Content="{Binding Action}" IsVisible="{Binding InGame}" Command="{Binding ActCommand}" Margin="0,4,0,6" />
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <v:GraphicsPanel />
+              <StackPanel Spacing="14" IsVisible="{Binding More}">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                  <Button Content="Se ve borroso" Classes="fill" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
+                  <Button Content="Va a tirones" Classes="fill" Grid.Column="1" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
+                </Grid>
+                <Border Classes="card" Padding="16,12" IsVisible="{Binding AllText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="title" Text="Todo lo que recomiendo" /><TextBlock Text="{Binding AllText}" /><TextBlock Classes="note" Text="{Binding AllWhen}" />
+                    <Button Classes="main" Content="Aplicar todo" Command="{Binding ApplyAllCommand}" Margin="0,4,0,0" MinWidth="120" />
+                  </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding AdviceInGame}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="m:AdviceCard">
+                      <Border Classes="card" Margin="0,2,0,12" Padding="16,12">
+                        <StackPanel Spacing="5">
+                          <TextBlock Classes="title" Text="{Binding Title}" /><TextBlock Text="{Binding Why}" /><TextBlock Classes="note" Text="{Binding Trust}" />
+                          <TextBlock Classes="strong" Text="Para cuando cierres el juego: con «Aplicar todo», o desde la ventana entera." IsVisible="{Binding NeedsClosedGame}" />
+                          <Button Classes="main" Content="{Binding Action}" IsVisible="{Binding InGame}" Command="{Binding ActCommand}" Margin="0,4,0,6" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </StackPanel></Panel>
 
             <Panel IsVisible="{Binding OnTrophies}"><StackPanel Spacing="12" DataContext="{Binding Game.Trophies}" x:DataType="m:TrophiesModel">

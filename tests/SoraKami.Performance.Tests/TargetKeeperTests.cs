@@ -71,4 +71,16 @@ public class TargetKeeperTests
         Repeat(k, Going(18, 18), 3);
         Assert.Equal(expected, k.Cap);
     }
+
+    [Theory]
+    [InlineData(100, 90)]
+    [InlineData(70, 60)]
+    [InlineData(44, 40)]
+    [InlineData(33, 30)]
+    public void From_120_it_goes_straight_to_what_the_game_holds(double fps, int expected)
+    {
+        var k = new TargetKeeper(120);
+        Assert.Equal(expected, Repeat(k, Going(fps, fps), 3).Cap);
+        Assert.Equal(KeeperAction.None, Repeat(k, Going(expected, fps), 50).Action);
+    }
 }

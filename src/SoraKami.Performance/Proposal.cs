@@ -7,6 +7,9 @@ namespace SoraKami.Performance;
 /// <summary>What a change is for.</summary>
 public enum Goal { Smoothness, Image, Other }
 
+/// <summary>What goes first, as on a console: the FPS, or the image. How far each one gets depends on the game.</summary>
+public enum PlayMode { Performance, Quality }
+
 /// <summary>Changes to agree on before making them.</summary>
 /// <param name="Plan">How the limit and the driver would be. They change at once.</param>
 /// <param name="Set">Options of the game itself. They have to wait until it is closed.</param>
@@ -33,6 +36,16 @@ public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Opti
             if (Advisor.Against(all.On(now), next.On(now)) is null) (all, driver) = (next, driver.Or(a.Driver ?? new()));
         }
         return all == none ? null : all;
+    }
+
+    /// <summary>All that a mode changes in a game.</summary>
+    /// <param name="hz">What the screen admits. The limit goes down by itself to what the game holds.</param>
+    /// <param name="short">See <see cref="Advisor.For"/>.</param>
+    public static Proposal For(PlayMode mode, Situation now, int hz, bool @short = false)
+    {
+        int fps = mode == PlayMode.Performance ? Math.Clamp(hz, Advisor.Smooth, GamePlan.HighestTarget) : Advisor.Smooth;
+        var then = now with { Plan = now.Plan.At(fps) with { Auto = true } };
+        return All(Advisor.For(mode, then, @short), null, then) ?? new(Goal.Other, then.Plan, new Dictionary<Option, string>());
     }
 
     /// <summary>The same, without what of the plan of then somebody else has changed since: only what it changes is agreed on.</summary>
@@ -231,17 +244,18 @@ public static class Proposals
     }
 
     /// <summary>What has to change for all of the quality to be at that level, or at the closest that each option has. What is only a number stays.</summary>
-    public static IReadOnlyDictionary<Option, string> At(Level level, Situation now)
+    /// <param name="atMost">What is lower stays: the player had a reason.</param>
+    public static IReadOnlyDictionary<Option, string> At(Level level, Situation now, bool atMost = false)
     {
         var set = new Dictionary<Option, string>();
         foreach (var (option, map) in Own(now).Where(o => Quality.Contains(o.Option) && now.Holder(o.Option) is null))
-            if (map.Values?.Select(v => (Value: v, Rank: RankOf(map, v))).Where(v => v.Rank is not null).OrderBy(v => Math.Abs(v.Rank!.Value - (int)level)).ThenBy(v => v.Rank).FirstOrDefault().Value is { } best && !now.Is(option, best))
+            if (map.Values?.Select(v => (Value: v, Rank: RankOf(map, v))).Where(v => v.Rank is not null).OrderBy(v => Math.Abs(v.Rank!.Value - (int)level)).ThenBy(v => v.Rank).FirstOrDefault().Value is { } best && !now.Is(option, best)
+                && !(atMost && (now.Is(option, map.Off ?? "") || RankOf(map, now.Settings[option]) < RankOf(map, best))))
                 set[option] = best;
         return set;
     }
 
-    /// <summary>The level that all of it is at, or null if each one is at its own, or there is none.</summary>
-    public static Level? LevelOf(Situation now) => !HasLevels(now) ? null : Enum.GetValues<Level>().Where(l => At(l, now).Count == 0).Cast<Level?>().FirstOrDefault();
+    /// <summary>Whether its quality can be changed from here.</summary>
     public static bool HasLevels(Situation now) => Enum.GetValues<Level>().Any(l => At(l, now).Count > 0);
 
     private static readonly string[] Ranks = ["mínimo", "bajo", "medio", "alto", "muy alto", "máximo"];
