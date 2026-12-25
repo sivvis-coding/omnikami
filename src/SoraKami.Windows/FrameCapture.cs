@@ -19,15 +19,15 @@ public sealed partial class FrameCapture : IDisposable
     private readonly int _game;
 
     private readonly Action<Frame> _frame;
-    private readonly Action<string> _stopped;
+    private readonly Action<string, string?> _stopped;
     private bool _disposed;
 
-    private FrameCapture(Process tool, int game, Action<Frame> frame, Action<string> stopped) => (_tool, _game, _frame, _stopped) = (tool, game, frame, stopped);
+    private FrameCapture(Process tool, int game, Action<Frame> frame, Action<string, string?> stopped) => (_tool, _game, _frame, _stopped) = (tool, game, frame, stopped);
 
     /// <param name="folder">Private folder where the tool is kept.</param>
     /// <param name="frame">Called from another thread for each frame of the game.</param>
-    /// <param name="stopped">Called once, also from there, if measuring stops by itself, with the reason.</param>
-    public static FrameCapture Start(int gameProcess, string folder, Action<Frame> frame, Action<string> stopped)
+    /// <param name="stopped">Called once, also from there, if measuring stops by itself, with what to tell the player and, if there is more, what only helps whoever mends it.</param>
+    public static FrameCapture Start(int gameProcess, string folder, Action<Frame> frame, Action<string, string?> stopped)
     {
         var path = Unpack(folder);
         using var held = Verified(path); // while it is open for reading, nobody can replace it
@@ -55,14 +55,21 @@ public sealed partial class FrameCapture : IDisposable
             if (_disposed) return;
             _tool.WaitForExit(2000);
             var why = errors.Result;
-            _stopped(why.Contains("access denied", StringComparison.OrdinalIgnoreCase)
-                ? "Windows no deja medir todavía. Concede el permiso y vuelve a iniciar sesión."
-                : $"La medición se ha parado. Detalle técnico: {why.Split('\n')[0].Trim()}");
+            if (why.Contains("access denied", StringComparison.OrdinalIgnoreCase)) _stopped("Windows no deja medir todavía. Concede el permiso y vuelve a iniciar sesión.", null);
+            else _stopped(Stopped, Short(why));
         }
         catch (Exception e) // nobody is above this thread to notice
         {
-            if (!_disposed) _stopped($"La medición se ha parado. Detalle técnico: {e.Message}");
+            if (!_disposed) _stopped(Stopped, Short(e.Message));
         }
+    }
+
+    private const string Stopped = "He dejado de medir los FPS.";
+    /// <summary>In one line. It writes its own in several, and the first alone may be half a sentence.</summary>
+    internal static string Short(string why)
+    {
+        var all = string.Join(' ', why.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return all.Length > 300 ? $"{all[..300]}…" : all;
     }
 
     public void Dispose()

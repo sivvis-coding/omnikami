@@ -628,7 +628,7 @@ public class ScreenTests
     {
         using var s = new Stage();
         s.StartGame("Full");
-        for (int i = 0; i < 6; i++) { s.Handheld.BreakMeasuring("se ha parado"); s.Hub.Tick(); }
+        for (int i = 0; i < 6; i++) { s.Handheld.BreakMeasuring("se ha parado", null); s.Hub.Tick(); }
         Assert.Equal(3, s.Handheld.TimesMeasured);
     }
 

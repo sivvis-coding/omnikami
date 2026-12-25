@@ -90,7 +90,7 @@ public class ModsTests
         s.Handheld.AuthorSays = _ => { go.Wait(TimeSpan.FromSeconds(20)); return new() { Content = new StringContent("[]") }; };
         var mods = Open(s);
         var bringing = mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
-        Assert.Equal("Descargando…", mods.Recommended.Single().State);
+        Assert.Equal(("Descargando…", "Descargando Better…"), (mods.Recommended.Single().State, s.Main.Toast));
         await mods.RefreshCommand.ExecuteAsync(null);
         Assert.Equal("Descargando…", mods.Recommended.Single().State);
         await mods.Recommended.Single().InstallCommand.ExecuteAsync(null);
@@ -184,7 +184,7 @@ public class ModsTests
         s.Until(() => mods.Recommended.Single().CanInstall);
         mods.Recommended.Single().InstallCommand.Execute(null);
         Assert.True(mods.Busy && s.Hub.ChangingMods);
-        s.Press(Pad.B);
+        s.Press(Pad.B, Pad.B); // the first closes the message that it has begun
         Assert.True(s.Main.InLibrary);
         s.Main.Play(s.Main.Library.Games.First(g => g.Game.Profile.Id == page.Game.Profile.Id));
         Assert.Same(mods, s.Game.Mods);

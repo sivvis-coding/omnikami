@@ -29,7 +29,8 @@ public interface IHandheld : IDisposable
     Task<byte[]?> Picture(int appId);
     /// <inheritdoc cref="GameWatcher.Look"/>
     (bool Open, Program? Front) Look(int process);
-    IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped);
+    /// <inheritdoc cref="FrameCapture.Start"/>
+    IDisposable Measure(int process, Action<Frame> frame, Action<string, string?> stopped);
     Conditions Now(IReadOnlyList<string> mods, string? gameBuild);
     IReadOnlyList<string> Helpers();
     int RefreshHz();
@@ -131,7 +132,7 @@ public sealed class WindowsHandheld : IHandheld
     public IReadOnlyList<Program> Programs() => GameWatcher.Programs();
     public Task<byte[]?> Picture(int appId) => _pictures.Find(appId);
     public (bool Open, Program? Front) Look(int process) => GameWatcher.Look(process);
-    public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped) =>
+    public IDisposable Measure(int process, Action<Frame> frame, Action<string, string?> stopped) =>
         FrameCapture.Start(process, Path.Combine(DataFolder, "bin"), frame, stopped);
     public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => Machine.Now(Driver?.Read() ?? new(), _amd?.GpuName ?? "", mods, gameBuild);
     public IReadOnlyList<string> Helpers() => Machine.Helpers();

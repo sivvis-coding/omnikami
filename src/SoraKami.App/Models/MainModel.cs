@@ -251,7 +251,12 @@ public sealed partial class MainModel : ObservableObject
         hub.GamesChanged += () => onScreen(() => { if (Shown) Library.Refresh(); });
         hub.Live += s => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
         hub.Marked += id => onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
-        hub.Message += m => onScreen(() => Say(m));
+        hub.Message += m =>
+        {
+            var of = hub.Active?.Profile.Id; // now, because by the time that it is on the screen it may be another
+            onScreen(() => { Say(m); _toast = (of, true); });
+        };
+        hub.Over += m => onScreen(() => { if (Toast == m) Toast = ""; });
         hub.Noted += () => onScreen(() =>
         {
             _noted = _played |= hub.Active is not null;
@@ -273,21 +278,35 @@ public sealed partial class MainModel : ObservableObject
         }
     } = true;
 
-    public void Say(string message) { Toast = message; _hub.Remember(message); }
+    public void Say(string message) { (Toast, _toast) = (message, default); _hub.Remember(message); }
+    private (string? Game, bool FromHub) _toast; // whose the message is, and whether it came by itself
+
+    /// <summary>A message is about what was on the screen, so it goes with it. If nobody has asked to leave, what they may not have read yet stays, unless it is of another game.</summary>
+    private void Clear(string? next = null, bool asked = true)
+    {
+        if (asked || !_toast.FromHub || _toast.Game is { } of && of != next) Toast = "";
+    }
     [RelayCommand] private void CloseToast() => Toast = "";
 
-    private void Open(KnownGame game)
+    private void Open(KnownGame game) => Open(game, asked: true);
+    private void Open(KnownGame game, bool asked)
     {
+        Clear(game.Profile.Id, asked);
         // The page that is still putting a mod is the one that knows it. Another would offer to play, or to take it out.
         _pages.RemoveAll(p => !p.Mods.Busy);
         if (_pages.Find(p => p.Game.Profile.Id == game.Profile.Id) is not { } model)
         {
-            _pages.Add(model = new GameModel(_hub, game, Say, _pictures, _voice));
+            GameModel? page = null;
+            // One that is still at something may have something to say when another is on the screen.
+            _pages.Add(model = page = new GameModel(_hub, game, m => Say(page is null || Screen == page || _opening == page ? m : $"{page.Name}: {m}"), _pictures, _voice));
             model.Mods.Landed += () => { if (Screen == model) Wanted?.Invoke(); };
-            model.Mods.Echo += m => Toast = m;
+            model.Mods.Echo += m => (Toast, _toast) = (m, default);
         }
+        _opening = model;
         Screen = model;
+        _opening = null;
     }
+    private GameModel? _opening;
 
     private void ActiveChanged()
     {
@@ -295,8 +314,8 @@ public sealed partial class MainModel : ObservableObject
         // What was noted while playing is looked at now, when there is time for it.
         if (_hub.Active is null && _noted)
         {
-            _noted = _played = false;
             ToReports();
+            _noted = _played = false;
             Wanted?.Invoke();
             return;
         }
@@ -304,7 +323,7 @@ public sealed partial class MainModel : ObservableObject
         Library.Refresh();
         if (_hub.Active is null) _ = Library.Update.Look();
         // Opening a game takes you to it; closing it leaves you there, to read how it went.
-        if (_hub.Active is { } active && (Screen as GameModel)?.Game.Profile.Id != active.Profile.Id) Open(active);
+        if (_hub.Active is { } active && (Screen as GameModel)?.Game.Profile.Id != active.Profile.Id) Open(active, asked: false);
         else if (Screen is GameModel g) 
         {
             g.Performance.Refresh();
@@ -321,11 +340,12 @@ public sealed partial class MainModel : ObservableObject
         return way is not null;
     }
 
-    [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }
+    [RelayCommand] private void ToLibrary() { Clear(); Library.Refresh(); Screen = Library; }
     /// <summary>The arrow at the top of a game. Unlike B, it does not stop at the message.</summary>
     [RelayCommand] private void Leave() { if (Screen is GameModel { Tab: 1, Mods.Nexus: { IsOpen: true } nexus }) nexus.Back(); else ToLibrary(); }
     private void ToReports()
     {
+        Clear(asked: !_noted); // with something noted, it is the game that has closed
         // A new one would not know what this one is still sending or being told.
         if (_reports is not { Doing: Doing.Sending or Doing.Talking })
         {
