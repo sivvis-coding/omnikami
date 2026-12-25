@@ -10,7 +10,8 @@ namespace SoraKami.Mods;
 /// <param name="Updated">Null when Nexus does not say.</param>
 /// <param name="Page">Where the player reads the rest.</param>
 /// <param name="Picture">Null when it has none, or it is not kept by Nexus.</param>
-public sealed record NexusMod(int Id, int Game, string Name, string What, string Author, string Version, DateTime? Updated, int Likes, int Downloads, string Page, Uri? Picture);
+/// <param name="Adult">Nexus says that it is only for adults.</param>
+public sealed record NexusMod(int Id, int Game, string Name, string What, string Author, string Version, DateTime? Updated, int Likes, int Downloads, string Page, Uri? Picture, bool Adult = false);
 /// <param name="Next">Where to go on from, or null if that is all.</param>
 public sealed record NexusResult(IReadOnlyList<NexusMod> Mods, int Total, int? Next);
 
@@ -18,7 +19,8 @@ public sealed record NexusResult(IReadOnlyList<NexusMod> Mods, int Total, int? N
 /// <param name="Bytes">Null when Nexus does not say.</param>
 /// <param name="Saved">What it is called once it is downloaded, or null if it is not something that can be installed from here.</param>
 /// <param name="Page">Where the player downloads it.</param>
-public sealed record NexusFile(int Mod, string Name, string Version, string What, NexusKind Kind, long? Bytes, DateTime? Date, string? Saved, string Page);
+/// <param name="Id">Its number there.</param>
+public sealed record NexusFile(int Mod, string Name, string Version, string What, NexusKind Kind, long? Bytes, DateTime? Date, string? Saved, string Page, int Id = 0);
 public enum NexusKind { Main, Update, Optional }
 /// <param name="Text">What the author says of it.</param>
 /// <param name="Needs">The names of what has to be in the game too.</param>
@@ -51,7 +53,7 @@ public sealed class NexusSearch(HttpClient http, string version, TimeProvider? c
     private sealed record Entry(int ModId, int GameId, string? Name, string? Summary, string? Author, string? Version, DateTime? UpdatedAt, int? Endorsements, int? Downloads, bool? AdultContent, string? Status, string? ThumbnailLargeUrl);
 
     // Going back to what has just been seen does not ask again.
-    private readonly ConcurrentDictionary<(string, string, bool, int), (DateTimeOffset At, NexusResult Result)> _seen = [];
+    private readonly ConcurrentDictionary<(string, string, bool, int, bool), (DateTimeOffset At, NexusResult Result)> _seen = [];
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     private readonly SemaphoreSlim _few = new(4); // a page of mods must not ask for all its pictures at once
@@ -62,16 +64,17 @@ public sealed class NexusSearch(HttpClient http, string version, TimeProvider? c
 
     /// <param name="game">What Nexus calls it in its addresses.</param>
     /// <param name="text">Part of the name. Empty for the ones that players like most, or the newest.</param>
+    /// <param name="adults">Those that are only for adults too.</param>
     /// <exception cref="ModException">It could not be, and why.</exception>
-    public async Task<NexusResult> Find(string game, string text, bool newest = false, int skip = 0, CancellationToken stop = default)
+    public async Task<NexusResult> Find(string game, string text, bool newest = false, int skip = 0, bool adults = false, CancellationToken stop = default)
     {
         var words = string.Join(' ', text.Split([' ', '*', '?', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
         if (text.Length > 0 && words.Length < 2) throw new ModException("Escribe al menos dos letras.");
         var now = _clock.GetUtcNow();
-        var question = (game, words.ToLowerInvariant(), newest, skip);
+        var question = (game, words.ToLowerInvariant(), newest, skip, adults);
         if (_seen.TryGetValue(question, out var before) && now - before.At < TimeSpan.FromMinutes(10)) return before.Result;
 
-        var result = Parse(await Ask(Question(game, words, newest, skip), stop), game, skip);
+        var result = Parse(await Ask(Question(game, words, newest, skip, adults), stop), game, skip, adults);
         if (_seen.Count >= 50) _seen.Clear();
         _seen[question] = (now, result);
         return result;
@@ -109,10 +112,11 @@ public sealed class NexusSearch(HttpClient http, string version, TimeProvider? c
         return request;
     }
 
-    private static string Question(string game, string words, bool newest, int skip)
+    private static string Question(string game, string words, bool newest, int skip, bool adults)
     {
         static object Is(object value, string op = "EQUALS") => new[] { new { value, op } };
-        var filter = new Dictionary<string, object> { ["gameDomainName"] = Is(game), ["adultContent"] = Is(false), ["status"] = Is("published") };
+        var filter = new Dictionary<string, object> { ["gameDomainName"] = Is(game), ["status"] = Is("published") };
+        if (!adults) filter["adultContent"] = Is(false);
         if (words.Length > 0) filter["name"] = Is(words, "WILDCARD");
         var order = new Dictionary<string, object> { [words.Length > 0 ? "relevance" : newest ? "createdAt" : "endorsements"] = new { direction = "DESC" } };
         return JsonSerializer.Serialize(new { query = Query, variables = new { f = filter, s = new[] { order }, skip, count = Page } });
@@ -139,16 +143,16 @@ public sealed class NexusSearch(HttpClient http, string version, TimeProvider? c
     }
 
     /// <summary>What it says is somebody else's: only text comes out of here, and the address is ours.</summary>
-    internal static NexusResult Parse(string json, string game, int skip)
+    internal static NexusResult Parse(string json, string game, int skip, bool adults = false)
     {
         if (Data(json)?.Mods is not { Nodes: { } nodes } found) throw Odd();
         if (nodes.Length > Page) nodes = nodes[..Page];
         int next = skip + nodes.Length;
         return new([.. nodes.Select(One<Entry>).OfType<Entry>()
             // It has been asked for already. What does not say what it is, is not shown either.
-            .Where(e => e is { ModId: > 0, GameId: > 0, AdultContent: false, Status: "published" })
+            .Where(e => e is { ModId: > 0, GameId: > 0, AdultContent: { } adult, Status: "published" } && (adults || !adult))
             .Select(e => new NexusMod(e.ModId, e.GameId, Name(e.Name, 80), Short(e.Summary), Name(e.Author, 40), Name(e.Version, 20).TrimStart('v', 'V'),
-                e.UpdatedAt, e.Endorsements ?? 0, e.Downloads ?? 0, $"https://www.nexusmods.com/{game}/mods/{e.ModId}", Theirs(e.ThumbnailLargeUrl)))
+                e.UpdatedAt, e.Endorsements ?? 0, e.Downloads ?? 0, $"https://www.nexusmods.com/{game}/mods/{e.ModId}", Theirs(e.ThumbnailLargeUrl), e.AdultContent == true))
             .Where(m => m.Name.Length > 0)], // some have only what is taken out
             found.TotalCount, nodes.Length > 0 && next < found.TotalCount ? next : null);
     }
@@ -164,7 +168,7 @@ public sealed class NexusSearch(HttpClient http, string version, TimeProvider? c
                 .Select(f => new NexusFile(mod.Id, Name(f.Name, 80), Name(f.Version, 20).TrimStart('v', 'V'), Short(NexusText.Plain(f.Description ?? "", 600)),
                     f.Category switch { "MAIN" => NexusKind.Main, "UPDATE" => NexusKind.Update, _ => NexusKind.Optional }, f.SizeInBytes is > 0 ? f.SizeInBytes : null,
                     f.Date is > 0 and < 253402300800 and var date ? DateTimeOffset.FromUnixTimeSeconds(date).UtcDateTime : null,
-                    f.Uri is { } saved && SafePath.IsOrdinary(saved) && saved.IndexOfAny(['/', '\\', ':']) < 0 && ModArchive.IsArchive(saved) ? saved : null, $"{mod.Page}?tab=files&file_id={f.FileId}"))
+                    f.Uri is { } saved && SafePath.IsOrdinary(saved) && saved.IndexOfAny(['/', '\\', ':']) < 0 && ModArchive.IsArchive(saved) ? saved : null, $"{mod.Page}?tab=files&file_id={f.FileId}", f.FileId))
                 .OrderBy(f => f.Kind).ThenByDescending(f => f.Date).Take(40)]);
     }
 

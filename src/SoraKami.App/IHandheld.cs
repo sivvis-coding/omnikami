@@ -21,6 +21,8 @@ public interface IHandheld : IDisposable
     PowerGuard? Power { get; }
     SteamTrophies Steam { get; }
     NexusSearch Nexus { get; }
+    NexusAccount NexusAccount { get; }
+    NexusKey NexusKey { get; }
     ModReleases Releases { get; }
 
     IReadOnlyList<InstalledGame> SteamGames();
@@ -101,6 +103,8 @@ public sealed class WindowsHandheld : IHandheld
         Power = _asus is null ? null : new(_asus, Path.Combine(DataFolder, "power-undo.json"));
         Steam = new(_http);
         Nexus = new(_nexus, Facts.Version);
+        NexusAccount = new(_nexus, _http, Facts.Version);
+        NexusKey = new(DataFolder);
         Releases = new(_http, Path.Combine(DataFolder, "mod-downloads"));
         _pictures = new(_http, Path.Combine(DataFolder, "pictures"), SteamLibrary.SteamFolder());
         _permission = new(Path.Combine(DataFolder, "permission-granted"));
@@ -135,6 +139,8 @@ public sealed class WindowsHandheld : IHandheld
     public PowerGuard? Power { get; }
     public SteamTrophies Steam { get; }
     public NexusSearch Nexus { get; }
+    public NexusAccount NexusAccount { get; }
+    public NexusKey NexusKey { get; }
     public ModReleases Releases { get; }
 
     public IReadOnlyList<InstalledGame> SteamGames() => SteamLibrary.Installed();

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SoraKami.Mods;
 using SoraKami.Windows;
 
 namespace SoraKami.App.Models;
@@ -24,7 +25,7 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
 
     public void Refresh() => ReportsText = hub.Reports.Pending().Count is > 0 and var noted ? $"Ver los apuntados: {noted}" : "";
     /// <summary>As it is when the player comes in.</summary>
-    public void StartOver() { Refresh(); (Choosing, Problems) = (false, ""); }
+    public void StartOver() { Refresh(); (Choosing, AsksAge, AsksKey, Problems) = (false, false, false, ""); }
 
     [RelayCommand]
     private void Choose()
@@ -158,6 +159,71 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         OnPropertyChanged(nameof(FromGameBar));
         OnPropertyChanged(nameof(GameBarText));
     }
+
+    public bool AdultMods => hub.AdultMods;
+    public string AdultText => $"Enseñar mods para adultos: {(AdultMods ? "sí" : "no")}";
+    /// <summary>They have to say that they are of age first.</summary>
+    [ObservableProperty] public partial bool AsksAge { get; private set; }
+    [RelayCommand] private void ToggleAdult() { if (AdultMods) SetAdult(false); else (AsksAge, Problems) = (true, ""); }
+    [RelayCommand] private void LeaveAge() => AsksAge = false;
+    [RelayCommand] private void OfAge() { AsksAge = false; SetAdult(true); }
+    private void SetAdult(bool on)
+    {
+        try
+        {
+            hub.AdultMods = on;
+            Problems = on ? "Hecho. Para descargarlos, su página puede pedirte entrar con tu cuenta de Nexus y tenerlos activados allí." : "Hecho: ya no salen.";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        OnPropertyChanged(nameof(AdultMods));
+        OnPropertyChanged(nameof(AdultText));
+    }
+
+    /// <summary>With the player's own account, which has to be Premium, the mods of Nexus are downloaded from here.</summary>
+    public bool HasNexus => hub.Handheld.NexusKey.IsHere;
+    public string NexusText => HasNexus ? "Desconectar mi cuenta de Nexus" : "Conectar mi cuenta Premium";
+    /// <summary>They have gone for the key.</summary>
+    [ObservableProperty] public partial bool AsksKey { get; private set; }
+    /// <summary>What was copied last, or null.</summary>
+    internal Func<Task<string?>> Copied { get; set; } = () => Task.FromResult<string?>(null);
+    private bool _asking;
+
+    [RelayCommand]
+    private void ToggleNexus()
+    {
+        try
+        {
+            if (HasNexus) { hub.Handheld.NexusKey.Forget(); Problems = "Hecho: he borrado la clave. Los mods se descargan otra vez en la página de Nexus."; }
+            else
+            {
+                hub.Handheld.OpenPage(NexusAccount.KeyPage);
+                (AsksKey, Problems) = (true, "En la página que se ha abierto, baja hasta «Personal API Key», créala y cópiala. Después vuelve aquí y pulsa «Pegar la clave».");
+            }
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        SayNexus();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task PasteKey()
+    {
+        if (_asking) return;
+        _asking = true;
+        try
+        {
+            if ((await Copied())?.Trim() is not { } key || !NexusKey.Looks(key)) { Problems = "Lo último que has copiado no es una clave de Nexus. Cópiala entera y prueba otra vez."; return; }
+            Problems = "Preguntando a Nexus…";
+            if (await Task.Run(() => hub.Handheld.NexusAccount.IsPremium(key)))
+            {
+                hub.Handheld.NexusKey.Keep(key);
+                (AsksKey, Problems) = (false, "Conectada. Ahora «Instalar» descarga el mod y lo pone en el juego, sin abrir la página.");
+            }
+            else Problems = "Esa cuenta no es Premium, y Nexus solo deja descargar desde aquí con Premium. No he guardado la clave.";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        finally { _asking = false; SayNexus(); }
+    }
+    private void SayNexus() { OnPropertyChanged(nameof(HasNexus)); OnPropertyChanged(nameof(NexusText)); }
 
     /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
     [ObservableProperty] public partial string AloneText { get; private set; } = "";

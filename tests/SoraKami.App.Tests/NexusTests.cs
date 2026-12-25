@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using SkiaSharp;
 using SoraKami.App.Models;
@@ -76,7 +77,7 @@ public class NexusTests
         Assert.StartsWith("Cámara libre ", from);
         s.Press(Pad.Down, Pad.Up, Pad.A);
         s.Until(() => nexus.Files.Count == 2);
-        Assert.Equal((from, "También necesita: Script loader.", "Descargar"), (nexus.Mod?.Name, nexus.Needs, On(s)));
+        Assert.Equal((from, "También necesita: Script loader.", "Instalar"), (nexus.Mod?.Name, nexus.Needs, On(s)));
         Assert.Equal("File 2", (s.Focused!.DataContext as NexusFileCard)?.Name); // the main one goes first
         s.Shot("nexus-mod");
         // The end of what the author says can be read too.
@@ -95,6 +96,55 @@ public class NexusTests
         Assert.Equal((false, "Ver mods en Nexus"), (nexus.IsOpen, On(s)));
         s.Press(Pad.B);
         Assert.IsType<LibraryModel>(s.Main.Screen);
+    }
+
+    [AvaloniaFact]
+    public void Those_for_adults_come_out_only_after_saying_so_in_the_settings()
+    {
+        var asked = new List<string>();
+        var (s, nexus) = Inside(r =>
+        {
+            if (r.Method == HttpMethod.Get) return Picture();
+            var question = r.Content!.ReadAsStringAsync().Result;
+            asked.Add(question);
+            return question.Contains("adultContent\":[") ? List(1, 1, 1)
+                : Says("""{"data":{"mods":{"totalCount":1,"nodes":[{"modId":9,"gameId":5,"name":"Uno de esos","endorsements":14380,"adultContent":true,"status":"published"}]}}}""");
+        });
+        using var _ = s;
+        Assert.Equal("Cámara libre 1", nexus.Found.Single().Name);
+        var settings = s.Main.Settings;
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        void Reach(string what) { for (int i = 0; i < 12 && On(s) != what; i++) s.Press(Pad.Down); Assert.Equal(what, On(s)); }
+        Reach("Enseñar mods para adultos: no");
+        s.Press(Pad.A);
+        Assert.Equal((true, "Ahora no"), (settings.AsksAge, On(s))); // pressing twice changes nothing
+        s.Shot("settings-adults");
+        s.Press(Pad.A);
+        Assert.Equal((false, false, "Enseñar mods para adultos: no"), (settings.AsksAge, s.Hub.AdultMods, On(s)));
+        s.Press(Pad.A, Pad.B);
+        Assert.Equal((false, true), (settings.AsksAge, s.Main.Screen == settings)); // B only leaves the question
+        s.Press(Pad.A, Pad.Right, Pad.A);
+        Assert.Equal((true, "Enseñar mods para adultos: sí"), (s.Hub.AdultMods, On(s)));
+
+        // The list that was open before is of no use now.
+        nexus.Back();
+        nexus.OpenCommand.Execute(null);
+        s.Until(() => nexus.Found is [{ Name: "Uno de esos" }]);
+        Assert.Equal("14.380 apoyos · Para adultos", nexus.Found[0].Likes);
+        s.Hub.AdultMods = false;
+        nexus.ComeBack();
+        Assert.False(nexus.IsOpen); // nobody finds them there when they come back
+        s.Hub.AdultMods = true;
+        nexus.OpenCommand.Execute(null);
+        s.Until(() => nexus.Found is [{ Name: "Uno de esos" }]);
+        int before = asked.Count;
+        settings.ToggleAdultCommand.Execute(null);
+        Assert.False(s.Hub.AdultMods);
+        nexus.Back();
+        nexus.OpenCommand.Execute(null);
+        s.Until(() => nexus.Found is [{ Name: "Cámara libre 1" }]);
+        Assert.Equal(before, asked.Count); // that one had just been seen
     }
 
     /// <summary>In the list, on the page of the first one.</summary>
@@ -120,7 +170,7 @@ public class NexusTests
         Assert.True(nexus.IsOpen);
         s.Download(Saved, "camera.dll");
         s.Until(() => fetch.IsCompleted);
-        Assert.Equal((false, 1, "Ya ha llegado File 2. Pulsa «Instalar» en «Mods» para ponerlo.", "Instalar"), (nexus.IsOpen, shown, s.Main.Toast, On(s)));
+        Assert.Equal((false, 1, "Trae código, no solo datos (camera.dll): instálalo solo si te fías de quien lo hizo. Pulsa otra vez para instalarlo.", "Sí, instalar"), (nexus.IsOpen, shown, s.Main.Toast, On(s)));
         Assert.Equal(("Free camera", "De la página de este juego en Nexus, listo para instalar."), s.Focused!.DataContext is ModCard card ? (card.Name, card.State) : default);
         s.Shot("nexus-arrived");
         // Asked for again, there is no need to go anywhere.
@@ -138,7 +188,185 @@ public class NexusTests
         s.Main.Wanted += () => Assert.Fail("It has come out.");
         s.Download(Saved, "camera.dll");
         await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
-        Assert.StartsWith("Ya ha llegado", s.Main.Toast);
+        Assert.Equal("Ya ha llegado File 2. Pulsa «Instalar» en «Mods» para ponerlo.", s.Main.Toast);
+        Assert.DoesNotContain(s.Game.Mods.Others, c => c.Installed is not null);
+    }
+
+    private const string Key = "abcDEF0123456789+/==--xyz";
+    private static byte[] Zip(string inside)
+    {
+        using var all = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(all, System.IO.Compression.ZipArchiveMode.Create)) using (var w = new StreamWriter(zip.CreateEntry(inside).Open())) w.Write("mod");
+        return all.ToArray();
+    }
+    /// <summary>The same as always, and what it says to an account.</summary>
+    private static Func<HttpRequestMessage, HttpResponseMessage> WithAccount(byte[] file, Func<HttpResponseMessage>? link = null, bool premium = true, List<string>? asked = null) => r =>
+    {
+        var where = r.RequestUri!.AbsoluteUri;
+        if (where.Contains("/v1/") || where.Contains("cdn")) asked?.Add(where);
+        return where.EndsWith("validate.json") ? Says($$"""{"is_premium":{{(premium ? "true" : "false")}},"name":"x"}""")
+            : where.Contains("download_link") ? (link ?? (() => Says("""[{"name":"CDN","URI":"https://files.nexus-cdn.com/5/1/file.zip?md5=x"}]""")))()
+            : where.Contains("cdn") ? new(HttpStatusCode.OK) { Content = new ByteArrayContent(file) }
+            : Nexus(page: () => Says(One().Content.ReadAsStringAsync().Result.Replace("22027108", $"{file.Length}")))(r);
+    };
+
+    [AvaloniaFact]
+    public async Task With_a_Premium_account_one_press_is_all()
+    {
+        var asked = new List<string>();
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak"), asked: asked));
+        using var _ = s;
+        var paks = ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        var file = await Read(nexus);
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Empty(s.Handheld.Opened);
+        Assert.Equal(["https://api.nexusmods.com/v1/games/full/mods/1/files/2/download_link.json", "https://files.nexus-cdn.com/5/1/file.zip?md5=x"], asked);
+        Assert.Equal(("Free camera instalado.", "Instalar"), (s.Main.Toast, file.Button));
+        Assert.True(File.Exists(Path.Combine(paks, "~mods", "Hair_P.pak")));
+    }
+
+    [AvaloniaFact]
+    public async Task With_a_Premium_account_code_is_still_asked_about()
+    {
+        var (s, nexus) = Inside(WithAccount(Zip("camera.dll")));
+        using var _ = s;
+        s.Handheld.NexusKey.Keep(Key);
+        await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.StartsWith("Trae código", s.Main.Toast);
+        Assert.DoesNotContain(s.Game.Mods.Others, c => c.Installed is not null);
+    }
+
+    [AvaloniaFact]
+    public async Task One_that_passes_for_a_recommended_one_does_not_go_in_by_itself()
+    {
+        var game = new GameFolder("full", file => file switch
+        {
+            "game.json" => """{"id":"full","name":"Full","steamAppId":1,"nexusDomain":"full","exe":"Full.exe","antiCheat":"none"}""",
+            "mods.json" => """{"mods":[{"id":"better","name":"Better","what":"Se ve mejor.","url":"https://example.com/better","files":["better.dll"],"into":"","source":"https://example.com"}]}""",
+            _ => null,
+        });
+        var (s, nexus) = Open(game, WithAccount(Zip("better.dll")));
+        using var _ = s;
+        Assert.Single(s.Game.Mods.Recommended);
+        await nexus.OpenCommand.ExecuteAsync(null);
+        s.Handheld.NexusKey.Keep(Key);
+        await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.StartsWith("Trae código, no solo datos (better.dll)", s.Main.Toast);
+        Assert.Null(s.Game.Mods.Recommended.Single().Installed);
+    }
+
+    [AvaloniaFact]
+    public async Task It_waits_for_the_one_that_is_going_in()
+    {
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak")));
+        using var _ = s;
+        ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        s.Download("Suit.zip", "Suit_P.pak");
+        await s.Game.Mods.MoreCommand.ExecuteAsync(null);
+        var file = await Read(nexus);
+        var suit = s.Game.Mods.Others.Single(c => c.Name == "Suit").InstallCommand;
+        await suit.ExecuteAsync(null);
+        var first = suit.ExecuteAsync(null);
+        Assert.True(s.Game.Mods.Busy);
+        await Task.WhenAll(first, file.FetchCommand.ExecuteAsync(null));
+        Assert.Equal("Free camera instalado.", s.Main.Toast);
+        Assert.Equal(["Free camera", "Suit"], s.Game.Mods.Others.Where(c => c.Installed is not null).Select(c => c.Name).Order());
+    }
+
+    [AvaloniaFact]
+    public async Task Those_who_leave_meanwhile_know_how_it_has_ended()
+    {
+        using var go = new ManualResetEventSlim();
+        int asked = 0;
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak"), () => { asked++; go.Wait(TimeSpan.FromSeconds(20)); return Says("""[{"URI":"https://files.nexus-cdn.com/a.zip"}]"""); }));
+        using var _ = s;
+        ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        var (page, file) = (s.Game, await Read(nexus));
+        var fetch = file.FetchCommand.ExecuteAsync(null);
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Equal("Espera a que termine la descarga.", s.Main.Toast);
+        s.Main.ToLibraryCommand.Execute(null);
+        s.Settle();
+        s.Press(Pad.A);
+        Assert.Same(page, s.Game); // another would download it again
+        s.Main.ToLibraryCommand.Execute(null);
+        go.Set();
+        await fetch;
+        Assert.Equal((1, "Full: File 2 ya está en Descargas. Pulsa otra vez «Instalar» para ponerlo."), (asked, s.Main.Toast));
+        s.Settle();
+        s.Press(Pad.A);
+        await s.Game.Mods.Nexus.OpenCommand.ExecuteAsync(null);
+        await (await Read(s.Game.Mods.Nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.Equal((1, "Free camera instalado."), (asked, s.Main.Toast));
+    }
+
+    [AvaloniaFact]
+    public async Task What_Nexus_does_not_give_is_said_and_can_be_asked_for_again()
+    {
+        bool premium = false;
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak"), () => premium ? Says("""[{"URI":"https://files.nexus-cdn.com/a.zip"}]""") : new(HttpStatusCode.Forbidden)));
+        using var _ = s;
+        ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        var file = await Read(nexus);
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Equal(("Nexus no me deja descargarlo con tu cuenta. Si ya no es Premium, desconéctala en Ajustes y lo descargarás en su página.", "Instalar", true), (s.Main.Toast, file.Button, nexus.IsOpen));
+        premium = true;
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Equal("Free camera instalado.", s.Main.Toast);
+    }
+
+    [AvaloniaFact]
+    public async Task The_account_is_connected_and_taken_out_with_the_gamepad()
+    {
+        bool premium = false;
+        using var s = new Stage();
+        s.Handheld.NexusSays = r => WithAccount([], premium: premium)(r);
+        s.Show();
+        var settings = s.Main.Settings;
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        for (int i = 0; i < 12 && On(s) != "Conectar mi cuenta Premium"; i++) s.Press(Pad.Down);
+        s.Press(Pad.A);
+        Assert.Equal(["https://www.nexusmods.com/users/myaccount?tab=api"], s.Handheld.Opened);
+        s.Press(Pad.Right);
+        Assert.Equal("Pegar la clave", On(s));
+        s.Shot("settings-nexus");
+        async Task Paste(string text, string said)
+        {
+            await s.Window!.Clipboard!.SetTextAsync(text);
+            await settings.PasteKeyCommand.ExecuteAsync(null);
+            Assert.StartsWith(said, settings.Problems);
+        }
+        await Paste("https://www.nexusmods.com/users/myaccount", "Lo último que has copiado no es una clave");
+        await Paste(Key, "Esa cuenta no es Premium");
+        Assert.False(s.Handheld.NexusKey.IsHere);
+        premium = true;
+        await Paste($" {Key}\r\n", "Conectada.");
+        Assert.Equal((Key, false), (s.Handheld.NexusKey.Read(), settings.AsksKey));
+        s.Settle();
+        Assert.Equal("Desconectar mi cuenta de Nexus", On(s));
+        s.Press(Pad.A);
+        Assert.Equal((false, "Conectar mi cuenta Premium"), (s.Handheld.NexusKey.IsHere, On(s)));
+    }
+
+    [AvaloniaFact]
+    public async Task One_that_is_only_data_goes_into_the_game_with_no_other_press()
+    {
+        var (s, nexus) = Inside();
+        using var _ = s;
+        var paks = ModsTests.Unreal(s);
+        s.Game.Mods.Patience = TimeSpan.FromMilliseconds(20);
+        var fetch = (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        s.Until(() => s.Handheld.Opened.Count == 1);
+        Assert.EndsWith("En cuanto llegue lo instalo yo.", s.Main.Toast);
+        s.Download(Saved, "Hair_P.pak");
+        s.Until(() => fetch.IsCompleted);
+        Assert.Equal(("Free camera instalado.", "Instalado"), (s.Main.Toast, s.Game.Mods.Others.Single().State));
+        Assert.True(File.Exists(Path.Combine(paks, "~mods", "Hair_P.pak")));
     }
 
     [AvaloniaTheory]

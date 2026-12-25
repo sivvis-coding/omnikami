@@ -8,7 +8,7 @@ namespace SoraKami.Mods;
 public static class ModArchive
 {
     public static readonly string[] Extensions = [".zip", ".7z", ".rar"];
-    private const long MaxBytes = 4L << 30; // more than any graphics mod, less than what would fill the disk
+    internal const long MaxBytes = 4L << 30; // more than any graphics mod, less than what would fill the disk
     private const int MaxFiles = 20_000;
     private const int LongestName = 260; // what most programs can open, with the folder of the game and all
     private const int MostFolders = 50; // one inside another. That long there can be 129, and going through all of them takes more than a gigabyte

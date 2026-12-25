@@ -49,6 +49,21 @@
             </ItemsControl>
           </StackPanel>
         </StackPanel></Border>
+        <Border Classes="card"><StackPanel Spacing="12">
+          <TextBlock Classes="title" Text="Mods de Nexus" />
+          <WrapPanel ItemSpacing="14" LineSpacing="14">
+            <Button Content="{Binding NexusText}" Classes.chosen="{Binding HasNexus}" Command="{Binding ToggleNexusCommand}" />
+            <Button Classes="main" Content="Pegar la clave" Command="{Binding PasteKeyCommand}" IsVisible="{Binding AsksKey}" />
+          </WrapPanel>
+          <Button Content="{Binding AdultText}" Classes.chosen="{Binding AdultMods}" Command="{Binding ToggleAdultCommand}" IsVisible="{Binding !AsksAge}" />
+          <StackPanel x:Name="AgeQuestion" Spacing="12" IsVisible="{Binding AsksAge}">
+            <TextBlock Text="Saldrán con los demás al buscar en Nexus, con sus fotos. ¿Eres mayor de edad?" />
+            <WrapPanel ItemSpacing="14" LineSpacing="14">
+              <Button x:Name="NotNowButton" Content="Ahora no" Command="{Binding LeaveAgeCommand}" />
+              <Button Classes="main" Content="Soy mayor de edad" Command="{Binding OfAgeCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </StackPanel></Border>
         <Border Classes="card" IsVisible="{Binding ReportsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><StackPanel Spacing="12">
           <TextBlock Classes="title" Text="Fallos apuntados" />
           <Button Content="{Binding ReportsText}" Command="{Binding OpenReportsCommand}" />

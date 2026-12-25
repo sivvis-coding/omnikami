@@ -38,7 +38,7 @@ public class NexusSearchTests : HttpMessageHandler
         await Search.Find("game", "", newest: true, skip: 20);
         Assert.All(_asked, a => Assert.Equal(("https://api.nexusmods.com/v2/graphql", "SoraKami 1.2.3"), (a.Url, a.Program)));
         var sent = _asked.Select(a => JsonDocument.Parse(a.Body).RootElement.GetProperty("variables")).ToArray();
-        Assert.All(sent, v => Assert.Contains("""{"gameDomainName":[{"value":"game","op":"EQUALS"}],"adultContent":[{"value":false,"op":"EQUALS"}],"status":[{"value":"published","op":"EQUALS"}]""", v.GetProperty("f").GetRawText()));
+        Assert.All(sent, v => Assert.Contains("""{"gameDomainName":[{"value":"game","op":"EQUALS"}],"status":[{"value":"published","op":"EQUALS"}],"adultContent":[{"value":false,"op":"EQUALS"}]""", v.GetProperty("f").GetRawText()));
         Assert.EndsWith(""","name":[{"value":"free camera","op":"WILDCARD"}]}""", sent[0].GetProperty("f").GetRawText());
         Assert.Equal(["relevance", "endorsements", "createdAt"], sent.Select(v => v.GetProperty("s")[0].EnumerateObject().Single().Name));
         Assert.Equal([0, 0, 20], sent.Select(v => v.GetProperty("skip").GetInt32()));
@@ -113,6 +113,17 @@ public class NexusSearchTests : HttpMessageHandler
         using var stop = new CancellationTokenSource();
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Search.Find("game", "camera", stop: stop.Token));
+    }
+
+    [Fact]
+    public async Task Those_for_adults_come_with_the_others_only_if_they_are_asked_for()
+    {
+        _answer = () => Says(Reply(3, Mod(1), """{"modId":2,"gameId":5,"name":"Adult","adultContent":true,"status":"published"}""", """{"modId":3,"gameId":5,"name":"Who knows","status":"published"}"""));
+        Assert.Equal([(1, false)], (await Search.Find("game", "")).Mods.Select(m => (m.Id, m.Adult)));
+        Assert.Equal([(1, false), (2, true)], (await Search.Find("game", "", adults: true)).Mods.Select(m => (m.Id, m.Adult))); // and one is not taken for the other
+        Assert.Contains("adultContent\":[", _asked[0].Body);
+        Assert.DoesNotContain("adultContent\":[", _asked[1].Body);
+        Assert.Equal(2, _asked.Count);
     }
 
     [Fact]
@@ -204,7 +215,7 @@ public class NexusSearchTests : HttpMessageHandler
         Assert.Equal(("7", "5"), (sent.GetProperty("m").GetString(), sent.GetProperty("g").GetString()));
         Assert.Equal(("Hello", "Other"), (page.Text, page.Needs.Single()));
         Assert.Equal(["File 4", "File 3", "File 6", "File 1"], page.Files.Select(f => f.Name));
-        Assert.Equal(new NexusFile(7, "File 4", "1.4", "", NexusKind.Main, 22027108, new(2025, 6, 22, 8, 50, 16, DateTimeKind.Utc), "File-7-1-4-1750582212.zip", "https://www.nexusmods.com/game/mods/7?tab=files&file_id=4"), page.Files[0]);
+        Assert.Equal(new NexusFile(7, "File 4", "1.4", "", NexusKind.Main, 22027108, new(2025, 6, 22, 8, 50, 16, DateTimeKind.Utc), "File-7-1-4-1750582212.zip", "https://www.nexusmods.com/game/mods/7?tab=files&file_id=4", 4), page.Files[0]);
     }
 
     [Theory]

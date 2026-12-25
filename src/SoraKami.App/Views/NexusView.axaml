@@ -64,7 +64,7 @@
                     <TextBlock Classes="strong" Text="{Binding Name}" /><TextBlock Text="{Binding What}" IsVisible="{Binding What, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Classes="note" Text="{Binding Details}" />
                   </StackPanel>
-                  <Button Grid.Column="1" Classes="main" Content="Descargar" Command="{Binding FetchCommand}" VerticalAlignment="Center" Margin="20,0,0,0" />
+                  <Button Grid.Column="1" Classes="main" Content="{Binding Button}" Command="{Binding FetchCommand}" VerticalAlignment="Center" Margin="20,0,0,0" />
                 </Grid>
               </Border>
             </DataTemplate>

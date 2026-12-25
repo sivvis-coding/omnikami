@@ -388,6 +388,9 @@ public class UnrealTests : InFolder
     {
         const string Needs = "Los mods de «LogicMods» suelen necesitar UE4SS, y no lo encuentro en este juego.";
         IReadOnlyList<string> Ask(params string[] files) => Mods().Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive(files), null);
+        IReadOnlyList<string> FromNexus(string file) => Mods().Ask(GameProfile.Generic("G", "Proj-Win64-Shipping.exe", 1), Clean, Archive(file), null, ofThisGame: true);
+        Assert.Contains(FromNexus("LogicMods/x.pak"), a => a.StartsWith("Trae código, no solo datos (x.pak)")); // UE4SS runs what is inside
+        Assert.Empty(FromNexus("x_P.pak"));
         Assert.Contains(Needs, Ask("LogicMods/x.pak"));
         Assert.DoesNotContain(Needs, Ask("~mods/x.pak"));
         Assert.DoesNotContain(Needs, Ask("Proj/Content/Paks/LogicMods/x.pak", "Proj/Binaries/Win64/ue4ss/UE4SS.dll"));

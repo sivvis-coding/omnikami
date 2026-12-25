@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -10,7 +11,25 @@ using SoraKami.Trophies;
 namespace SoraKami.App.Views;
 
 public partial class LibraryView : UserControl { public LibraryView() => InitializeComponent(); }
-public partial class SettingsView : UserControl { public SettingsView() => InitializeComponent(); }
+public partial class SettingsView : UserControl
+{
+    public SettingsView()
+    {
+        InitializeComponent();
+        // The other one may be nearer to what was pressed, and pressing twice must not say it.
+        AgeQuestion.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && AgeQuestion.IsVisible) Dispatcher.UIThread.Post(() => NotNowButton.Focus(NavigationMethod.Directional)); };
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is SettingsModel model) model.Copied = async () =>
+        {
+            try { return TopLevel.GetTopLevel(this)?.Clipboard is { } copied ? await copied.TryGetTextAsync() : null; }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or TimeoutException) { return null; } // another program has it now
+        };
+    }
+}
 public partial class FpsPanel : UserControl { public FpsPanel() => InitializeComponent(); }
 public partial class GraphicsPanel : UserControl { public GraphicsPanel() => InitializeComponent(); }
 public partial class PerformanceView : UserControl { public PerformanceView() => InitializeComponent(); }
