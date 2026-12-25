@@ -4,8 +4,9 @@ namespace SoraKami.Performance;
 /// <param name="Target">FPS, or null for no limit.</param>
 /// <param name="Auto">Lower the limit when the game cannot hold it, and raise it back when it can.</param>
 /// <param name="Driver">Driver options to use only while this game is open.</param>
+/// <param name="Saving">Take away the watts that the game does not need to hold its limit.</param>
 /// <param name="Free">They have asked for no limit. Without it, and without a target, the one that they have elsewhere stays.</param>
-public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState? Driver = null, bool Free = false)
+public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState? Driver = null, bool Free = false, bool Saving = false)
 {
     public GamePlan At(int? fps) => this with { Target = fps, Free = fps is null };
 
@@ -24,7 +25,10 @@ public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState?
 /// <param name="Ours">The limit there is comes from the plan. If not, what the player chose here is not being done.</param>
 /// <param name="Ignored">The driver has our limit, and the game goes well over it all the same.</param>
 /// <param name="Screen">The last time that it was measured.</param>
-public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true, bool Paused = false, bool Ignored = false, ScreenMode Screen = ScreenMode.Unknown)
+/// <param name="Watts">Those that it has, when we are taking them away,</param>
+/// <param name="Found">and whether they are the fewest.</param>
+public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true, bool Paused = false, bool Ignored = false, ScreenMode Screen = ScreenMode.Unknown,
+    int? Watts = null, bool Found = false)
 {
     /// <summary>The most that the driver admits. It is how it is left without a limit, so it is not one.</summary>
     public const int NoCap = 1000;
@@ -39,6 +43,9 @@ public sealed class GameSession
 {
     private readonly string _game;
     private readonly DriverGuard? _driver;
+    private readonly PowerGuard? _power;
+    private readonly (int Fps, int Watts)? _enough;
+    private WattKeeper? _watts; // null while they are not ours
     private readonly SessionLog _log;
     private readonly Func<Conditions> _conditions;
     private int _refreshHz;
@@ -74,8 +81,11 @@ public sealed class GameSession
     public LiveState State { get; private set; }
 
     /// <param name="driver">Null when there is no AMD driver: it still measures and advises.</param>
-    public GameSession(string game, GamePlan plan, DriverGuard? driver, SessionLog log, Func<Conditions> conditions, int refreshHz = 120)
+    /// <param name="power">Null when the watts cannot be changed.</param>
+    /// <param name="enough">The watts that were enough another day, and for which limit.</param>
+    public GameSession(string game, GamePlan plan, DriverGuard? driver, SessionLog log, Func<Conditions> conditions, int refreshHz = 120, PowerGuard? power = null, (int Fps, int Watts)? enough = null)
     {
+        (_power, _enough) = (power, enough);
         (_game, _plan, _still, _driver, _log, _conditions, _refreshHz, _start) = (game, plan, plan, driver, log, conditions, refreshHz, DateTimeOffset.Now);
         _keeper = new(plan.Target, refreshHz);
         State = new(FrameStats.Empty, plan, _keeper.Cap, "");
@@ -108,6 +118,7 @@ public sealed class GameSession
             Apply(plan.Driver ?? new(), _back);
             try { _scaled = _driver?.Read().Rsr?.On ?? _scaled; }
             catch (DriverException) { } // the next look will tell
+            Save(again: !same);
             Tell(same ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
         }
     }
@@ -145,16 +156,66 @@ public sealed class GameSession
             NoticeOthers();
             if (_history.Count % PerMinute == 0) LookAtMachine();
             _history.Add((AsNow, stats));
-            if (_plan.Auto && _limiter == Limiter.Us && _driver is not null && _keeper.Observe(stats) is { Action: not KeeperAction.None } move)
+            // With fewer watts it is not the game that falls short, so the limit waits until they are back.
+            if (_watts is { Short: true } && TakeAway(stats)) _over = 0;
+            else if (_plan.Auto && _limiter == Limiter.Us && _driver is not null && _keeper.Observe(stats) is { Action: not KeeperAction.None } move)
             {
                 _message = move.Reason;
                 Apply(new());
+                Save(again: true);
                 _over = 0; // it was measured with the limit before
             }
+            else if (_watts is { Short: false } && TakeAway(stats)) _over = 0;
             else _over = _limiter == Limiter.Us && _keeper.Cap is { } cap && stats.AvgFps > cap * WellOver ? _over + 1 : 0;
             Tell(stats);
         }
     }
+
+    // --- the watts ---
+
+    /// <param name="again">With another limit, what was enough is not known any more.</param>
+    private void Save(bool again)
+    {
+        try
+        {
+            if (!_plan.Saving || _power is null || _limiter != Limiter.Us || _keeper.Cap is not { } cap)
+            {
+                _watts = null;
+                _power?.Restore();
+                return;
+            }
+            if (_watts is not null && !again) return;
+            if (_watts is not null) _power.Restore();
+            // With one more than what was enough: it is easier to take it away than to begin short.
+            _watts = _power.Most is { } most ? new(_power.Least, most, _enough is { } e && e.Fps == cap ? e.Watts + 1 : null) : null;
+            if (_watts is { Short: true } && !_power.Write(_watts.Watts)) _watts = null;
+        }
+        catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { LeaveWatts(e.Message); }
+    }
+
+    /// <returns>Whether what has been measured is explained by the watts, and not by the game.</returns>
+    private bool TakeAway(FrameStats stats)
+    {
+        if (_limiter != Limiter.Us || _keeper.Cap is not { } cap) { Save(again: false); return false; }
+        bool wasShort = _watts!.Short, changed = _watts.Observe(stats, cap);
+        if (!changed) return wasShort;
+        try
+        {
+            if (!_power!.Write(_watts.Watts)) LeaveWatts("Has cambiado de modo en Armoury Crate, así que dejo los vatios como los has puesto.");
+        }
+        catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { LeaveWatts(e.Message); }
+        return true;
+    }
+
+    private void LeaveWatts(string why)
+    {
+        (_watts, _message) = (null, why);
+        try { _power?.Restore(); }
+        catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { } // when the game is closed
+    }
+
+    /// <summary>The fewest watts with which it holds that limit, once they are known.</summary>
+    public (int Fps, int Watts)? Enough { get { lock (_lock) return _watts is { Found: true } w && _keeper.Cap is { } cap ? (cap, w.Watts) : null; } }
 
     /// <summary>The player is looking at something else: what was being measured is not play.</summary>
     public void Away()
@@ -205,7 +266,7 @@ public sealed class GameSession
         lock (_lock)
         {
             LookAtMachine();
-            if (_machine is not { } now || _limiter != Limiter.Us || _keeper.Rising || _still != _plan) return null;
+            if (_machine is not { } now || _limiter != Limiter.Us || _keeper.Rising || _still != _plan || _watts is not null) return null;
             return new([.. Alike.Chunk(PerMinute).Where(m => m.Length == PerMinute).Select(FrameStats.Combine)], _plan.Target, _keeper.Cap, now);
         }
     }
@@ -250,7 +311,7 @@ public sealed class GameSession
         lock (_lock)
         {
             var all = Overall;
-            return new(_game, _start, all.Seconds / 60, _plan.Target, State.Cap, all, _conditions());
+            return new(_game, _start, all.Seconds / 60, _plan.Target, State.Cap, all, _conditions() with { Watts = _watts?.Watts });
         }
     }
 
@@ -266,7 +327,11 @@ public sealed class GameSession
                 var session = Snapshot(); // before restoring: the driver state is part of it
                 if (session.Minutes >= 2) _log.Add(session);
             }
-            finally { _driver?.Restore(); }
+            finally
+            {
+                try { _power?.Restore(); }
+                finally { _driver?.Restore(); }
+            }
         }
     }
 
@@ -335,7 +400,7 @@ public sealed class GameSession
             Limiter.Nobody => _failed!,
             _ => "",
         };
-        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell, _screen);
+        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell, _screen, _watts?.Watts, _watts?.Found == true);
         _escapes = _screen != ScreenMode.Exclusive && (_escapes || State is { Ignored: true, Screen: ScreenMode.Window });
         Changed?.Invoke(State);
 

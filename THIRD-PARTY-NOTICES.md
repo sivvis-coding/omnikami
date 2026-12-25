@@ -167,3 +167,12 @@ M PLUS 1, with the SIL Open Font License 1.1. Who made it, and the licence, in [
 ## Not inside, but downloaded if you ask for it
 
 [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, the model that writes down what you say, with the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence. SoraKami uses the [copy that Whisper.net keeps](https://huggingface.co/sandrohanea/whisper.net), made smaller and changed to the format of ggml.
+
+## What has been learned from others
+
+None of their code is in SoraKami, so their licences ask for nothing here. But without their work this would not be known, and it is fair to say so.
+
+| | |
+|---|---|
+| [G-Helper](https://github.com/seerge/g-helper), by seerge, GPL-3.0 | How the driver of ASUS is asked on Windows for the mode and the watts. It also has a search of watts by FPS, which was there before ours |
+| [Linux](https://github.com/torvalds/linux/blob/v6.19/drivers/platform/x86/asus-armoury.h), by its authors, GPL-2.0 | The numbers of those options, and the fewest watts that each model of ASUS admits |

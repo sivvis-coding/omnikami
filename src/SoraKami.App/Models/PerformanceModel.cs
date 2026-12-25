@@ -180,6 +180,7 @@ public sealed partial class PerformanceModel : ObservableObject
         bool first = _stats.Frames == 0 && live.Stats.Frames > 0;
         _stats = live.Stats;
         Describe(live);
+        OnPropertyChanged(nameof(WattsText));
         if (first) Refresh(); else CatchUp();
     }
 
@@ -258,6 +259,21 @@ public sealed partial class PerformanceModel : ObservableObject
     /// <summary>A mod that would do it better, if there is one.</summary>
     [ObservableProperty] public partial string? BetterMod { get; private set; }
     [RelayCommand] private void SeeMod() => _showMods();
+
+    /// <summary>The watts can be changed here, and there is a limit to hold with fewer.</summary>
+    public bool CanSave => Plan.Target is not null && _hub.Handheld.Power?.Most is not null;
+    public bool Saving => Plan.Saving;
+    public string SavingText => Saving ? "Ahorrar vatios: sí" : "Ahorrar vatios: no";
+    [RelayCommand] private void ToggleSaving() => Change(plan => plan with { Saving = !plan.Saving }, limit: false);
+    /// <summary>What has been found, or whether it is worth looking.</summary>
+    public string? WattsText => !CanSave ? null : Session is { } s ? s.State switch
+        {
+            { Watts: { } watts, Found: true, Cap: { } cap } => $"Te basta con {watts} W para ir a {cap} FPS.",
+            { Watts: { } watts } => $"Buscando los vatios justos: ahora {watts} W.",
+            { Plan.Saving: false, Cap: { } cap, Stats: { Frames: > 0, GpuShare: < .8, CpuShare: < .8 } stats } when stats.Reaches(cap) => $"Va a {cap} FPS y le sobra potencia. Puede ir igual con menos vatios.",
+            _ => null,
+        }
+        : _hub.Saved(_game.Profile.Id).Enough is { } enough ? $"La última vez bastaron {enough.Watts} W para ir a {enough.Fps} FPS." : null;
 
     /// <summary>Something is waiting for the game to be closed.</summary>
     public bool CanRestart => Session is not null && !_hub.Restarting && _hub.Saved(_game.Profile.Id) is { Later: not null } or { Restore: true };

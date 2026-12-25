@@ -15,7 +15,8 @@ public static class Diagnosis
         // Frame generation changes what is measured, so only days in the same state are comparable.
         var good = history
             .Where(s => s.Start != today.Start && s.Minutes >= MinMinutes && s.Stats.CapableFps > 0
-                        && SameFrameGeneration(s.Conditions, today.Conditions))
+                        && SameFrameGeneration(s.Conditions, today.Conditions)
+                        && s.Conditions.Watts is null == today.Conditions.Watts is null)
             .OrderByDescending(s => s.Stats.CapableFps)
             .ToArray();
         if (good.Length == 0)

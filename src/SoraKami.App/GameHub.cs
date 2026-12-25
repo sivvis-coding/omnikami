@@ -19,8 +19,10 @@ namespace SoraKami.App;
 /// <param name="Trial">The last change, until the player knows whether it has helped.</param>
 /// <param name="Mode">What goes first, while nothing else has been chosen after it,</param>
 /// <param name="Since">and when that was picked.</param>
+/// <param name="Enough">The fewest watts with which it held a limit.</param>
 public sealed record SavedGame(GamePlan Plan, string? ExePath = null, string? AddedName = null,
-    GamePlan? Before = null, bool Restore = false, IReadOnlyDictionary<Option, string>? Later = null, Trial? Trial = null, PlayMode? Mode = null, DateTimeOffset? Since = null);
+    GamePlan? Before = null, bool Restore = false, IReadOnlyDictionary<Option, string>? Later = null, Trial? Trial = null, PlayMode? Mode = null, DateTimeOffset? Since = null, Enough? Enough = null);
+public sealed record Enough(int Fps, int Watts);
 
 /// <summary>
 /// Joins the modules: knows the games, notices when one opens or closes and runs its session.
@@ -247,7 +249,7 @@ public sealed class GameHub : IDisposable
                 Plan = plan,
                 Before = plan.Target == saved.Plan.Target && saved.Before is { } before ? before with { Auto = plan.Auto } : null, // the automatic does not make it theirs
                 Trial = plan == saved.Plan ? saved.Trial : null, // with something else changed nobody could tell what has helped
-                Mode = plan == saved.Plan ? saved.Mode : null,
+                Mode = plan with { Saving = saved.Plan.Saving } == saved.Plan ? saved.Mode : null,
             });
             SessionOf(game)?.SetPlan(plan, limit);
         }
@@ -363,7 +365,7 @@ public sealed class GameHub : IDisposable
     /// <summary>The last change stays without being judged any more: the player is happy with it, or nobody could tell.</summary>
     public void Keep(KnownGame game) { lock (_lock) Save(game.Profile.Id, Saved(game.Profile.Id) with { Trial = null }); }
 
-    public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null } || SessionOf(game) is { Failed: not null }
+    public bool CanUndo(KnownGame game) => Saved(game.Profile.Id) is { Before: not null } or { Later: not null } or { Plan.Driver: not null } or { Plan.Saving: true } || SessionOf(game) is { Failed: not null }
         || !Saved(game.Profile.Id).Restore && SettingsOf(game)?.CanRestore == true || Active is null && Handheld.Driver?.Changed == true;
 
     /// <summary>Everything changed for this game goes back to how it was, except its mods and the FPS picked by hand.</summary>
@@ -376,7 +378,7 @@ public sealed class GameHub : IDisposable
             var (saved, settings) = (Saved(game.Profile.Id), SettingsOf(game));
             bool later = settings?.CanRestore == true && IsOpen(game);
             if (!later) settings?.Restore();
-            var plan = (saved.Before ?? saved.Plan) with { Driver = null };
+            var plan = (saved.Before ?? saved.Plan) with { Driver = null, Saving = false };
             Save(game.Profile.Id, saved with { Plan = plan, Before = null, Restore = later, Later = null, Trial = null, Mode = null });
             _waiting = true;
             string? failed = null;
@@ -547,7 +549,8 @@ public sealed class GameHub : IDisposable
         }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
         (_running, _looks) = (running, 0);
-        var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build) with { ModsByHand = byHand }, Handheld.RefreshHz());
+        var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build) with { ModsByHand = byHand }, Handheld.RefreshHz(),
+            Handheld.Power, Saved(id).Enough is { } enough ? (enough.Fps, enough.Watts) : null);
         bool ours = true;
         session.Changed += s =>
         {
@@ -591,6 +594,11 @@ public sealed class GameHub : IDisposable
     {
         _measuring?.Dispose();
         _measuring = null;
+        try
+        {
+            if (Session?.Enough is var (fps, watts) && _running is { } played) Save(played.Game.Profile.Id, Saved(played.Game.Profile.Id) with { Enough = new(fps, watts) });
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { } // it will be looked for again
         try { Session?.End(); }
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"{(Handheld.Driver?.Changed == true ? "No he podido dejar el driver como estaba" : "No he podido guardar cómo ha ido")}. {Trouble.Text(e)}"); }
         (_running, Session, _waiting) = (null, null, true);
@@ -598,6 +606,8 @@ public sealed class GameHub : IDisposable
 
     private void TryRestoreDriver()
     {
+        try { Handheld.Power?.Restore(); }
+        catch (Exception e) when (Trouble.Expected(e)) { }
         try { if (Handheld.Driver?.Changed == true) Handheld.Driver.Restore(); }
         catch (Exception e) when (Trouble.Expected(e)) { } // it will be tried again after the next game
     }

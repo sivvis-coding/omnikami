@@ -17,6 +17,8 @@ public interface IHandheld : IDisposable
     string Downloads { get; }
     /// <summary>Null when there is no AMD driver.</summary>
     DriverGuard? Driver { get; }
+    /// <summary>Null when the watts of this machine cannot be changed.</summary>
+    PowerGuard? Power { get; }
     SteamTrophies Steam { get; }
     NexusSearch Nexus { get; }
     ModReleases Releases { get; }
@@ -83,6 +85,7 @@ public sealed class WindowsHandheld : IHandheld
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 20_000_000 };
     private readonly HttpClient _nexus = NexusSearch.Connect();
     private readonly Adlx? _amd = Adlx.TryOpen(out _);
+    private readonly AsusPower? _asus = AsusPower.TryOpen();
     private readonly MeasurePermission _permission;
     private readonly SteamPictures _pictures;
     private readonly SpeechModel _speech;
@@ -91,6 +94,7 @@ public sealed class WindowsHandheld : IHandheld
     {
         DataFolder = Home(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Driver = _amd is null ? null : new(_amd, Path.Combine(DataFolder, "driver-undo.json"));
+        Power = _asus is null ? null : new(_asus, Path.Combine(DataFolder, "power-undo.json"));
         Steam = new(_http);
         Nexus = new(_nexus, Facts.Version);
         Releases = new(_http, Path.Combine(DataFolder, "mod-downloads"));
@@ -124,6 +128,7 @@ public sealed class WindowsHandheld : IHandheld
     public string DataFolder { get; }
     public string Downloads => KnownFolders.Downloads();
     public DriverGuard? Driver { get; }
+    public PowerGuard? Power { get; }
     public SteamTrophies Steam { get; }
     public NexusSearch Nexus { get; }
     public ModReleases Releases { get; }
@@ -198,5 +203,5 @@ public sealed class WindowsHandheld : IHandheld
         Tool.Find("gh.exe", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI")) is { } gh
             ? Tool.Run(gh, arguments, input, TimeSpan.FromSeconds(45), default, Reports.GitHub.Quietly) : null;
 
-    public void Dispose() { _amd?.Dispose(); _http.Dispose(); _nexus.Dispose(); }
+    public void Dispose() { _amd?.Dispose(); _asus?.Dispose(); _http.Dispose(); _nexus.Dispose(); }
 }
