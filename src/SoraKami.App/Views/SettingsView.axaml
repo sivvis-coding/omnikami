@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:SoraKami.App.Models" xmlns:w="using:SoraKami.Windows" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.SettingsView" x:DataType="m:SettingsModel">
+  <Grid RowDefinitions="Auto,Auto,*">
+    <Border Classes="tabs">
+      <Grid ColumnDefinitions="Auto,*" Margin="30,18,30,4">
+        <Button Classes="back" Command="{Binding $parent[Window].((m:MainModel)DataContext).LeaveCommand}" />
+        <TextBlock Grid.Column="1" Classes="big" FontSize="26" Text="Ajustes" Margin="18,0" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Classes="card notice" Margin="30,14,30,0" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Problems}" /></Border>
+    <ScrollViewer Grid.Row="2">
+      <StackPanel Spacing="16" Margin="30,16,30,24">
+        <Border Classes="card"><StackPanel Spacing="12">
+          <TextBlock Classes="title" Text="Arranque" />
+          <WrapPanel ItemSpacing="14" LineSpacing="14">
+            <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" />
+            <Button Content="Arrancar también en el modo Xbox" Command="{Binding StartInXboxModeCommand}" IsVisible="{Binding StartsLate}" />
+          </WrapPanel>
+          <TextBlock Classes="note" Text="{Binding AloneText}" IsVisible="{Binding AloneText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel></Border>
+        <Border Classes="card"><StackPanel Spacing="12">
+          <TextBlock Classes="title" Text="Botones" />
+          <WrapPanel ItemSpacing="14" LineSpacing="14">
+            <Button Content="{Binding CallText}" Classes.chosen="{Binding LearnsOpen}" Command="{Binding ChangeCallCommand}" CommandParameter="{x:Static w:CallFor.Open}" />
+            <Button Content="{Binding TalkText}" Classes.chosen="{Binding LearnsTalk}" Command="{Binding ChangeCallCommand}" CommandParameter="{x:Static w:CallFor.Talk}" />
+            <Button Content="Quitar el botón de hablar" Command="{Binding ForgetTalkCommand}" IsVisible="{Binding CanForgetTalk}" />
+          </WrapPanel>
+        </StackPanel></Border>
+        <Border Classes="card"><StackPanel Spacing="12">
+          <TextBlock Classes="title" Text="Biblioteca" />
+          <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" />
+          <StackPanel IsVisible="{Binding Choosing}" Spacing="12">
+            <TextBlock Text="Ten el juego abierto y elígelo aquí:" />
+            <ItemsControl ItemsSource="{Binding Programs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="m:ProgramTile">
+                  <Button Classes="tile" Margin="0,0,0,12" Command="{Binding $parent[UserControl].((m:SettingsModel)DataContext).AddCommand}" CommandParameter="{Binding}">
+                    <StackPanel Margin="18,10"><TextBlock Text="{Binding Name}" /><TextBlock Classes="note" Text="{Binding Where}" /></StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel></Border>
+        <Border Classes="card" IsVisible="{Binding ReportsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><StackPanel Spacing="12">
+          <TextBlock Classes="title" Text="Fallos apuntados" />
+          <Button Content="{Binding ReportsText}" Command="{Binding OpenReportsCommand}" />
+        </StackPanel></Border>
+        <Border Classes="card"><StackPanel Spacing="12">
+          <TextBlock Classes="title" Text="Acerca de" />
+          <TextBlock Text="{Binding VersionText}" />
+          <Button Content="Salir de SoraKami" Command="{Binding QuitCommand}" />
+        </StackPanel></Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

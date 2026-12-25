@@ -1,0 +1,145 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SoraKami.Windows;
+
+namespace SoraKami.App.Models;
+
+public sealed record ProgramTile(Program Program)
+{
+    public string Name => Path.GetFileNameWithoutExtension(GameWatcher.FileName(Program.Path));
+    public string Where => Program.Path;
+}
+
+/// <summary>How SoraKami itself is, and what is done once in a while. What is done every day is in the list of games.</summary>
+public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, Action openReports, Action<Action> onScreen) : ObservableObject
+{
+    public string VersionText => $"SoraKami {Facts.Version}";
+    [ObservableProperty] public partial IReadOnlyList<ProgramTile> Programs { get; private set; } = [];
+    [ObservableProperty] public partial bool Choosing { get; private set; }
+    /// <summary>How the last thing that was pressed has gone.</summary>
+    [ObservableProperty] public partial string Problems { get; private set; } = "";
+    /// <summary>Says how many there are, or nothing if there are none.</summary>
+    [ObservableProperty] public partial string ReportsText { get; private set; } = "";
+    [RelayCommand] private void OpenReports() => openReports();
+
+    public void Refresh() => ReportsText = hub.Reports.Pending().Count is > 0 and var noted ? $"Ver los apuntados: {noted}" : "";
+    /// <summary>As it is when the player comes in.</summary>
+    public void StartOver() { Refresh(); (Choosing, Problems) = (false, ""); }
+
+    [RelayCommand]
+    private void Choose()
+    {
+        Choosing = !Choosing;
+        if (Choosing)
+            Programs = [.. hub.Handheld.Programs().Where(p => p.HasWindow && p.Id != Environment.ProcessId).OrderByDescending(p => p.Memory).Take(12).Select(p => new ProgramTile(p))];
+    }
+
+    [RelayCommand]
+    private void Add(ProgramTile tile)
+    {
+        var game = hub.Add(tile.Program);
+        Choosing = false;
+        open(game);
+    }
+
+    /// <summary>Asking Windows takes a moment: not until it is on the screen.</summary>
+    public bool Starts => _starts ??= hub.Handheld.OpensWithWindows();
+    private bool? _starts;
+    public string StartText => $"Arrancar con Windows: {(Starts ? "sí" : "no")}";
+    /// <summary>There is something else to do, and only the player can.</summary>
+    public bool StartsLate => Starts && hub.Handheld.HasXboxMode;
+    [RelayCommand]
+    private async Task ToggleStart()
+    {
+        bool on = !Starts;
+        Problems = "";
+        try
+        {
+            await hub.Handheld.OpenWithWindows(on);
+            _starts = null;
+            if (!on && Starts) Problems = "Windows no ha dado permiso, así que SoraKami seguirá arrancando solo. Prueba otra vez.";
+            else if (StartsLate) Problems = "Si tu consola enciende en el modo Xbox, falta un paso: Windows no abre nada hasta que entras en el escritorio. Pulsa «Arrancar también en el modo Xbox».";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { _starts = null; Problems = Trouble.Text(e); }
+        SayStart();
+    }
+    private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate) }) OnPropertyChanged(what); }
+
+    public string CallText => TextOf(CallFor.Open, "Llamarme jugando");
+    public string TalkText => TextOf(CallFor.Talk, "Hablarme jugando");
+    public bool CanForgetTalk => hub.Calls.Talk is not null;
+    /// <summary>What the player presses now is to choose it, and does nothing else.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(LearnsOpen), nameof(LearnsTalk), nameof(CallText), nameof(TalkText))] public partial CallFor? Learning { get; private set; }
+    public bool LearnsOpen => Learning == CallFor.Open;
+    public bool LearnsTalk => Learning == CallFor.Talk;
+    /// <inheritdoc cref="Summon.Learn"/>
+    internal Action<Action<Call, Chosen>?> Learn { get; set; } = _ => { };
+    internal TimeSpan LearnFor { get; set; } = TimeSpan.FromSeconds(15);
+    private int _lessons;
+
+    private string TextOf(CallFor what, string name) => Learning == what ? "Escuchando…" : $"{name}: {(hub.Calls[what] is { } call ? CallNames.Of(call) : "sin botón")}";
+    private void SayCalls() { foreach (var what in new[] { nameof(CallText), nameof(TalkText), nameof(CanForgetTalk) }) OnPropertyChanged(what); }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ChangeCall(CallFor what)
+    {
+        if (Learning is not null) { StopLearning(); return; }
+        int mine = ++_lessons;
+        Learning = what;
+        Problems = $"{(what == CallFor.Talk ? "Con esto abriré el panel ya escuchándote. " : "")}Mantén a la vez los botones del mando que quieras, o pulsa el botón de atrás si en Armoury Crate le has puesto una tecla. Si no pulsas nada en {LearnFor.TotalSeconds:0} segundos, se queda como estaba.";
+        Learn((call, how) => onScreen(() => { if (mine == _lessons && Learning == what) Learned(what, call, how); }));
+        await Task.Delay(LearnFor);
+        if (mine == _lessons) StopLearning();
+    }
+
+    internal void StopLearning()
+    {
+        if (Learning is null) return;
+        Learn(null);
+        (Learning, Problems) = (null, "");
+    }
+
+    [RelayCommand] private void ForgetTalk() => Keep(hub.Calls.With(CallFor.Talk, null), "Quitado: ya no hay ningún botón que abra el micrófono.");
+
+    private void Learned(CallFor what, Call call, Chosen how)
+    {
+        Learning = null;
+        var (name, calls) = (CallNames.Of(call), hub.Calls.With(what, call));
+        if (how == Chosen.OfTheGames) Problems = $"{name} es de los juegos. Elige una tecla de las F, como F9, o una combinación con Ctrl o Alt.";
+        else if (how == Chosen.Taken) Problems = $"{name} ya lo usa otro programa. Prueba con otra tecla.";
+        else if (calls.Clash) Problems = $"{name} se pisa con {CallNames.Of(call == Call.Always ? call : hub.Calls[what == CallFor.Open ? CallFor.Talk : CallFor.Open]!)}, que es para {(what == CallFor.Open ? "hablarme" : "abrirme")}. Elige otra cosa.";
+        else Keep(calls, (call.Buttons & (Call.View | Call.Menu)) == (Call.View | Call.Menu) && hub.Handheld.HasXboxMode
+            ? $"Guardado: {name}. Pero en el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo."
+            : $"Guardado: {(call.Key == 0 ? "mantén" : "pulsa")} {name} y {(what == CallFor.Talk ? "te escucho" : "vendré")}.");
+    }
+
+    private void Keep(Calls calls, string said)
+    {
+        try { hub.Calls = calls; Problems = said; }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        SayCalls();
+    }
+
+    [RelayCommand]
+    private async Task StartInXboxMode()
+    {
+        try
+        {
+            await hub.Handheld.OpenWithWindows(true); // one that starts as v0.1.14 did is not on that list
+            hub.Handheld.ShowStartupList();
+            Problems = "En la lista que se ha abierto, busca SoraKami y elige que se abra al iniciar sesión (en inglés, «Start at log in»). Después, reinicia la consola.";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        _starts = null;
+        SayStart();
+    }
+
+    /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
+    [ObservableProperty] public partial string AloneText { get; private set; } = "";
+    public void OpenedAlone(DateTime when) => AloneText = $"Windows ha abierto SoraKami a las {when:HH:mm}{(hub.Handheld.InXboxMode ? ", en el modo Xbox" : "")}.";
+
+    public event Action? QuitAsked;
+    [RelayCommand] public void Quit() => QuitAsked?.Invoke();
+
+    public void StopChoosing() => Choosing = false;
+}

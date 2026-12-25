@@ -491,9 +491,9 @@ public class ScreenTests
     {
         using var s = new Stage().Show();
         s.Handheld.Running.Add(new(50, "/games/Other Game/other.exe", 9, true, true));
-        s.Main.Library.ChooseCommand.Execute(null);
+        s.Main.Settings.ChooseCommand.Execute(null);
         s.Settle();
-        s.Main.Library.AddCommand.Execute(s.Main.Library.Programs.Single());
+        s.Main.Settings.AddCommand.Execute(s.Main.Settings.Programs.Single());
         Assert.Equal("other", s.Game.Name);
         s.Hub.Tick();
         Assert.Equal("other", s.Hub.Active!.Profile.Name);

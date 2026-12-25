@@ -51,7 +51,7 @@ public sealed class UpdateTests : HttpMessageHandler
         Assert.Equal("Actualizar", Shown!.Content);
         _s.Shot("update");
         bool quit = false;
-        _s.Main.Library.QuitAsked += () => quit = true;
+        _s.Main.Settings.QuitAsked += () => quit = true;
         await Model.InstallCommand.ExecuteAsync(null);
         Assert.Equal(New, File.ReadAllBytes(_gaveWay.Single()));
         Assert.True(quit);

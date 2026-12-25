@@ -247,8 +247,8 @@ public class VoiceTests
         Assert.Equal(1, wanted);
         s.Main.Shown = true;
         s.Press(Pad.B);
-        Assert.Equal("Fallos apuntados: 1", s.Main.Library.ReportsText); // and it can be reached from there
-        s.Main.Library.OpenReportsCommand.Execute(null);
+        Assert.Equal("1 fallo apuntado", s.Main.Library.Waiting); // and it can be reached from there
+        s.Main.Settings.OpenReportsCommand.Execute(null);
         Assert.IsType<ReportsModel>(s.Main.Screen);
     }
 
@@ -386,7 +386,7 @@ public class VoiceTests
         s.Reports.SayYesCommand.Execute(null);
         s.Press(Pad.B); // nobody has to wait there
         Assert.Same(s.Main.Library, s.Main.Screen);
-        s.Main.Library.OpenReportsCommand.Execute(null);
+        s.Main.Settings.OpenReportsCommand.Execute(null);
         s.Settle();
         Assert.Equal((Doing.Sending, "Publicando…"), (s.Reports.Doing, s.Reports.Status));
         arrive.Set();
@@ -470,7 +470,7 @@ public class VoiceTests
     {
         using var s = Later("El mapa no carga.");
         s.Hub.Note("Otro.", [.. Enumerable.Range(1, 40).Select(i => $"Dato {i}")]);
-        s.Main.Library.OpenReportsCommand.Execute(null);
+        s.Main.Settings.OpenReportsCommand.Execute(null);
         s.Reports.Selected = s.Reports.Rows[1];
         s.Settle();
         var window = s.Window!;
@@ -504,7 +504,7 @@ public class VoiceTests
         Assert.Empty(Noted(s));
         s.Shot("reports-none");
         s.Press(Pad.B);
-        Assert.Equal("", s.Main.Library.ReportsText);
+        Assert.Equal("", s.Main.Library.Waiting);
     }
 
     [AvaloniaFact]
