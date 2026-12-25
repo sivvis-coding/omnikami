@@ -65,6 +65,11 @@ public sealed partial class PerformanceModel : ObservableObject
     /// <summary>For the widget: first what can be done without closing the game.</summary>
     public IReadOnlyList<AdviceCard> AdviceInGame => [.. Advice.OrderByDescending(a => a.InGame)];
 
+    private (Proposal What, Situation Now)? _all;
+    /// <summary>All that can be done of what is recommended, a line for each change, or nothing if its own button is enough.</summary>
+    [ObservableProperty] public partial string AllText { get; private set; } = "";
+    public string AllWhen => Session is null ? "Lo verás la próxima vez que abras el juego." : "Lo del driver, ahora. Los gráficos y la pantalla, en cuanto cierres el juego.";
+
     public PerformanceModel(GameHub hub, KnownGame game, Action<string> say, Action showMods)
     {
         (_hub, _game, _say, _showMods) = (hub, game, say, showMods);
@@ -219,8 +224,28 @@ public sealed partial class PerformanceModel : ObservableObject
         try { (CanUndo, file) = (_hub.CanUndo(_game), _hub.SettingsOf(_game)?.Where); }
         catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
         Advice.Clear();
-        foreach (var a in Advisor.Advise(_hub.SituationOf(_game, _say), Symptom)) Advice.Add(new(a, Act, file));
+        var now = _hub.SituationOf(_game, _say);
+        foreach (var a in Advisor.Advise(now, Symptom)) Advice.Add(new(a, Act, file));
         NothingToAdvise = Advice.Count == 0;
+        // In the panel, what changes the game has no button of its own.
+        bool useful = Advice.Count(a => a.Advice is { Set: not null } or { Driver: not null }) > 1 || Session is not null && Advice.Any(a => a.Advice.Set is not null);
+        _all = useful && Proposal.All(Advice.Select(a => a.Advice), Symptom, now) is { } what ? (what, now) : null;
+        AllText = _all is { } all && Proposals.Changes(all.What, all.Now) is var (atOnce, later) ? string.Join('\n', atOnce.Concat(later)) : "";
+    }
+
+    /// <summary>Like agreeing on it in the panel: at once what can be, the rest when the game is closed, and it can be undone.</summary>
+    [RelayCommand]
+    private void ApplyAll()
+    {
+        if (_all is not { } all) return;
+        try
+        {
+            _hub.Carry(_game, all.What, all.Now);
+            var mind = Session is null ? "" : Proposals.Mind(all.What, all.Now);
+            _say(Session?.Failed ?? $"{(all.What.Set.Count == 0 ? "Hecho." : Session is null ? "Hecho. Lo verás la próxima vez que abras el juego." : "Hecho. Los gráficos y la pantalla, en cuanto cierres el juego.")} {mind}".TrimEnd());
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
+        Refresh();
     }
 
     private void Display(FrameStats stats, int? cap, int? wanted, IReadOnlyList<double> recent) =>

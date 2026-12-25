@@ -299,4 +299,19 @@ public class AdvisorTests
         Assert.Null(Screen(plain with { Exclusive = true }));
         Assert.Equal((Window, null), Screen(plain.At(null) with { Exclusive = true }));
     }
+
+    [Fact]
+    public void All_the_advice_at_once_keeps_the_first_of_those_that_do_not_go_together()
+    {
+        var now = On("0") with { Driver = Off };
+        Advice Of(Option option, string to) => new("", "", Set: new Dictionary<Option, string> { [option] = to });
+        Advice Rsr(bool on, int value = 80) => new("", "", Driver: new(Rsr: new(on, value)));
+        var all = Proposal.All([Of(Option.Shadows, "LOW"), new("", "Only words."), new("", "", ModId: "mod"), Rsr(true), Of(Option.DisplayMode, "1"), Of(Option.Shadows, "HIGH"), Rsr(false)], Symptom.Stutter, now)!;
+        Assert.Equal((Goal.Smoothness, new Setting(true, 80)), (all.Goal, all.Plan.Driver!.Rsr!.Value));
+        Assert.Equal([(Option.Shadows, "LOW"), (Option.DisplayMode, "1")], all.Set.Select(o => (o.Key, o.Value)));
+        Assert.Null(Proposal.All([new("", "Only words.")], null, now));
+        // Two that scale the image spoil it.
+        var both = Proposal.All([Rsr(true), new("", "", Set: new Dictionary<Option, string> { [Option.Upscaler] = "FSR" })], null, At(40, Limit.Gpu, driver: Off, settings: new(Usual) { [Option.Upscaler] = "OFF" }))!;
+        Assert.Empty(both.Set);
+    }
 }

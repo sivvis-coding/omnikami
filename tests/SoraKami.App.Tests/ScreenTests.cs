@@ -6,6 +6,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using SoraKami.App.Models;
 using SoraKami.App.Views;
+using SoraKami.Games;
 using SoraKami.Performance;
 using SoraKami.Trophies;
 using SoraKami.Windows;
@@ -207,6 +208,57 @@ public class ScreenTests
         Assert.Equal(original, File.ReadAllText(s.SettingsPath));
         Assert.Null(s.Hub.Saved("full").Plan.Driver);
         Assert.False(s.Game.Performance.CanUndo);
+    }
+
+    private static readonly GameFolder Screened = new("full", file => file != "game.json" ? null : """
+        {"id":"full","name":"Full","steamAppId":1,"exe":"Full.exe","antiCheat":"none",
+         "settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{
+            "displayMode":{"key":"Video/Mode","values":["0","1"],"on":"1","off":"0"},"frameCap":{"key":"Video/Cap","values":["30","60","120"]},
+            "shadows":{"key":"Video/Shadows","values":["LOW","HIGH"]}}},
+         "recipes":{"stutter":[{"title":"Baja las sombras","why":"Pesan mucho.","set":{"shadows":"LOW"},"source":"https://example.com"}]}}
+        """);
+
+    [AvaloniaFact]
+    public void All_that_is_recommended_goes_with_one_button_the_graphics_and_the_screen()
+    {
+        using var s = new Stage([Screened]);
+        const string Before = "[Video]\nMode=0\nCap=120\nShadows=HIGH\n";
+        File.WriteAllText(s.SettingsPath, Before);
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60));
+        s.Show().Press(Pad.A);
+        s.Game.Performance.FeelCommand.Execute("Stutter");
+        s.Settle();
+        Assert.Equal(["Límite del propio juego: 120 → 60", "Sombras: alto → bajo", "Modo de pantalla: pantalla completa exclusiva → sin bordes"], s.Game.Performance.AllText.Split('\n'));
+        s.Shot("all");
+        s.Game.Performance.ApplyAllCommand.Execute(null);
+        s.Hub.Tick();
+        s.Settle();
+        Assert.Equal("[Video]\nMode=1\nCap=60\nShadows=LOW\n", File.ReadAllText(s.SettingsPath));
+        Assert.Equal(("", true), (s.Game.Performance.AllText, s.Game.Performance.CanUndo));
+        s.Game.Performance.UndoCommand.Execute(null);
+        s.Hub.Tick();
+        Assert.Equal(Before, File.ReadAllText(s.SettingsPath));
+    }
+
+    [AvaloniaFact]
+    public void From_the_panel_the_graphics_wait_until_the_game_is_closed()
+    {
+        using var s = new Stage([Screened]);
+        const string Before = "[Video]\nMode=0\nCap=60\nShadows=HIGH\n";
+        File.WriteAllText(s.SettingsPath, Before);
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60));
+        s.StartGame("Full");
+        s.ShowWidget();
+        while (!s.Widget.OnPerformance) s.Press(Pad.RB);
+        var tab = s.Widget.Game!.Performance;
+        Assert.Equal("Modo de pantalla: pantalla completa exclusiva → sin bordes", tab.AllText); // one alone has no button there
+        s.Shot("all-panel");
+        tab.ApplyAllCommand.Execute(null);
+        s.Hub.Tick();
+        Assert.Equal((Before, ""), (File.ReadAllText(s.SettingsPath), tab.AllText));
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Contains("Mode=1", File.ReadAllText(s.SettingsPath));
     }
 
     [AvaloniaFact]

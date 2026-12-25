@@ -17,6 +17,24 @@ public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Opti
         symptom == Symptom.Blurry ? Goal.Image : Goal.Smoothness,
         advice.Driver is { } driver ? now.Plan.And(driver) : now.Plan, advice.Set ?? new Dictionary<Option, string>());
 
+    /// <summary>
+    /// To follow all of our own advice at once, as far as it can be done from here. The first ones are the most important: what comes
+    /// later and changes the same, or does not go with them, stays out.
+    /// </summary>
+    /// <returns>Null if there is nothing to do.</returns>
+    public static Proposal? All(IEnumerable<Advice> advice, Symptom? symptom, Situation now)
+    {
+        var none = new Proposal(symptom switch { Symptom.Blurry => Goal.Image, Symptom.Stutter => Goal.Smoothness, _ => Goal.Other }, now.Plan, new Dictionary<Option, string>());
+        var (all, driver) = (none, new DriverState());
+        foreach (var a in advice.Where(a => a is { Set: not null } or { Driver: not null }))
+        {
+            if (a.Set?.Keys.Any(all.Set.ContainsKey) == true || a.Driver?.Only(driver) is { } again && again != new DriverState()) continue;
+            var next = all with { Plan = a.Driver is { } more ? all.Plan.And(more) : all.Plan, Set = all.Set.With(a.Set) };
+            if (Advisor.Against(all.On(now), next.On(now)) is null) (all, driver) = (next, driver.Or(a.Driver ?? new()));
+        }
+        return all == none ? null : all;
+    }
+
     /// <summary>The same, without what of the plan of then somebody else has changed since: only what it changes is agreed on.</summary>
     public Proposal Without(DriverState theirs, GamePlan then) => this with { Plan = Plan.Without(theirs.Where(of => of(Plan.Driver ?? new()) == of(then.Driver ?? new()))) };
 
