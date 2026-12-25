@@ -77,7 +77,10 @@ public sealed class DemoHandheld : IHandheld
         Directory.CreateDirectory(Downloads);
         Driver = new(Amd, Path.Combine(DataFolder, "driver-undo.json"));
         Steam = new(steam is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(15) } : new HttpClient(steam));
-        Nexus = new(new(new Page(asked => NexusSays(asked), () => Task.CompletedTask)), Facts.Version);
+        HttpClient nexus = new(new Page(asked => NexusSays(asked), () => Task.CompletedTask));
+        Nexus = new(nexus, Facts.Version);
+        NexusAccount = new(nexus, nexus, Facts.Version);
+        NexusKey = new(DataFolder, b => b, b => b);
         Releases = new(new(new Page(asked => AuthorSays(asked), () => AuthorWaits)), Path.Combine(DataFolder, "mod-downloads"));
     }
 
@@ -104,6 +107,8 @@ public sealed class DemoHandheld : IHandheld
     public SteamTrophies Steam { get; }
 
     public NexusSearch Nexus { get; }
+    public NexusAccount NexusAccount { get; }
+    public NexusKey NexusKey { get; }
     /// <summary>What Nexus Mods answers. It never goes out to ask the real one.</summary>
     public Func<HttpRequestMessage, HttpResponseMessage> NexusSays { get; set; } = _ => throw new HttpRequestException("offline");
     public ModReleases Releases { get; }

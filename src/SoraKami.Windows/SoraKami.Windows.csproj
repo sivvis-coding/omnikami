@@ -7,6 +7,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="SoraKami.Windows.Tests" />
     <EmbeddedResource Include="PresentMon/PresentMon.exe" LogicalName="PresentMon.exe" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <ProjectReference Include="../SoraKami.Games/SoraKami.Games.csproj" />
     <ProjectReference Include="../SoraKami.Performance/SoraKami.Performance.csproj" />
   </ItemGroup>

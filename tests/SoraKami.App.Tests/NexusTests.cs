@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using SkiaSharp;
 using SoraKami.App.Models;
@@ -183,6 +184,101 @@ public class NexusTests
         await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
         Assert.Equal("Ya ha llegado File 2. Pulsa «Instalar» en «Mods» para ponerlo.", s.Main.Toast);
         Assert.DoesNotContain(s.Game.Mods.Others, c => c.Installed is not null);
+    }
+
+    private const string Key = "abcDEF0123456789+/==--xyz";
+    private static byte[] Zip(string inside)
+    {
+        using var all = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(all, System.IO.Compression.ZipArchiveMode.Create)) using (var w = new StreamWriter(zip.CreateEntry(inside).Open())) w.Write("mod");
+        return all.ToArray();
+    }
+    /// <summary>The same as always, and what it says to an account.</summary>
+    private static Func<HttpRequestMessage, HttpResponseMessage> WithAccount(byte[] file, Func<HttpResponseMessage>? link = null, bool premium = true, List<string>? asked = null) => r =>
+    {
+        var where = r.RequestUri!.AbsoluteUri;
+        if (where.Contains("/v1/") || where.Contains("cdn")) asked?.Add(where);
+        return where.EndsWith("validate.json") ? Says($$"""{"is_premium":{{(premium ? "true" : "false")}},"name":"x"}""")
+            : where.Contains("download_link") ? (link ?? (() => Says("""[{"name":"CDN","URI":"https://files.nexus-cdn.com/5/1/file.zip?md5=x"}]""")))()
+            : where.Contains("cdn") ? new(HttpStatusCode.OK) { Content = new ByteArrayContent(file) }
+            : Nexus(page: () => Says(One().Content.ReadAsStringAsync().Result.Replace("22027108", $"{file.Length}")))(r);
+    };
+
+    [AvaloniaFact]
+    public async Task With_a_Premium_account_one_press_is_all()
+    {
+        var asked = new List<string>();
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak"), asked: asked));
+        using var _ = s;
+        var paks = ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        var file = await Read(nexus);
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Empty(s.Handheld.Opened);
+        Assert.Equal(["https://api.nexusmods.com/v1/games/full/mods/1/files/2/download_link.json", "https://files.nexus-cdn.com/5/1/file.zip?md5=x"], asked);
+        Assert.Equal(("Free camera instalado.", "Instalar"), (s.Main.Toast, file.Button));
+        Assert.True(File.Exists(Path.Combine(paks, "~mods", "Hair_P.pak")));
+    }
+
+    [AvaloniaFact]
+    public async Task With_a_Premium_account_code_is_still_asked_about()
+    {
+        var (s, nexus) = Inside(WithAccount(Zip("camera.dll")));
+        using var _ = s;
+        s.Handheld.NexusKey.Keep(Key);
+        await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.StartsWith("Trae código", s.Main.Toast);
+        Assert.DoesNotContain(s.Game.Mods.Others, c => c.Installed is not null);
+    }
+
+    [AvaloniaFact]
+    public async Task What_Nexus_does_not_give_is_said_and_can_be_asked_for_again()
+    {
+        bool premium = false;
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak"), () => premium ? Says("""[{"URI":"https://files.nexus-cdn.com/a.zip"}]""") : new(HttpStatusCode.Forbidden)));
+        using var _ = s;
+        ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        var file = await Read(nexus);
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Equal(("Nexus no me deja descargarlo con tu cuenta. Mira en su web si sigue siendo Premium.", "Instalar", true), (s.Main.Toast, file.Button, nexus.IsOpen));
+        premium = true;
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Equal("Free camera instalado.", s.Main.Toast);
+    }
+
+    [AvaloniaFact]
+    public async Task The_account_is_connected_and_taken_out_with_the_gamepad()
+    {
+        bool premium = false;
+        using var s = new Stage();
+        s.Handheld.NexusSays = r => WithAccount([], premium: premium)(r);
+        s.Show();
+        var settings = s.Main.Settings;
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        for (int i = 0; i < 12 && On(s) != "Conectar mi cuenta Premium"; i++) s.Press(Pad.Down);
+        s.Press(Pad.A);
+        Assert.Equal(["https://www.nexusmods.com/users/myaccount?tab=api"], s.Handheld.Opened);
+        s.Press(Pad.Right);
+        Assert.Equal("Pegar la clave", On(s));
+        s.Shot("settings-nexus");
+        async Task Paste(string text, string said)
+        {
+            await s.Window!.Clipboard!.SetTextAsync(text);
+            await settings.PasteKeyCommand.ExecuteAsync(null);
+            Assert.StartsWith(said, settings.Problems);
+        }
+        await Paste("https://www.nexusmods.com/users/myaccount", "Lo último que has copiado no es una clave");
+        await Paste(Key, "Esa cuenta no es Premium");
+        Assert.False(s.Handheld.NexusKey.IsHere);
+        premium = true;
+        await Paste($" {Key}\r\n", "Conectada.");
+        Assert.Equal((Key, false), (s.Handheld.NexusKey.Read(), settings.AsksKey));
+        s.Settle();
+        Assert.Equal("Desconectar mi cuenta de Nexus", On(s));
+        s.Press(Pad.A);
+        Assert.Equal((false, "Conectar mi cuenta Premium"), (s.Handheld.NexusKey.IsHere, On(s)));
     }
 
     [AvaloniaFact]

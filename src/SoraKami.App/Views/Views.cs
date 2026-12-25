@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -17,6 +18,12 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         // The other one may be nearer to what was pressed, and pressing twice must not say it.
         AgeQuestion.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && AgeQuestion.IsVisible) Dispatcher.UIThread.Post(() => NotNowButton.Focus(NavigationMethod.Directional)); };
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is SettingsModel model) model.Copied = async () => TopLevel.GetTopLevel(this)?.Clipboard is { } copied ? await copied.TryGetTextAsync() : null;
     }
 }
 public partial class FpsPanel : UserControl { public FpsPanel() => InitializeComponent(); }

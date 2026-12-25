@@ -28,11 +28,13 @@ public sealed partial class NexusCard(NexusMod mod, NexusModel owner)
 }
 
 /// <summary>Something that can be downloaded from the page of a mod.</summary>
-public sealed partial class NexusFileCard(NexusFile file, Func<Task> fetch)
+public sealed partial class NexusFileCard(NexusFile file, Func<NexusFile, Action<double>, Task> fetch) : ObservableObject
 {
     public string Name => file.Name;
     public string What => file.What;
-    public string Button => file.Saved is null ? "Descargar" : "Instalar";
+    public string Button => Doing ?? (file.Saved is null ? "Descargar" : "Instalar");
+    /// <summary>How far its download is, when it is done from here.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Button))] public partial string? Doing { get; private set; }
     public string Details => string.Join(" · ", new[]
     {
         file.Kind switch { NexusKind.Main => "Principal", NexusKind.Update => "Actualización", _ => "Opcional" }, file.Version.Length > 0 ? $"versión {file.Version}" : null,
@@ -40,7 +42,14 @@ public sealed partial class NexusFileCard(NexusFile file, Func<Task> fetch)
         file.Date is { } date ? $"{date.ToLocalTime():d}" : null, file.Saved is null ? "SoraKami no sabe instalarlo" : null,
     }.OfType<string>());
 
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task Fetch() => fetch();
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task Fetch()
+    {
+        bool over = false; // what it was going to say may arrive after the end
+        var progress = new Progress<double>(p => { if (!over) Doing = $"Descargando… {p:0 %}"; });
+        try { await fetch(file, ((IProgress<double>)progress).Report); }
+        finally { over = true; Doing = null; }
+    }
 }
 
 /// <summary>The mods of a game on Nexus Mods: the list, and the page of one of them.</summary>
@@ -48,7 +57,7 @@ public sealed partial class NexusFileCard(NexusFile file, Func<Task> fetch)
 /// <param name="open">Opens the page of one.</param>
 /// <param name="fetch">The player wants this file.</param>
 /// <param name="adults">They have asked for those that are only for adults too. It may change at any moment.</param>
-public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<string> open, Func<NexusFile, Task> fetch, Func<bool> adults) : ObservableObject
+public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<string> open, Func<NexusFile, Action<double>, Task> fetch, Func<bool> adults) : ObservableObject
 {
     private CancellationTokenSource? _asking, _reading;
     private (string Text, bool Newest, bool Adults) _asked;
@@ -121,7 +130,7 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
             var page = card.Page ??= await Task.Run(() => nexus.Read(card.Mod, reading.Token), reading.Token);
             if (reading.IsCancellationRequested) return;
             Needs = page.Needs.Count > 0 ? $"También necesita: {string.Join(", ", page.Needs)}." : "";
-            Files = [.. page.Files.Select(f => new NexusFileCard(f, () => fetch(f)))];
+            Files = [.. page.Files.Select(f => new NexusFileCard(f, fetch))];
             PageText = page.Text;
             PageStatus = page.Files.Count == 0 ? "No tiene ningún archivo que descargar." : "";
             Went?.Invoke(null);

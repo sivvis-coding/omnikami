@@ -215,7 +215,7 @@ public class NexusSearchTests : HttpMessageHandler
         Assert.Equal(("7", "5"), (sent.GetProperty("m").GetString(), sent.GetProperty("g").GetString()));
         Assert.Equal(("Hello", "Other"), (page.Text, page.Needs.Single()));
         Assert.Equal(["File 4", "File 3", "File 6", "File 1"], page.Files.Select(f => f.Name));
-        Assert.Equal(new NexusFile(7, "File 4", "1.4", "", NexusKind.Main, 22027108, new(2025, 6, 22, 8, 50, 16, DateTimeKind.Utc), "File-7-1-4-1750582212.zip", "https://www.nexusmods.com/game/mods/7?tab=files&file_id=4"), page.Files[0]);
+        Assert.Equal(new NexusFile(7, "File 4", "1.4", "", NexusKind.Main, 22027108, new(2025, 6, 22, 8, 50, 16, DateTimeKind.Utc), "File-7-1-4-1750582212.zip", "https://www.nexusmods.com/game/mods/7?tab=files&file_id=4", 4), page.Files[0]);
     }
 
     [Theory]

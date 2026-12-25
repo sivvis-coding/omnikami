@@ -19,7 +19,8 @@ public sealed record NexusResult(IReadOnlyList<NexusMod> Mods, int Total, int? N
 /// <param name="Bytes">Null when Nexus does not say.</param>
 /// <param name="Saved">What it is called once it is downloaded, or null if it is not something that can be installed from here.</param>
 /// <param name="Page">Where the player downloads it.</param>
-public sealed record NexusFile(int Mod, string Name, string Version, string What, NexusKind Kind, long? Bytes, DateTime? Date, string? Saved, string Page);
+/// <param name="Id">Its number there.</param>
+public sealed record NexusFile(int Mod, string Name, string Version, string What, NexusKind Kind, long? Bytes, DateTime? Date, string? Saved, string Page, int Id = 0);
 public enum NexusKind { Main, Update, Optional }
 /// <param name="Text">What the author says of it.</param>
 /// <param name="Needs">The names of what has to be in the game too.</param>
@@ -167,7 +168,7 @@ public sealed class NexusSearch(HttpClient http, string version, TimeProvider? c
                 .Select(f => new NexusFile(mod.Id, Name(f.Name, 80), Name(f.Version, 20).TrimStart('v', 'V'), Short(NexusText.Plain(f.Description ?? "", 600)),
                     f.Category switch { "MAIN" => NexusKind.Main, "UPDATE" => NexusKind.Update, _ => NexusKind.Optional }, f.SizeInBytes is > 0 ? f.SizeInBytes : null,
                     f.Date is > 0 and < 253402300800 and var date ? DateTimeOffset.FromUnixTimeSeconds(date).UtcDateTime : null,
-                    f.Uri is { } saved && SafePath.IsOrdinary(saved) && saved.IndexOfAny(['/', '\\', ':']) < 0 && ModArchive.IsArchive(saved) ? saved : null, $"{mod.Page}?tab=files&file_id={f.FileId}"))
+                    f.Uri is { } saved && SafePath.IsOrdinary(saved) && saved.IndexOfAny(['/', '\\', ':']) < 0 && ModArchive.IsArchive(saved) ? saved : null, $"{mod.Page}?tab=files&file_id={f.FileId}", f.FileId))
                 .OrderBy(f => f.Kind).ThenByDescending(f => f.Date).Take(40)]);
     }
 
