@@ -722,6 +722,24 @@ public class GameSessionTests : InFolder
     }
 
     [Fact]
+    public void Once_seen_to_escape_in_a_window_it_stays_seen()
+    {
+        var s = Session(new(40));
+        void Run(double fps, ScreenMode mode, double seconds = 11) { for (double t = 0; t < seconds * 1000; t += 1000 / fps) s.Add(new("g", 1, 1000 / fps, 5, 5, false, mode)); }
+        Run(115, ScreenMode.Unknown);
+        Assert.Equal((true, false), (s.State.Ignored, s.Escapes)); // nobody knows why
+        Run(115, ScreenMode.Window);
+        Assert.True(s.Escapes);
+        Run(40, ScreenMode.Window);
+        Assert.Equal((false, true), (s.State.Ignored, s.Escapes));
+        Run(40, ScreenMode.Exclusive);
+        Assert.False(s.Escapes);
+        Run(115, ScreenMode.Window);
+        s.SetPlan(new(60));
+        Assert.False(s.Escapes);
+    }
+
+    [Fact]
     public void Nobody_ignores_a_limit_that_is_not_there()
     {
         var s = Session(new(null, Free: true));

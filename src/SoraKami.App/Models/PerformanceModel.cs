@@ -40,7 +40,7 @@ public sealed partial class PerformanceModel : ObservableObject
     private readonly Action<string> _say;
     private readonly Action _showMods;
     private FrameStats _stats = FrameStats.Empty;
-    private (SavedGame Saved, bool Ours) _seen; // the last time that everything was looked at
+    private (SavedGame, bool, bool, bool) _seen; // the last time that everything was looked at
 
     [ObservableProperty] public partial string Headline { get; private set; } = "";
     [ObservableProperty] public partial string Detail { get; private set; } = "";
@@ -165,7 +165,7 @@ public sealed partial class PerformanceModel : ObservableObject
         if (first) Refresh(); else CatchUp();
     }
 
-    private (SavedGame, bool) Now => (_hub.Saved(_game.Profile.Id) with { ExePath = null }, Session?.State.Ours != false);
+    private (SavedGame, bool, bool, bool) Now => (_hub.Saved(_game.Profile.Id) with { ExePath = null }, Session?.State.Ours != false, Session?.State.Screen == ScreenMode.Exclusive, Session?.Escapes == true);
 
     /// <summary>What has been chosen may have been changed from another window, or from another part of this one.</summary>
     public void CatchUp() { if (Now != _seen) Refresh(); }

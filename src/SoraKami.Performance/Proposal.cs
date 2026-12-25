@@ -161,7 +161,7 @@ public static class Proposals
         var (then, meanwhile) = (proposal.On(now), now with { Settings = now.Meanwhile ?? now.Settings });
         if (Advisor.Against(now, then) is null && Advisor.Against(meanwhile, then with { Settings = meanwhile.Settings }) is { } clash) all.Add($"Hasta que cierres el juego puede ir peor. {clash}");
         if (now.Driver.Rsr is { On: false } && proposal.Plan.Driver?.Rsr is { On: true }) all.Add("RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p. Vale en pantalla completa sin bordes, y así puedo seguir saliendo encima.");
-        else if (Advisor.IsExclusive(then)) all.Add("Y ponlo sin bordes, en sus opciones de pantalla o con mi consejo de Rendimiento: en pantalla completa exclusiva se minimiza al llamarme.");
+        else if (Advisor.ShouldLeaveExclusive(then)) all.Add("Y ponlo sin bordes, en sus opciones de pantalla o con mi consejo de Rendimiento: en pantalla completa exclusiva se minimiza al llamarme.");
         return string.Join(' ', all);
     }
 

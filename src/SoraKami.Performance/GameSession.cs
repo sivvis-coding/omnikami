@@ -61,6 +61,7 @@ public sealed class GameSession
     private bool _insisted; // since they came
     private int _over; // windows in a row well over our limit
     private ScreenMode _screen;
+    private bool _escapes;
     private int? _quiet; // looks since the last frame, once there has been one
     private GamePlan? _given; // the one whose limit was of another program when a new one was asked for
 
@@ -100,6 +101,7 @@ public sealed class GameSession
             (_plan, _still, _message, _failed) = (plan, plan, "", null);
             _windows.Clear();
             _over = 0;
+            _escapes &= same;
             Coming(); // the panel is in front, or the game has just been opened
             _back |= back;
             Apply(plan.Driver ?? new(), _back);
@@ -230,6 +232,9 @@ public sealed class GameSession
         catch (DriverException) { } // as far as we know, it is as it was
     }
 
+    /// <summary>In a window it has gone well over the limit there is. Once seen it stays: near the edge it would come and go.</summary>
+    public bool Escapes { get { lock (_lock) return _escapes; } }
+
     /// <summary>The limit is ours.</summary>
     public bool Limits { get { lock (_lock) return _limiter == Limiter.Us; } }
 
@@ -330,6 +335,7 @@ public sealed class GameSession
             _ => "",
         };
         State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell, _screen);
+        _escapes = _screen != ScreenMode.Exclusive && (_escapes || State is { Ignored: true, Screen: ScreenMode.Window });
         Changed?.Invoke(State);
 
         int? Theirs()

@@ -785,6 +785,7 @@ public class ScreenTests
         s.Settle();
         Assert.Equal("El juego va a 115 con el límite en 40: el de AMD solo es seguro en pantalla completa exclusiva, y ahora está en ventana o sin bordes. Si el juego tiene su propio límite de FPS, ponlo en 40 en sus opciones.", s.Game.Performance.Detail);
         Assert.Contains("Pantalla: en ventana o sin bordes", Facts.Now(s.Hub));
+        Assert.Contains(s.Game.Performance.Advice, a => a.Title == "Pon el juego en pantalla completa exclusiva");
         s.Shot("ignored-window");
     }
 }
