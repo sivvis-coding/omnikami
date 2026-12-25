@@ -28,6 +28,8 @@
       </Button>
     </Grid>
     <TextBlock Text="{Binding ModeText}" />
+    <Button Classes="fill" Classes.chosen="{Binding Saving}" Content="{Binding SavingText}" Command="{Binding ToggleSavingCommand}" IsVisible="{Binding CanSave}" />
+    <TextBlock Text="{Binding WattsText}" IsVisible="{Binding WattsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <Button Classes="fill" Content="Reiniciar el juego" Command="{Binding AskRestartCommand}" IsVisible="{Binding OffersRestart}" />
     <Border Classes="card notice" IsVisible="{Binding AsksRestart}">
       <StackPanel Spacing="10">

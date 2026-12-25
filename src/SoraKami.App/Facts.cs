@@ -41,6 +41,7 @@ public static class Facts
                 facts.Add($"FPS: {(state.Stats.Frames == 0 ? "sin medir" : $"{state.Stats.AvgFps:0} ahora; en la partida {all.Stats.AvgFps:0} de media y {all.Stats.Low1Fps:0} en el peor 1 %")}. "
                     + $"Límite: {(state.Cap is { } cap ? $"{cap}" : "ninguno")}. Elegido: {(state.Plan.Target is { } wanted ? $"{wanted}" : "sin límite")}{(state.Plan.Auto ? ", automático" : "")}");
                 if (state.Screen != ScreenMode.Unknown) facts.Add($"Pantalla: {(state.Screen == ScreenMode.Window ? "en ventana o sin bordes" : "completa exclusiva")}");
+                if (hub.Handheld.Power is { } power) facts.Add($"Vatios: {(state.Watts is { } watts ? $"{watts}{(state.Found ? ", los justos" : ", buscando")}" : "sin tocar")}. Los del modo de Armoury Crate: {(power.Most is { } most ? $"{most}" : "no los puedo leer")}");
                 facts.AddRange(Waiting(hub.Saved(game.Profile.Id)));
                 if (all.Conditions.GameMods.Count > 0) facts.Add($"Mods: {string.Join(", ", all.Conditions.GameMods)}");
                 if (all.Conditions.ModsByHand is { Count: > 0 } byHand) facts.Add($"Mods puestos a mano: {string.Join(", ", byHand)}");

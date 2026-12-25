@@ -38,6 +38,22 @@ public sealed class DemoHandheld : IHandheld
     }
 
     public DemoDriver Amd { get; } = new();
+
+    /// <summary>In performance mode, with its 17 watts.</summary>
+    public sealed class DemoPower : IPower
+    {
+        public int? Picked { get; set; } = 0;
+        public int Watts { get; private set; } = 17;
+        public bool Refuses { get; set; }
+        /// <summary>With fewer the pretend game slows down.</summary>
+        public int Needs { get; set; } = 12;
+        public int? Mode() => Picked;
+        public int WattsOf(int mode) => mode switch { 1 => 25, 2 => 13, _ => 17 };
+        public int Least => 7;
+        public void Write(int watts) => Watts = Refuses ? throw new PowerException("La consola no me deja cambiar los vatios. Los dejo como estaban.") : watts;
+        public void Back(int mode) => Watts = WattsOf(mode);
+    }
+    public DemoPower Asus { get; } = new();
     public List<InstalledGame> Library { get; } = [];
     public List<Program> Running { get; } = [];
     public List<string> Opened { get; } = [];
@@ -69,6 +85,7 @@ public sealed class DemoHandheld : IHandheld
     public static DemoHandheld Sample()
     {
         var d = new DemoHandheld { ByItself = true };
+        d.WithWatts();
         d.Pictures = new SteamPictures(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, Path.Combine(d.DataFolder, "pictures"), null).Find;
         var games = GameCatalog.Load(GameHub.BuiltInGames()).Games.Where(g => g.SteamAppId is not null).OrderByDescending(g => g.Mods.Count).ToArray();
         foreach (var g in games) d.Library.Add(new(g.SteamAppId!.Value, g.Name, Path.Combine(d.DataFolder, g.Id), null));
@@ -82,6 +99,8 @@ public sealed class DemoHandheld : IHandheld
     public string DataFolder { get; }
     public string Downloads { get; }
     public DriverGuard? Driver { get; set; }
+    public PowerGuard? Power { get; set; }
+    public void WithWatts() => Power = new(Asus, Path.Combine(DataFolder, "power-undo.json"));
     public SteamTrophies Steam { get; }
 
     public NexusSearch Nexus { get; }
@@ -135,7 +154,7 @@ public sealed class DemoHandheld : IHandheld
     {
         for (double t = 0; t < seconds;)
         {
-            double work = 1000 / Capable, ms = !Deaf && Amd.State.Cap is { On: true } cap ? Math.Max(work, 1000.0 / cap.Value) : work;
+            double work = 1000 / Capable * (Power is null || Asus.Watts >= Asus.Needs ? 1 : 2.5), ms = !Deaf && Amd.State.Cap is { On: true } cap ? Math.Max(work, 1000.0 / cap.Value) : work;
             t += ms / 1000;
             yield return new("demo", 1, ms, work * .4, work * .98, false, Screen);
         }

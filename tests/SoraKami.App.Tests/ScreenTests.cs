@@ -426,6 +426,35 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public void The_watts_that_are_not_needed_are_taken_away_with_one_button()
+    {
+        using var s = new Stage([Pretty]);
+        s.Hub.MoreOptions = false;
+        s.StartGame("Full");
+        s.ShowWidget();
+        while (!s.Widget.OnPerformance) s.Press(Pad.RB);
+        var tab = s.Widget.Game!.Performance;
+        tab.PlayCommand.Execute("Quality");
+        Assert.False(tab.CanSave); // not in this machine
+        s.Handheld.WithWatts();
+        s.CloseGame();
+        s.StartGame("Full");
+        tab = s.Widget.Game!.Performance;
+        Assert.True(tab.CanSave);
+        tab.ToggleSavingCommand.Execute(null);
+        Assert.Equal((true, true), (tab.Saving, tab.IsQuality)); // it is still the same mode
+        (s.Handheld.Capable, s.Handheld.Asus.Needs) = (100, 14);
+        foreach (var frame in s.Handheld.Play(300)) s.Hub.Session!.Add(frame);
+        s.Settle();
+        s.Shot("watts");
+        Assert.Equal((14, "Te basta con 14 W para ir a 60 FPS."), (s.Handheld.Asus.Watts, tab.WattsText));
+        Assert.Contains(Facts.Now(s.Hub), f => f == "Vatios: 14, los justos. Los del modo de Armoury Crate: 17");
+        s.CloseGame();
+        Assert.Equal((17, new Enough(60, 14)), (s.Handheld.Asus.Watts, s.Hub.Saved("full").Enough));
+        Assert.Equal("La última vez bastaron 14 W para ir a 60 FPS.", new PerformanceModel(s.Hub, s.Hub.Games[0], _ => { }, () => { }).WattsText);
+    }
+
+    [AvaloniaFact]
     public void A_game_that_does_not_let_itself_be_closed_is_never_forced()
     {
         using var s = new Stage([Pretty]);
