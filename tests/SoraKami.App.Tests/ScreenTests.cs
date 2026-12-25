@@ -461,6 +461,86 @@ public class ScreenTests
         Assert.Equal("La última vez bastaron 14 W para ir a 60 FPS.", new PerformanceModel(s.Hub, s.Hub.Games[0], _ => { }, () => { }).WattsText);
     }
 
+    private static void Plug(Stage s, bool battery)
+    {
+        s.Handheld.OnBattery = battery;
+        s.Hub.Tick();
+        s.Hub.Tick();
+        s.Settle();
+    }
+
+    [AvaloniaFact]
+    public void With_the_battery_each_game_has_its_own_limit_and_watts()
+    {
+        using var s = new Stage([Pretty]);
+        s.Hub.MoreOptions = false;
+        s.Handheld.WithWatts();
+        s.StartGame("Full");
+        s.ShowWidget();
+        while (!s.Widget.OnPerformance) s.Press(Pad.RB);
+        var tab = s.Widget.Game!.Performance;
+        tab.PlayCommand.Execute("Quality");
+        List<string> told = [];
+        s.Hub.Message += told.Add;
+        Plug(s, battery: true);
+        Assert.Equal((60, true, null), (s.Hub.Session!.State.Cap, tab.IsQuality, tab.OtherText)); // nothing has been chosen here, so it is the same
+        Assert.Empty(told);
+        tab.PickCommand.Execute("40");
+        tab.ToggleSavingCommand.Execute(null);
+        Assert.Equal("Esto es con batería. Con el cargador: 60 FPS.", tab.OtherText);
+        (s.Handheld.Capable, s.Handheld.Asus.Needs) = (80, 12);
+        foreach (var frame in s.Handheld.Play(300)) s.Hub.Session!.Add(frame);
+        s.Settle();
+        s.Shot("battery");
+        Assert.Equal(12, s.Handheld.Asus.Watts);
+
+        s.Handheld.OnBattery = false; // it comes and goes while the plug goes in
+        s.Hub.Tick();
+        s.Handheld.OnBattery = true;
+        s.Hub.Tick();
+        Assert.Equal(40, s.Hub.Session!.State.Cap);
+        Plug(s, battery: false);
+        Assert.Equal((60, 17, true, false), (s.Hub.Session!.State.Cap, s.Handheld.Asus.Watts, tab.IsQuality, tab.Saving));
+        Assert.Equal("Esto es con el cargador. Con batería: 40 FPS, ahorrando vatios.", tab.OtherText);
+        Assert.Equal("Ahora con el cargador: 60 FPS.", Assert.Single(told));
+        s.CloseGame();
+
+        // Also with the game closed, and in another SoraKami.
+        s.Handheld.OnBattery = true;
+        using var again = new GameHub(s.Handheld, []);
+        Assert.Equal((40, true, new Enough(40, 12)), (again.Saved("full").Plan.Target, again.Saved("full").Plan.Saving, again.Saved("full").Enough));
+    }
+
+    [AvaloniaFact]
+    public void A_mode_is_for_the_battery_and_the_charger_and_undoing_too()
+    {
+        using var s = new Stage([Pretty]);
+        s.Hub.MoreOptions = false;
+        s.Handheld.WithWatts();
+        s.StartGame("Full");
+        s.ShowWidget();
+        while (!s.Widget.OnPerformance) s.Press(Pad.RB);
+        var tab = s.Widget.Game!.Performance;
+        Plug(s, battery: true);
+        tab.PickCommand.Execute("40");
+        Plug(s, battery: false);
+        Assert.Equal((40, null), (tab.Wanted ?? s.Hub.Saved("full").Plan.Target, tab.OtherText)); // the only one chosen is for both
+        tab.PickCommand.Execute("60");
+        tab.ToggleSavingCommand.Execute(null);
+        Assert.Equal("Esto es con el cargador. Con batería: 40 FPS.", tab.OtherText);
+
+        Plug(s, battery: true);
+        tab.PlayCommand.Execute("Quality"); // the graphics are the same in both
+        Plug(s, battery: false);
+        Assert.Equal((60, true, true), (s.Hub.Saved("full").Plan.Target, tab.Saving, tab.IsQuality));
+
+        Plug(s, battery: true);
+        Assert.True(tab.CanUndo);
+        tab.UndoCommand.Execute(null);
+        Plug(s, battery: false);
+        Assert.Equal((false, false), (tab.Saving, tab.IsQuality));
+    }
+
     [AvaloniaFact]
     public void A_game_that_does_not_let_itself_be_closed_is_never_forced()
     {

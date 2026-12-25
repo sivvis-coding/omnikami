@@ -44,7 +44,7 @@ public sealed class GameSession
     private readonly string _game;
     private readonly DriverGuard? _driver;
     private readonly PowerGuard? _power;
-    private readonly (int Fps, int Watts)? _enough;
+    private (int Fps, int Watts)? _enough;
     private WattKeeper? _watts; // null while they are not ours
     private int _gone; // looks in a row with something else in front
     private readonly SessionLog _log;
@@ -121,6 +121,20 @@ public sealed class GameSession
             catch (DriverException) { } // the next look will tell
             Save(again: !same);
             Tell(same ? State.Stats : FrameStats.Empty); // what was measured with another limit says nothing about this one
+        }
+    }
+
+    /// <summary>The charger has been plugged in or out, and this is what the player wants now. The machine may have put its own watts with it.</summary>
+    /// <param name="enough">The watts that were enough the last time that it was so.</param>
+    public void Turn(GamePlan plan, (int Fps, int Watts)? enough)
+    {
+        lock (_lock)
+        {
+            if (_ended) return;
+            try { _power?.Restore(); }
+            catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { } // when the game is closed
+            (_watts, _enough) = (null, enough);
+            SetPlan(plan, limit: false);
         }
     }
 

@@ -35,6 +35,7 @@ public interface IHandheld : IDisposable
     Conditions Now(IReadOnlyList<string> mods, string? gameBuild);
     IReadOnlyList<string> Helpers();
     int RefreshHz();
+    bool OnBattery { get; }
     Permission Permission();
     Task<bool> Grant();
     string? Resolve(string path, string? gameFolder);
@@ -143,6 +144,7 @@ public sealed class WindowsHandheld : IHandheld
     public Conditions Now(IReadOnlyList<string> mods, string? gameBuild) => Machine.Now(Driver?.Read() ?? new(), _amd?.GpuName ?? "", mods, gameBuild);
     public IReadOnlyList<string> Helpers() => Machine.Helpers();
     public int RefreshHz() => Machine.RefreshHz();
+    public bool OnBattery => Machine.OnBattery;
     public Permission Permission() => _permission.State();
     public Task<bool> Grant() => _permission.Grant();
     public string? Resolve(string path, string? gameFolder) => KnownFolders.Resolve(path, gameFolder);

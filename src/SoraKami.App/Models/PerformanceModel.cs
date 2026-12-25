@@ -275,6 +275,10 @@ public sealed partial class PerformanceModel : ObservableObject
         }
         : _hub.Saved(_game.Profile.Id).Enough is { } enough ? $"La última vez bastaron {enough.Watts} W para ir a {enough.Fps} FPS." : null;
 
+    /// <summary>What there is with the charger, or without it, when it is not the same.</summary>
+    public string? OtherText => _hub.Saved(_game.Profile.Id) is { Other: { } other } saved && (other.Target, other.Saving) != (saved.Plan.Target, saved.Plan.Saving)
+        ? $"Esto es {GameHub.With(saved.Battery)}. {char.ToUpper(GameHub.With(!saved.Battery)[0])}{GameHub.With(!saved.Battery)[1..]}: {GameHub.Say(other.Target, other.Saving)}." : null;
+
     /// <summary>Something is waiting for the game to be closed.</summary>
     public bool CanRestart => Session is not null && !_hub.Restarting && _hub.Saved(_game.Profile.Id) is { Later: not null } or { Restore: true };
     public bool OffersRestart => CanRestart && !AsksRestart;

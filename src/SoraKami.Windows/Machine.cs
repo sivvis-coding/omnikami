@@ -28,6 +28,9 @@ public static partial class Machine
             GameBuild: gameBuild);
     }
 
+    /// <summary>False too if Windows does not know.</summary>
+    public static bool OnBattery => GetSystemPowerStatus(out var power) && power.OnMains == 0;
+
     /// <summary>Other programs that scale or generate frames.</summary>
     public static IReadOnlyList<string> Helpers()
     {
