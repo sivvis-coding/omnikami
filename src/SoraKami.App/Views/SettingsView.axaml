@@ -16,6 +16,7 @@
             <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" />
             <Button Content="Arrancar también en el modo Xbox" Command="{Binding StartInXboxModeCommand}" IsVisible="{Binding StartsLate}" />
           </WrapPanel>
+          <TextBlock Classes="note" Text="En el modo Xbox también arranca solo." IsVisible="{Binding StartsInXboxMode}" />
           <TextBlock Classes="note" Text="{Binding AloneText}" IsVisible="{Binding AloneText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel></Border>
         <Border Classes="card"><StackPanel Spacing="12">
@@ -25,6 +26,10 @@
             <Button Content="{Binding TalkText}" Classes.chosen="{Binding LearnsTalk}" Command="{Binding ChangeCallCommand}" CommandParameter="{x:Static w:CallFor.Talk}" />
             <Button Content="Quitar el botón de hablar" Command="{Binding ForgetTalkCommand}" IsVisible="{Binding CanForgetTalk}" />
           </WrapPanel>
+          <StackPanel Spacing="12" IsVisible="{Binding CallsXboxToo}">
+            <TextBlock Text="En el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo." />
+            <Button Classes="main" Content="{Binding RecommendedText}" Command="{Binding UseRecommendedCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
         </StackPanel></Border>
         <Border Classes="card"><StackPanel Spacing="12">
           <TextBlock Classes="title" Text="Biblioteca" />

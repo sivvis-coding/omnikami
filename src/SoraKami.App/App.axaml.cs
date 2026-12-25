@@ -68,8 +68,8 @@ public sealed class App : Application
             // Nobody says when only the taskbar changes.
             var paint = DispatcherTimer.Run(() => { Paint(); return true; }, TimeSpan.FromSeconds(15));
             TrayIcon.SetIcons(this, [icon]);
-            if (Background) model.Settings.OpenedAlone(DateTime.Now);
-            else window.Show();
+            if (!Background) window.Show();
+            else if (model.Settings.OpenedAlone(DateTime.Now) is { } ready) new NoticeWindow(ready).Show();
             if (NotReplaced) model.Library.Update.Failed();
             // By then this version works, and the one before is not needed.
             DispatcherTimer.RunOnce(() => Task.Run(hub.Handheld.Updates.Tidy), TimeSpan.FromMinutes(1));
