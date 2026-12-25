@@ -185,4 +185,19 @@ public class WatchTests
         Assert.DoesNotContain("993090", File.ReadAllText(saved));
         Assert.Equal([40, 30], again.Games.Select(g => again.Saved(g.Profile.Id).Plan.Target));
     }
+
+    [AvaloniaFact]
+    public void Losing_the_limit_is_told_once_and_waits_in_the_window()
+    {
+        using var s = new Stage().Show();
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(40));
+        s.StartGame("Full");
+        foreach (var f in s.Handheld.Play(11)) s.Hub.Session!.Add(f);
+        Assert.Equal("", s.Main.Toast);
+        s.Handheld.Amd.State = s.Handheld.Amd.State with { Cap = new(true, 1000) };
+        foreach (var f in s.Handheld.Play(16)) s.Hub.Session!.Add(f);
+        s.Settle();
+        Assert.StartsWith("Otro programa ha cambiado el límite de FPS", s.Main.Toast);
+        Assert.Single(s.Hub.Told);
+    }
 }

@@ -558,6 +558,7 @@ public class GameSessionTests : InFolder
     public void Tells_the_player_why_it_stopped()
     {
         var s = Session(new(60));
+        Play(s, 60, 11); // in the middle of the game, so it is not because the player has come to it
         _amd.Now = _amd.Now with { Cap = new(false, 60) };
         for (int i = 0; i < 3; i++)
         {
@@ -613,5 +614,73 @@ public class GameSessionTests : InFolder
         g.Write(new(Ris: new(false, 50), Afmf: new(true, 0)));
         g.Restore();
         Assert.Equal(before, _amd.Now);
+    }
+
+    private static readonly Setting None = new(true, 1000);
+
+    [Fact]
+    public void Ten_times_that_the_game_brings_back_the_limit_of_before_ours_goes_in_again()
+    {
+        _amd.Now = _amd.Now with { Cap = None };
+        var s = Session(new(40));
+        for (int i = 0; i < 10; i++)
+        {
+            s.Away();
+            _amd.Now = _amd.Now with { Cap = None }; // by whoever has a profile for this game
+            Play(s, 56, 6);
+            Assert.Equal((new Setting(true, 40), true), (_amd.Now.Cap!.Value, s.Limits));
+            Assert.Equal(("Otro programa había quitado el límite de 40 al volver al juego. Lo he puesto otra vez.", 0), (s.State.Message, s.State.Stats.Frames));
+            Play(s, 40, 11);
+            Assert.Equal((40, ""), (Math.Round(s.State.Stats.AvgFps), s.State.Message));
+        }
+        Assert.InRange(s.Overall.AvgFps, 40, 42); // the windows without it do not count
+        s.End();
+        Assert.Equal(None, _amd.Now.Cap);
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void Whoever_insists_or_puts_another_one_keeps_it(bool insists)
+    {
+        _amd.Now = _amd.Now with { Cap = None };
+        var s = Session(new(40));
+        s.Away();
+        var theirs = insists ? None : new(true, 90);
+        _amd.Now = _amd.Now with { Cap = theirs };
+        Play(s, 56, 6);
+        Assert.Equal(insists, s.Limits);
+        _amd.Now = _amd.Now with { Cap = theirs };
+        Play(s, 56, 6);
+        s.Away();
+        Play(s, 56, 11); // nor when they come again
+        Assert.Equal((theirs, false), (_amd.Now.Cap!.Value, s.Limits));
+        Assert.StartsWith("Otro programa ha cambiado el límite", s.State.Message);
+        s.End();
+        Assert.Equal(theirs, _amd.Now.Cap);
+    }
+
+    [Fact]
+    public void In_the_middle_of_the_game_it_is_somebody_who_has_chosen_it()
+    {
+        _amd.Now = _amd.Now with { Cap = None };
+        var s = Session(new(40));
+        Play(s, 40, 11);
+        _amd.Now = _amd.Now with { Cap = None };
+        Play(s, 56, 6);
+        Assert.Equal((None, false), (_amd.Now.Cap!.Value, s.Limits));
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void What_goes_back_is_what_there_was_before_the_first_choice(bool chosenAgain)
+    {
+        _amd.Now = _amd.Now with { Cap = None };
+        var s = Session(new(60));
+        Play(s, 60, 11);
+        _amd.Now = _amd.Now with { Cap = None }; // with the game in front, that of its profile
+        Play(s, 56, 6);
+        Assert.False(s.Limits);
+        _amd.Now = _amd.Now with { Cap = new(true, 60) }; // and in the panel, ours is back
+        if (chosenAgain) s.SetPlan(new(40));
+        s.End();
+        Assert.Equal((None, false), (_amd.Now.Cap!.Value, Guard().Changed));
     }
 }

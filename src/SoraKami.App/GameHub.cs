@@ -478,7 +478,14 @@ public sealed class GameHub : IDisposable
         catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke(Trouble.Text(e)); } // no reason to leave the game without its limit
         (_running, _looks) = (running, 0);
         var session = new GameSession(id, Saved(id).Plan, Handheld.Driver, Log, () => Handheld.Now(mods, running.Game.Build) with { ModsByHand = byHand }, Handheld.RefreshHz());
-        session.Changed += s => Live?.Invoke(s);
+        bool ours = true;
+        session.Changed += s =>
+        {
+            Live?.Invoke(s);
+            // Where they will find it, whatever they open next. What was never asked for here is not a loss.
+            if (ours && !session.Limits && session.Failed is null && s.Plan is { Target: not null } or { Free: true }) Tell(s.Message);
+            ours = session.Limits;
+        };
         Session = session;
         session.Start();
         _measureFailures = 0;
