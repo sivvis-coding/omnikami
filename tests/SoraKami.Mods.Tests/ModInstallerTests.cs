@@ -230,9 +230,10 @@ public class ModInstallerTests : InFolder
         Write("m/a.dll", "mod");
         Write("m/new/b.dll", "mod");
         Directory.CreateDirectory(Path.Combine(Game, "new", "b.dll")); // that one cannot go in, and it takes a second to give up
-        var installing = Task.Run(() => _mods.Install("X", Unpacked("m")));
-        while (!File.Exists(Path.Combine(Game, "new", "b.dll.omnikami"))) await Task.Delay(1);
-        for (bool there = true; there; there = Directory.Exists(Game))
+        // Each on a thread of its own: waiting for a free one could take longer than that second. And if it has given up already there is nothing to wait for.
+        var installing = Task.Factory.StartNew(() => _mods.Install("X", Unpacked("m")), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        while (!File.Exists(Path.Combine(Game, "new", "b.dll.omnikami")) && !installing.IsCompleted) Thread.Sleep(1);
+        for (bool there = true; there && !installing.IsCompleted; there = Directory.Exists(Game))
             try { Directory.Move(Game, card); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // Windows does not let it go while that file is open
         Assert.StartsWith("Se ha quedado a medias.", (await Assert.ThrowsAsync<ModException>(() => installing)).Message);
         Directory.Move(card, Game);
