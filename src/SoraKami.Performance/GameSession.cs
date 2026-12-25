@@ -20,8 +20,9 @@ public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState?
 
 /// <param name="Cap">Limit in force right now, whoever has put it. Lower than the target if the game could not hold it. Null if there is none.</param>
 /// <param name="Message">Last thing worth telling the player, or empty.</param>
+/// <param name="Paused">The game draws nothing, so there is no telling how it runs now.</param>
 /// <param name="Ours">The limit there is comes from the plan. If not, what the player chose here is not being done.</param>
-public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true)
+public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true, bool Paused = false)
 {
     /// <summary>The most that the driver admits. It is how it is left without a limit, so it is not one.</summary>
     public const int NoCap = 1000;
@@ -56,6 +57,7 @@ public sealed class GameSession
     private bool _begun, _back, _ended; // what the plan says nothing about has yet to go back
     private int _coming; // windows left in which the player has just come to the game
     private bool _insisted; // since they came
+    private int? _quiet; // looks since the last frame, once there has been one
     private GamePlan? _given; // the one whose limit was of another program when a new one was asked for
 
     /// <summary>Who puts the limit. Nobody, when the driver does not obey.</summary>
@@ -119,7 +121,11 @@ public sealed class GameSession
     {
         lock (_lock)
         {
-            if (_ended || _windows.Add(frame) is not { } window) return;
+            if (_ended) return;
+            bool back = Paused;
+            _quiet = 0;
+            if (back) Tell(FrameStats.Empty); // it measures again
+            if (_windows.Add(frame) is not { } window) return;
             var stats = FrameStats.From(window, _keeper.Cap);
             _message = "";
             if (Insist())
@@ -128,7 +134,7 @@ public sealed class GameSession
                 return;
             }
             NoticeOthers();
-            if (_history.Count % PerMinute == 0) Look();
+            if (_history.Count % PerMinute == 0) LookAtMachine();
             _history.Add((AsNow, stats));
             if (_plan.Auto && _limiter == Limiter.Us && _driver is not null && _keeper.Observe(stats) is { Action: not KeeperAction.None } move)
             {
@@ -148,6 +154,22 @@ public sealed class GameSession
             Coming();
         }
     }
+
+    /// <summary>Call it every couple of seconds. After a few without a frame, what was measured is no longer how it runs now.</summary>
+    public void Look()
+    {
+        lock (_lock)
+        {
+            if (_ended || _quiet is not { } looks) return;
+            _quiet = looks + 1;
+            if (_quiet != LooksToPause) return;
+            _windows.Clear();
+            Tell(FrameStats.Empty);
+        }
+    }
+    private const int LooksToPause = 3;
+    private bool Paused => _quiet >= LooksToPause;
+
     private void Coming() => (_coming, _insisted) = (2, false);
 
     /// <summary>How it goes now. What was measured with another plan or another limit says less about this one, but more than a few seconds.</summary>
@@ -167,7 +189,7 @@ public sealed class GameSession
     {
         lock (_lock)
         {
-            Look();
+            LookAtMachine();
             if (_machine is not { } now || _limiter != Limiter.Us || _keeper.Rising || _still != _plan) return null;
             return new([.. Alike.Chunk(PerMinute).Where(m => m.Length == PerMinute).Select(FrameStats.Combine)], _plan.Target, _keeper.Cap, now);
         }
@@ -180,7 +202,7 @@ public sealed class GameSession
 
     // Without the charger it is another machine, so what was measured with it stops counting. And so does what is measured while somebody
     // else has changed what the plan says of the driver. Once a minute, because it takes a while.
-    private void Look()
+    private void LookAtMachine()
     {
         try
         {
@@ -295,7 +317,7 @@ public sealed class GameSession
             Limiter.Nobody => _failed!,
             _ => "",
         };
-        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us);
+        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused);
         Changed?.Invoke(State);
 
         int? Theirs()
