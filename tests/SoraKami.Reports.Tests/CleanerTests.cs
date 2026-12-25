@@ -24,7 +24,7 @@ public class CleanerTests
     // and nothing else
     [InlineData("El panel tarda 1:30 en salir, a 40 FPS / 60 Hz y sale «C: no válido»", "El panel tarda 1:30 en salir, a 40 FPS / 60 Hz y sale «C: no válido»")]
     [InlineData("Las luciérnagas se ven mal", "Las luciérnagas se ven mal")]
-    [InlineData("Mira https://github.com/sivvis-coding/omnikami/issues", "Mira https://github.com/sivvis-coding/omnikami/issues")]
+    [InlineData("Mira https://github.com/sivvis-coding/sorakami/issues", "Mira https://github.com/sivvis-coding/sorakami/issues")]
     public void Takes_out_what_says_who_the_player_is(string text, string clean) => Assert.Equal(clean, _cleaner.Clean(text));
 
     [Fact]

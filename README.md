@@ -62,7 +62,7 @@ Every game works from the start: limit, measuring, driver options, mods and trop
 
 ## Try it
 
-Download `SoraKami.exe` from [Releases](https://github.com/sivvis-coding/omnikami/releases) and put it in a folder of its own: beside the files of a mod it does not start, because they would get into it too. Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `SoraKami.exe --demo`.
+Download `SoraKami.exe` from [Releases](https://github.com/sivvis-coding/sorakami/releases) and put it in a folder of its own: beside the files of a mod it does not start, because they would get into it too. Windows will warn that it does not know the author, because the program is not signed. To look around without touching anything, run `SoraKami.exe --demo`.
 
 That is only the first time. When there is a newer version it says so on its first screen, and **Actualizar** does the rest: downloads it, checks that it has arrived whole and that it starts on your machine, closes and comes back as the new one. If anything fails, you keep the one you had.
 

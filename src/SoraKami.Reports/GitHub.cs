@@ -11,7 +11,7 @@ public delegate Task<(int Code, string Output, string Error)>? RunGitHub(IReadOn
 public sealed partial class GitHub(ReportBook book, RunGitHub run)
 {
     /// <summary>Always the same one, whatever anything says.</summary>
-    public const string Repository = "sivvis-coding/omnikami";
+    public const string Repository = "sivvis-coding/sorakami";
 
     /// <summary>What it needs in its environment to say only what is understood here, and nothing to anybody else.</summary>
     public static readonly (string, string)[] Quietly = [("GH_PROMPT_DISABLED", "1"), ("GH_NO_UPDATE_NOTIFIER", "1"), ("GH_TELEMETRY", "false"), ("NO_COLOR", "1")];

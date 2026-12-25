@@ -15,7 +15,7 @@ If you have a ROG Xbox Ally X, trying out what is still marked as unconfirmed is
 
 ## Something fails
 
-Open an [issue](https://github.com/sivvis-coding/omnikami/issues) with the game, the version of SoraKami, what you did and what happened. The widget can write it for you: press **Y** and tell it. Look for your name, folders and keys in what you paste, because issues are public.
+Open an [issue](https://github.com/sivvis-coding/sorakami/issues) with the game, the version of SoraKami, what you did and what happened. The widget can write it for you: press **Y** and tell it. Look for your name, folders and keys in what you paste, because issues are public.
 
 ## Change the code
 

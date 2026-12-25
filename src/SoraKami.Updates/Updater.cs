@@ -20,8 +20,8 @@ public sealed partial class Updater(HttpClient http, string current, string? exe
     public const string Question = "--starts";
     /// <summary>With this, the program to replace and the number of its process, a new version takes its place. See <see cref="Replace"/>.</summary>
     public const string Order = "--replace";
-    // The repository still has the name that the program had. It is going to change, and whoever has this version has to find the ones that come later.
-    private static readonly string[] Repositories = ["omnikami", "sorakami"];
+    // It was called omnikami until 25 December 2026. GitHub answers with the new name for all of them, so the old one is only in case that is undone.
+    private static readonly string[] Repositories = ["sorakami", "omnikami"];
     private const long Most = 500_000_000;
 
     private sealed record Release([property: JsonPropertyName("tag_name")] string? Tag, bool Draft, Asset[]? Assets);
@@ -41,7 +41,7 @@ public sealed partial class Updater(HttpClient http, string current, string? exe
         if (exe is null) return null;
         try
         {
-            using var ask = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/sivvis-coding/omnikami/releases?per_page=10");
+            using var ask = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/sivvis-coding/sorakami/releases?per_page=10");
             ask.Headers.Add("User-Agent", "SoraKami"); // GitHub does not answer without one
             using var reply = await http.SendAsync(ask, stop).ConfigureAwait(false);
             reply.EnsureSuccessStatusCode();
