@@ -32,7 +32,7 @@ public partial class MainWindow : PadWindow
     protected override bool ChangeTab(int by) => Model?.MoveTab(by) == true;
     protected override bool Back() => Model?.Back() == true;
     protected override void Talk() => Model?.Talk();
-    protected override bool Deaf => Model?.Library.Learning is not null;
+    protected override bool Deaf => Model?.Settings.Learning is not null;
     protected override void Play() => Model?.Play((FocusManager?.GetFocusedElement() as Control)?.DataContext as GameTile);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

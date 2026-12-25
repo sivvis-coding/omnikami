@@ -16,151 +16,24 @@ public sealed class GameTile(KnownGame game, bool open, Pictures pictures)
     public string State => Game.Profile.Tailored ? "Con ficha propia" : "";
 }
 
-public sealed record ProgramTile(Program Program)
+public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open, Action quit, Action<Action> onScreen) : ObservableObject
 {
-    public string Name => Path.GetFileNameWithoutExtension(GameWatcher.FileName(Program.Path));
-    public string Where => Program.Path;
-}
-
-public sealed partial class LibraryModel(GameHub hub, Pictures pictures, Action<KnownGame> open, Action openReports, Action<Action> onScreen) : ObservableObject
-{
-    public UpdateModel Update => field ??= new(hub, onScreen, fresh => { hub.Handheld.GiveWayTo(fresh); Quit(); });
-    public string VersionText => $"SoraKami {Facts.Version}";
+    public UpdateModel Update => field ??= new(hub, onScreen, fresh => { hub.Handheld.GiveWayTo(fresh); quit(); });
     [ObservableProperty] public partial IReadOnlyList<GameTile> Games { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<ProgramTile> Programs { get; private set; } = [];
-    [ObservableProperty] public partial bool Choosing { get; private set; }
     [ObservableProperty] public partial string Problems { get; private set; } = "";
-    /// <summary>Says how many there are, or nothing if there are none.</summary>
-    [ObservableProperty] public partial string ReportsText { get; private set; } = "";
-    [RelayCommand] private void OpenReports() => openReports();
+
+    /// <summary>What waits in the settings, or nothing.</summary>
+    [ObservableProperty] public partial string Waiting { get; private set; } = "";
 
     public void Refresh()
     {
-        ReportsText = hub.Reports.Pending().Count is > 0 and var noted ? $"Fallos apuntados: {noted}" : "";
+        Waiting = hub.Reports.Pending().Count switch { 0 => "", 1 => "1 fallo apuntado", var noted => $"{noted} fallos apuntados" };
         Games = [.. hub.Games.Select(g => (Game: g, Open: hub.Active?.Profile.Id == g.Profile.Id)).Where(g => g.Open || hub.IsInstalled(g.Game)).Select(g => new GameTile(g.Game, g.Open, pictures))
             .OrderByDescending(t => t.Open).ThenByDescending(t => t.Game.Profile.Tailored).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)];
         Problems = hub.Errors.Count > 0 ? $"La ficha «{hub.Errors[0].Game}» tiene un error en {hub.Errors[0].File}, así que no la uso. La orden check-game dice cómo arreglarlo." : "";
     }
 
     [RelayCommand] private void Open(GameTile tile) => open(tile.Game);
-
-    [RelayCommand]
-    private void Choose()
-    {
-        Choosing = !Choosing;
-        if (Choosing)
-            Programs = [.. hub.Handheld.Programs().Where(p => p.HasWindow && p.Id != Environment.ProcessId).OrderByDescending(p => p.Memory).Take(12).Select(p => new ProgramTile(p))];
-    }
-
-    [RelayCommand]
-    private void Add(ProgramTile tile)
-    {
-        var game = hub.Add(tile.Program);
-        Choosing = false;
-        Refresh();
-        open(game);
-    }
-
-    /// <summary>Asking Windows takes a moment: not until it is on the screen.</summary>
-    public bool Starts => _starts ??= hub.Handheld.OpensWithWindows();
-    private bool? _starts;
-    public string StartText => $"Arrancar con Windows: {(Starts ? "sí" : "no")}";
-    /// <summary>There is something else to do, and only the player can.</summary>
-    public bool StartsLate => Starts && hub.Handheld.HasXboxMode;
-    [RelayCommand]
-    private async Task ToggleStart()
-    {
-        bool on = !Starts;
-        Problems = "";
-        try
-        {
-            await hub.Handheld.OpenWithWindows(on);
-            _starts = null;
-            if (!on && Starts) Problems = "Windows no ha dado permiso, así que SoraKami seguirá arrancando solo. Prueba otra vez.";
-            else if (StartsLate) Problems = "Si tu consola enciende en el modo Xbox, falta un paso: Windows no abre nada hasta que entras en el escritorio. Pulsa «Arrancar también en el modo Xbox».";
-        }
-        catch (Exception e) when (Trouble.Expected(e)) { _starts = null; Problems = Trouble.Text(e); }
-        SayStart();
-    }
-    private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate) }) OnPropertyChanged(what); }
-
-    public string CallText => TextOf(CallFor.Open, "Llamarme jugando");
-    public string TalkText => TextOf(CallFor.Talk, "Hablarme jugando");
-    public bool CanForgetTalk => hub.Calls.Talk is not null;
-    /// <summary>What the player presses now is to choose it, and does nothing else.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(LearnsOpen), nameof(LearnsTalk), nameof(CallText), nameof(TalkText))] public partial CallFor? Learning { get; private set; }
-    public bool LearnsOpen => Learning == CallFor.Open;
-    public bool LearnsTalk => Learning == CallFor.Talk;
-    /// <inheritdoc cref="Summon.Learn"/>
-    internal Action<Action<Call, Chosen>?> Learn { get; set; } = _ => { };
-    internal TimeSpan LearnFor { get; set; } = TimeSpan.FromSeconds(15);
-    private int _lessons;
-
-    private string TextOf(CallFor what, string name) => Learning == what ? "Escuchando…" : $"{name}: {(hub.Calls[what] is { } call ? CallNames.Of(call) : "sin botón")}";
-    private void SayCalls() { foreach (var what in new[] { nameof(CallText), nameof(TalkText), nameof(CanForgetTalk) }) OnPropertyChanged(what); }
-
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ChangeCall(CallFor what)
-    {
-        if (Learning is not null) { StopLearning(); return; }
-        int mine = ++_lessons;
-        Learning = what;
-        Problems = $"{(what == CallFor.Talk ? "Con esto abriré el panel ya escuchándote. " : "")}Mantén a la vez los botones del mando que quieras, o pulsa el botón de atrás si en Armoury Crate le has puesto una tecla. Si no pulsas nada en {LearnFor.TotalSeconds:0} segundos, se queda como estaba.";
-        Learn((call, how) => onScreen(() => { if (mine == _lessons && Learning == what) Learned(what, call, how); }));
-        await Task.Delay(LearnFor);
-        if (mine == _lessons) StopLearning();
-    }
-
-    internal void StopLearning()
-    {
-        if (Learning is null) return;
-        Learn(null);
-        (Learning, Problems) = (null, "");
-    }
-
-    [RelayCommand] private void ForgetTalk() => Keep(hub.Calls.With(CallFor.Talk, null), "Quitado: ya no hay ningún botón que abra el micrófono.");
-
-    private void Learned(CallFor what, Call call, Chosen how)
-    {
-        Learning = null;
-        var (name, calls) = (CallNames.Of(call), hub.Calls.With(what, call));
-        if (how == Chosen.OfTheGames) Problems = $"{name} es de los juegos. Elige una tecla de las F, como F9, o una combinación con Ctrl o Alt.";
-        else if (how == Chosen.Taken) Problems = $"{name} ya lo usa otro programa. Prueba con otra tecla.";
-        else if (calls.Clash) Problems = $"{name} se pisa con {CallNames.Of(call == Call.Always ? call : hub.Calls[what == CallFor.Open ? CallFor.Talk : CallFor.Open]!)}, que es para {(what == CallFor.Open ? "hablarme" : "abrirme")}. Elige otra cosa.";
-        else Keep(calls, (call.Buttons & (Call.View | Call.Menu)) == (Call.View | Call.Menu) && hub.Handheld.HasXboxMode
-            ? $"Guardado: {name}. Pero en el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo."
-            : $"Guardado: {(call.Key == 0 ? "mantén" : "pulsa")} {name} y {(what == CallFor.Talk ? "te escucho" : "vendré")}.");
-    }
-
-    private void Keep(Calls calls, string said)
-    {
-        try { hub.Calls = calls; Problems = said; }
-        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
-        SayCalls();
-    }
-
-    [RelayCommand]
-    private async Task StartInXboxMode()
-    {
-        try
-        {
-            await hub.Handheld.OpenWithWindows(true); // one that starts as v0.1.14 did is not on that list
-            hub.Handheld.ShowStartupList();
-            Problems = "En la lista que se ha abierto, busca SoraKami y elige que se abra al iniciar sesión (en inglés, «Start at log in»). Después, reinicia la consola.";
-        }
-        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
-        _starts = null;
-        SayStart();
-    }
-
-    /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
-    [ObservableProperty] public partial string AloneText { get; private set; } = "";
-    public void OpenedAlone(DateTime when) => AloneText = $"Windows ha abierto SoraKami a las {when:HH:mm}{(hub.Handheld.InXboxMode ? ", en el modo Xbox" : "")}.";
-
-    public event Action? QuitAsked;
-    [RelayCommand] private void Quit() => QuitAsked?.Invoke();
-
-    public void StopChoosing() => Choosing = false;
 }
 
 public sealed partial class GameModel : ObservableObject
@@ -223,6 +96,7 @@ public sealed partial class MainModel : ObservableObject
     private readonly List<GameModel> _pages = [];
 
     public LibraryModel Library { get; }
+    public SettingsModel Settings { get; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InGame), nameof(InLibrary), nameof(CanGoBack))] public partial ObservableObject Screen { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanGoBack))] public partial string Toast { get; private set; } = "";
     public bool InGame => Screen is GameModel;
@@ -231,8 +105,9 @@ public sealed partial class MainModel : ObservableObject
     private Action? Way => Screen is ReportsModel { Doing: not (Doing.Nothing or Doing.Sending) } busy ? busy.Stop : Screen is GameModel { Mods.Hearing: true } ? () => _voice.GiveUp() : Toast.Length > 0 ? CloseToast : Screen switch
     {
         GameModel { Tab: 1, Mods.Nexus: { IsOpen: true } nexus } => nexus.Back,
-        LibraryModel l => l.Choosing ? l.StopChoosing : null,
-        _ => ToLibrary,
+        LibraryModel => null,
+        SettingsModel { Choosing: true } settings => settings.StopChoosing,
+        _ => GoUp,
     };
     public bool CanGoBack => Way is not null;
 
@@ -243,9 +118,9 @@ public sealed partial class MainModel : ObservableObject
     public MainModel(GameHub hub, ListenModel voice, Action<Action> onScreen)
     {
         (_hub, _voice, _pictures) = (hub, voice, new(hub));
-        Library = new(hub, _pictures, Open, ToReports, onScreen);
+        Settings = new(hub, Open, () => { ToReports(); _fromSettings = true; }, onScreen);
+        Library = new(hub, _pictures, Open, Settings.Quit, onScreen);
         Library.Refresh();
-        Library.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(LibraryModel.Choosing)) OnPropertyChanged(nameof(CanGoBack)); };
         Screen = Library;
         hub.ActiveChanged += () => onScreen(ActiveChanged);
         hub.GamesChanged += () => onScreen(() => { if (Shown) Library.Refresh(); });
@@ -259,6 +134,7 @@ public sealed partial class MainModel : ObservableObject
             if (hub.Active is null) ActiveChanged(); // the game may have closed while it was being told
             else if (Shown && Screen == Library) Library.Refresh();
             (Screen as ReportsModel)?.Refresh();
+            (Screen as SettingsModel)?.Refresh();
         });
     }
 
@@ -324,7 +200,7 @@ public sealed partial class MainModel : ObservableObject
 
     [RelayCommand] private void ToLibrary() { Library.Refresh(); Screen = Library; }
     /// <summary>The arrow at the top of a game. Unlike B, it does not stop at the message.</summary>
-    [RelayCommand] private void Leave() { if (Screen is GameModel { Tab: 1, Mods.Nexus: { IsOpen: true } nexus }) nexus.Back(); else ToLibrary(); }
+    [RelayCommand] private void Leave() { if (Screen is GameModel { Tab: 1, Mods.Nexus: { IsOpen: true } nexus }) nexus.Back(); else GoUp(); }
     private void ToReports()
     {
         // A new one would not know what this one is still sending or being told.
@@ -333,8 +209,13 @@ public sealed partial class MainModel : ObservableObject
             _reports = new(_hub, _voice, Say);
             _reports.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(ReportsModel.Doing)) OnPropertyChanged(nameof(CanGoBack)); };
         }
+        _fromSettings = false;
         Screen = _reports;
     }
+    [RelayCommand] private void ToSettings() { Toast = ""; Settings.StartOver(); Screen = Settings; }
+    private bool _fromSettings; // the player went to the reports from there
+    private void GoUp() { if (Screen is ReportsModel && _fromSettings) ToSettings(); else ToLibrary(); }
+
     partial void OnScreenChanging(ObservableObject value)
     {
         Away();
@@ -353,7 +234,7 @@ public sealed partial class MainModel : ObservableObject
     /// <summary>Another window is in front.</summary>
     public void Away()
     {
-        Library.StopLearning();
+        Settings.StopLearning();
         if (!(Screen is ReportsModel { IsTalking: true } || Screen is GameModel game && game.Mods.StopHearing())) return;
         if (_voice.Open) _voice.GiveUp(); // half a sentence must not take the place of a whole one
         _voice.Leave();

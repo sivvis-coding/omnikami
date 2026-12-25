@@ -1,13 +1,20 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:m="using:SoraKami.App.Models" xmlns:w="using:SoraKami.Windows" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.LibraryView" x:DataType="m:LibraryModel">
+             xmlns:m="using:SoraKami.App.Models" xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.LibraryView" x:DataType="m:LibraryModel">
   <Grid RowDefinitions="Auto,Auto,*">
-    <StackPanel Orientation="Horizontal" Spacing="18" Margin="30,14,30,0">
+    <!-- Like the tabs of a game, the settings are not where the gamepad starts. -->
+    <Grid Classes="tabs" ColumnDefinitions="Auto,*,Auto" Margin="30,14,30,0">
       <v:Logo Width="104" Height="84" />
-      <StackPanel VerticalAlignment="Center">
+      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="18,0">
         <TextBlock Classes="logo" Text="SoraKami" />
         <TextBlock Classes="note" FontSize="16" Text="Elige un juego, o ábrelo y vendré a él." />
       </StackPanel>
-    </StackPanel>
+      <Button Grid.Column="2" Name="ToSettings" Command="{Binding $parent[Window].((m:MainModel)DataContext).ToSettingsCommand}" VerticalAlignment="Center" AutomationProperties.Name="Ajustes" AutomationProperties.HelpText="{Binding Waiting}">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <v:Named Icon="&#xE713;" Text="Ajustes" />
+          <Border Classes="badge" VerticalAlignment="Center" IsVisible="{Binding Waiting, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Waiting}" /></Border>
+        </StackPanel>
+      </Button>
+    </Grid>
     <Border Grid.Row="1" Classes="card notice" Margin="30,14,30,0" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding Problems}" /></Border>
     <ScrollViewer Grid.Row="2">
       <StackPanel Spacing="22" Margin="30,20">
@@ -18,7 +25,7 @@
             <Button Classes="main" Content="Actualizar" Command="{Binding InstallCommand}" IsVisible="{Binding !Busy}" HorizontalAlignment="Left" />
           </StackPanel>
         </Border>
-        <TextBlock Text="Aquí salen los juegos que tienes instalados. Los de Steam aparecen solos. Si el tuyo es de otra tienda, ábrelo y añádelo aquí abajo." TextWrapping="Wrap" IsVisible="{Binding !Games.Count}" />
+        <TextBlock Text="Aquí salen los juegos que tienes instalados. Los de Steam aparecen solos. Si el tuyo es de otra tienda, ábrelo y añádelo en «Ajustes»." TextWrapping="Wrap" IsVisible="{Binding !Games.Count}" />
         <ItemsControl ItemsSource="{Binding Games}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><v:Tiles Least="228" Gap="20" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -40,30 +47,6 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <WrapPanel ItemSpacing="14" LineSpacing="14">
-          <Button Classes="main" Content="{Binding ReportsText}" Command="{Binding OpenReportsCommand}" IsVisible="{Binding ReportsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <Button Content="Añadir un juego que no es de Steam" Command="{Binding ChooseCommand}" />
-          <Button Content="{Binding StartText}" Classes.chosen="{Binding Starts}" Command="{Binding ToggleStartCommand}" />
-          <Button Content="Arrancar también en el modo Xbox" Command="{Binding StartInXboxModeCommand}" IsVisible="{Binding StartsLate}" />
-          <Button Content="{Binding CallText}" Classes.chosen="{Binding LearnsOpen}" Command="{Binding ChangeCallCommand}" CommandParameter="{x:Static w:CallFor.Open}" />
-          <Button Content="{Binding TalkText}" Classes.chosen="{Binding LearnsTalk}" Command="{Binding ChangeCallCommand}" CommandParameter="{x:Static w:CallFor.Talk}" />
-          <Button Content="Quitar el botón de hablar" Command="{Binding ForgetTalkCommand}" IsVisible="{Binding CanForgetTalk}" />
-          <Button Content="Salir de SoraKami" Command="{Binding QuitCommand}" />
-        </WrapPanel>
-        <TextBlock Text="{Binding VersionText}" />
-        <TextBlock Text="{Binding AloneText}" IsVisible="{Binding AloneText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <StackPanel IsVisible="{Binding Choosing}" Spacing="12">
-          <TextBlock Text="Ten el juego abierto y elígelo aquí:" />
-          <ItemsControl ItemsSource="{Binding Programs}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="m:ProgramTile">
-                <Button Classes="tile" Margin="0,0,0,12" Command="{Binding $parent[UserControl].((m:LibraryModel)DataContext).AddCommand}" CommandParameter="{Binding}">
-                  <StackPanel Margin="18,10"><TextBlock Text="{Binding Name}" /><TextBlock Classes="note" Text="{Binding Where}" /></StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </Grid>

@@ -45,7 +45,7 @@ public class PlayTests
         s.Press(Pad.X); // it is on its way, whichever page it is asked from
         Assert.Single(s.Handheld.Opened);
         s.Press(Pad.B, Pad.B);
-        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Salir de SoraKami").Focus();
+        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ToSettings").Focus();
         s.Press(Pad.X); // no game is chosen
         Assert.Single(s.Handheld.Opened);
     }
@@ -56,7 +56,7 @@ public class PlayTests
         using var s = new Stage().Show();
         var exe = Path.Combine(s.Root, "Mine.exe");
         File.WriteAllText(exe, "");
-        s.Main.Library.AddCommand.Execute(new ProgramTile(new(9, exe, 1, true, true)));
+        s.Main.Settings.AddCommand.Execute(new ProgramTile(new(9, exe, 1, true, true)));
         s.Settle();
         s.Handheld.Plays = _ => throw new System.ComponentModel.Win32Exception(5, "Access is denied.");
         s.Press(Pad.X);

@@ -8,16 +8,16 @@ public class StartTests
     public async Task It_can_start_by_itself()
     {
         using var s = new Stage().Show();
-        var library = s.Main.Library;
-        Assert.Equal("Arrancar con Windows: no", library.StartText);
-        await library.ToggleStartCommand.ExecuteAsync(null);
-        Assert.Equal("Arrancar con Windows: sí", library.StartText);
-        Assert.True(library.Starts);
-        Assert.Equal("", library.Problems);
-        await library.ToggleStartCommand.ExecuteAsync(null);
-        Assert.Equal("Arrancar con Windows: no", library.StartText);
+        var settings = s.Main.Settings;
+        Assert.Equal("Arrancar con Windows: no", settings.StartText);
+        await settings.ToggleStartCommand.ExecuteAsync(null);
+        Assert.Equal("Arrancar con Windows: sí", settings.StartText);
+        Assert.True(settings.Starts);
+        Assert.Equal("", settings.Problems);
+        await settings.ToggleStartCommand.ExecuteAsync(null);
+        Assert.Equal("Arrancar con Windows: no", settings.StartText);
 
-        Assert.False(library.StartsLate);
+        Assert.False(settings.StartsLate);
     }
 
     [AvaloniaFact]
@@ -26,16 +26,17 @@ public class StartTests
         using var s = new Stage();
         s.Handheld.HasXboxMode = true;
         s.Show();
-        var library = s.Main.Library;
-        Assert.False(library.StartsLate);
-        await library.ToggleStartCommand.ExecuteAsync(null);
-        Assert.True(library.StartsLate);
-        Assert.EndsWith("Pulsa «Arrancar también en el modo Xbox».", library.Problems);
+        var settings = s.Main.Settings;
+        s.Main.ToSettingsCommand.Execute(null);
+        Assert.False(settings.StartsLate);
+        await settings.ToggleStartCommand.ExecuteAsync(null);
+        Assert.True(settings.StartsLate);
+        Assert.EndsWith("Pulsa «Arrancar también en el modo Xbox».", settings.Problems);
         s.Settle();
         s.Shot("start-xbox");
-        await library.StartInXboxModeCommand.ExecuteAsync(null);
+        await settings.StartInXboxModeCommand.ExecuteAsync(null);
         Assert.Equal(["startup list"], s.Handheld.Opened);
-        Assert.StartsWith("En la lista que se ha abierto, busca SoraKami", library.Problems);
+        Assert.StartsWith("En la lista que se ha abierto, busca SoraKami", settings.Problems);
     }
 
     [AvaloniaTheory, InlineData(false), InlineData(true)]
@@ -44,23 +45,24 @@ public class StartTests
         using var s = new Stage();
         s.Handheld.HasXboxMode = xbox;
         s.Show();
-        await s.Main.Library.ToggleStartCommand.ExecuteAsync(null);
+        await s.Main.Settings.ToggleStartCommand.ExecuteAsync(null);
         s.Handheld.Stuck = true;
-        await s.Main.Library.ToggleStartCommand.ExecuteAsync(null);
-        Assert.Equal("Arrancar con Windows: sí", s.Main.Library.StartText);
-        Assert.Contains("seguirá arrancando", s.Main.Library.Problems);
+        await s.Main.Settings.ToggleStartCommand.ExecuteAsync(null);
+        Assert.Equal("Arrancar con Windows: sí", s.Main.Settings.StartText);
+        Assert.Contains("seguirá arrancando", s.Main.Settings.Problems);
     }
 
     [AvaloniaFact]
     public void It_says_when_Windows_opened_it_and_where()
     {
         using var s = new Stage().Show();
-        Assert.Equal("", s.Main.Library.AloneText);
-        s.Main.Library.OpenedAlone(new(2026, 12, 24, 9, 5, 0));
-        Assert.Equal("Windows ha abierto SoraKami a las 09:05.", s.Main.Library.AloneText);
+        Assert.Equal("", s.Main.Settings.AloneText);
+        s.Main.Settings.OpenedAlone(new(2026, 12, 24, 9, 5, 0));
+        Assert.Equal("Windows ha abierto SoraKami a las 09:05.", s.Main.Settings.AloneText);
         s.Handheld.InXboxMode = true;
-        s.Main.Library.OpenedAlone(new(2026, 12, 24, 19, 2, 0));
-        Assert.Equal("Windows ha abierto SoraKami a las 19:02, en el modo Xbox.", s.Main.Library.AloneText);
+        s.Main.Settings.OpenedAlone(new(2026, 12, 24, 19, 2, 0));
+        Assert.Equal("Windows ha abierto SoraKami a las 19:02, en el modo Xbox.", s.Main.Settings.AloneText);
+        s.Main.ToSettingsCommand.Execute(null);
         s.Settle();
         s.Shot("alone");
     }

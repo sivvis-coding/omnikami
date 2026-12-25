@@ -1,0 +1,87 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using SoraKami.App.Models;
+using SoraKami.App.Views;
+using SoraKami.Windows;
+
+namespace SoraKami.App.Tests;
+
+public class SettingsTests
+{
+    private static string? On(Stage s) => (s.Focused as Button)?.Content as string ?? s.Focused?.Name;
+
+    [AvaloniaFact]
+    public void They_are_reached_with_the_gamepad_and_left_with_B()
+    {
+        using var s = new Stage().Show();
+        Assert.IsType<GameTile>(s.Focused!.DataContext); // what they come for is the games
+        s.Shot("library");
+        s.Press(Pad.Up);
+        Assert.Equal("ToSettings", On(s));
+        s.Press(Pad.A);
+        Assert.Equal((s.Main.Settings, "Arrancar con Windows: no"), (s.Main.Screen, On(s)));
+        s.Shot("settings");
+        s.Press(Pad.B);
+        Assert.Equal((s.Main.Library, "ToSettings"), (s.Main.Screen, On(s)));
+        s.Press(Pad.Down);
+        Assert.IsType<GameTile>(s.Focused!.DataContext);
+    }
+
+    [AvaloniaFact]
+    public void They_are_reached_from_any_game_of_the_first_row()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.Right, Pad.Up);
+        Assert.Equal("ToSettings", On(s));
+    }
+
+    [AvaloniaFact]
+    public void Without_games_they_are_all_there_is()
+    {
+        using var s = new Stage();
+        s.Handheld.Library.Clear();
+        using var hub = new GameHub(s.Handheld, []);
+        var window = new MainWindow { DataContext = new MainModel(hub, s.Voice, a => a()) };
+        window.Show();
+        s.Settle();
+        Assert.Equal("ToSettings", (window.FocusManager!.GetFocusedElement() as Button)?.Name);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void What_was_noted_is_seen_from_the_list_and_B_goes_back_one_step()
+    {
+        using var s = new Stage().Show();
+        Assert.Equal("", s.Main.Library.Waiting);
+        s.Hub.Note("Uno.", []);
+        s.Hub.Note("Dos.", []);
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Press(Pad.B);
+        Assert.Equal("2 fallos apuntados", s.Main.Library.Waiting);
+        s.Shot("library-noted");
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        Assert.Equal("Ver los apuntados: 2", s.Main.Settings.ReportsText);
+        s.Shot("settings-noted");
+        s.Main.Settings.OpenReportsCommand.Execute(null);
+        s.Press(Pad.B);
+        Assert.Same(s.Main.Settings, s.Main.Screen);
+        s.Press(Pad.B);
+        Assert.Same(s.Main.Library, s.Main.Screen);
+    }
+
+    [AvaloniaFact]
+    public void B_closes_the_list_of_programs_first()
+    {
+        using var s = new Stage().Show();
+        s.Handheld.Running.Add(new(50, "/games/Other Game/other.exe", 9, true, true));
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Main.Settings.ChooseCommand.Execute(null);
+        s.Settle();
+        s.Shot("settings-programs");
+        s.Press(Pad.B);
+        Assert.Equal((s.Main.Settings, false), (s.Main.Screen, s.Main.Settings.Choosing));
+        s.Press(Pad.B);
+        Assert.Same(s.Main.Library, s.Main.Screen);
+    }
+}

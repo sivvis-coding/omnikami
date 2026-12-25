@@ -47,7 +47,7 @@ public sealed class App : Application
             var summon = new Summon(() => hub.Calls);
             summon.Called += what => onScreen(() => widget.Call(what, window, playing: hub.Active is not null, Open));
             _ = Task.Run(() => hub.Watch(stop.Token));
-            model.Library.Learn = summon.Learn;
+            model.Settings.Learn = summon.Learn;
             if (OperatingSystem.IsWindows()) summon.Start();
 
             // Closing the window leaves SoraKami by the clock, or there would be nobody to call from a game.
@@ -59,7 +59,7 @@ public sealed class App : Application
                 if (Demo) onScreen(() => desktop.Shutdown());
                 else window.Hide();
             };
-            model.Library.QuitAsked += () => desktop.Shutdown();
+            model.Settings.QuitAsked += () => desktop.Shutdown();
             model.Wanted += () => widget.Afterwards(Open);
             var icon = new TrayIcon { ToolTipText = "SoraKami", Menu = [Item("Abrir", Open), Item("Widget", widget.Toggle), Item("Salir", () => desktop.Shutdown())] };
             icon.Clicked += (_, _) => Open();
@@ -68,7 +68,7 @@ public sealed class App : Application
             // Nobody says when only the taskbar changes.
             var paint = DispatcherTimer.Run(() => { Paint(); return true; }, TimeSpan.FromSeconds(15));
             TrayIcon.SetIcons(this, [icon]);
-            if (Background) model.Library.OpenedAlone(DateTime.Now);
+            if (Background) model.Settings.OpenedAlone(DateTime.Now);
             else window.Show();
             if (NotReplaced) model.Library.Update.Failed();
             // By then this version works, and the one before is not needed.
