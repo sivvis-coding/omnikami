@@ -683,4 +683,40 @@ public class GameSessionTests : InFolder
         s.End();
         Assert.Equal((None, false), (_amd.Now.Cap!.Value, Guard().Changed));
     }
+
+    [Fact]
+    public void A_game_well_over_the_limit_is_not_doing_as_it_is_told()
+    {
+        var s = Session(new(40));
+        Play(s, 115, 6);
+        Assert.Equal((40, false), (s.State.Cap, s.State.Ignored)); // it may not have noticed yet
+        Play(s, 115, 5);
+        Assert.True(s.State.Ignored);
+        s.SetPlan(new(60));
+        Assert.False(s.State.Ignored); // another limit, and nobody knows yet
+        Play(s, 115, 11);
+        Assert.True(s.State.Ignored);
+        Play(s, 60, 11);
+        Assert.False(s.State.Ignored);
+    }
+
+    [Theory, InlineData(30, 33), InlineData(40, 40), InlineData(60, 50)]
+    public void A_limit_is_never_exact(int limit, double fps)
+    {
+        var s = Session(new(limit, Auto: false));
+        Play(s, fps, 21);
+        Assert.False(s.State.Ignored);
+    }
+
+    [Fact]
+    public void Nobody_ignores_a_limit_that_is_not_there()
+    {
+        var s = Session(new(null, Free: true));
+        Play(s, 115, 21);
+        Assert.False(s.State.Ignored);
+        s = Session(new(40));
+        _amd.Now = _amd.Now with { Cap = new(true, 1000) }; // another program
+        Play(s, 115, 31);
+        Assert.Equal((false, false), (s.State.Ours, s.State.Ignored));
+    }
 }

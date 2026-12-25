@@ -22,7 +22,8 @@ public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState?
 /// <param name="Message">Last thing worth telling the player, or empty.</param>
 /// <param name="Paused">The game draws nothing, so there is no telling how it runs now.</param>
 /// <param name="Ours">The limit there is comes from the plan. If not, what the player chose here is not being done.</param>
-public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true, bool Paused = false)
+/// <param name="Ignored">The driver has our limit, and the game goes well over it all the same.</param>
+public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true, bool Paused = false, bool Ignored = false)
 {
     /// <summary>The most that the driver admits. It is how it is left without a limit, so it is not one.</summary>
     public const int NoCap = 1000;
@@ -57,6 +58,7 @@ public sealed class GameSession
     private bool _begun, _back, _ended; // what the plan says nothing about has yet to go back
     private int _coming; // windows left in which the player has just come to the game
     private bool _insisted; // since they came
+    private int _over; // windows in a row well over our limit
     private int? _quiet; // looks since the last frame, once there has been one
     private GamePlan? _given; // the one whose limit was of another program when a new one was asked for
 
@@ -95,6 +97,7 @@ public sealed class GameSession
             if (!same || _limiter == Limiter.Nobody) _limiter = (back || !limit && plan.Target is null) && (theirs || given) ? Limiter.Another : Limiter.Us;
             (_plan, _still, _message, _failed) = (plan, plan, "", null);
             _windows.Clear();
+            _over = 0;
             Coming(); // the panel is in front, or the game has just been opened
             _back |= back;
             Apply(plan.Driver ?? new(), _back);
@@ -140,7 +143,9 @@ public sealed class GameSession
             {
                 _message = move.Reason;
                 Apply(new());
+                _over = 0; // it was measured with the limit before
             }
+            else _over = _limiter == Limiter.Us && _keeper.Cap is { } cap && stats.AvgFps > cap * WellOver ? _over + 1 : 0;
             Tell(stats);
         }
     }
@@ -167,6 +172,10 @@ public sealed class GameSession
             Tell(FrameStats.Empty);
         }
     }
+    // A limit is never exact, and it may take a moment to be noticed: one window over it is nothing.
+    private const double WellOver = 1.15;
+    private const int WindowsToTell = 2;
+
     private const int LooksToPause = 3;
     private bool Paused => _quiet >= LooksToPause;
 
@@ -317,7 +326,7 @@ public sealed class GameSession
             Limiter.Nobody => _failed!,
             _ => "",
         };
-        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused);
+        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell);
         Changed?.Invoke(State);
 
         int? Theirs()

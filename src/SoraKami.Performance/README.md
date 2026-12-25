@@ -8,3 +8,7 @@ Turns frames into decisions: how the game runs, what limits it, which cap it can
   - `Trial` compares how the game ran before a change and after, minute by minute: it is sure of a difference when it is larger than those from one minute to the next, and until then it says that it may be chance.
 - **Knows:** Games.
 - **Must not:** call Windows directly, or know about trophies or how a mod gets into a game. What a mod needs of its game comes in the game folder.
+
+## The limit of the driver does not hold every game
+
+Measured apart with PresentMon on a ROG Xbox Ally X, with v0.2.1, in the menus: Dead Cells ran at 104–119 FPS with a limit of 40, and Stellar Blade at 35–46 with 30, borderless, or 29–36 in exclusive full screen. **Why is not known.** Dead Cells presented as `Composed: Copy with GPU GDI`, and Lossless Scaling was open; nobody has tried without either. Until then `GameSession` only notices it: two windows in a row more than 15 % over the limit are a game that ignores it.

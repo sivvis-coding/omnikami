@@ -44,6 +44,8 @@ public sealed class DemoHandheld : IHandheld
     public Permission Allowed { get; set; } = Windows.Permission.Granted;
     /// <summary>FPS that the pretend game can reach.</summary>
     public double Capable { get; set; } = 48;
+    /// <summary>The pretend game does not do as the limit of the driver says.</summary>
+    public bool Deaf { get; set; }
     /// <summary>It plays by itself, a second each second. If not, only what <see cref="Play"/> gives counts, however slow the machine is.</summary>
     public bool ByItself { get; init; }
     public bool OnBattery { get; set; }
@@ -129,7 +131,7 @@ public sealed class DemoHandheld : IHandheld
     {
         for (double t = 0; t < seconds;)
         {
-            double work = 1000 / Capable, ms = Amd.State.Cap is { On: true } cap ? Math.Max(work, 1000.0 / cap.Value) : work;
+            double work = 1000 / Capable, ms = !Deaf && Amd.State.Cap is { On: true } cap ? Math.Max(work, 1000.0 / cap.Value) : work;
             t += ms / 1000;
             yield return new("demo", 1, ms, work * .4, work * .98, false);
         }
