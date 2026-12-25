@@ -28,6 +28,16 @@
       </Button>
     </Grid>
     <TextBlock Text="{Binding ModeText}" />
+    <Button Classes="fill" Content="Reiniciar el juego" Command="{Binding AskRestartCommand}" IsVisible="{Binding OffersRestart}" />
+    <Border Classes="card notice" IsVisible="{Binding AsksRestart}">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Cierro el juego, lo cambio y lo abro otra vez. ¿Has guardado la partida? Lo que no, se pierde." />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <Button Classes="fill" Content="Ahora no" Command="{Binding LeaveRestartCommand}" />
+          <Button Grid.Column="1" Classes="main fill" Content="Sí, reiniciar" Command="{Binding RestartCommand}" />
+        </Grid>
+      </StackPanel>
+    </Border>
     <Button Classes="fill" Content="{Binding BetterMod}" Command="{Binding SeeModCommand}" IsVisible="{Binding BetterMod, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <WrapPanel ItemSpacing="12" LineSpacing="12">
       <Button Content="Más opciones" Classes.chosen="{Binding More}" Command="{Binding ToggleMoreCommand}" />

@@ -52,6 +52,8 @@ public interface IHandheld : IDisposable
     void PlayOnSteam(int appId);
     /// <summary>Opens a game that is not of Steam.</summary>
     void Play(string exe);
+    /// <inheritdoc cref="GameWatcher.Close"/>
+    bool Close(int process);
     Updater Updates { get; }
     /// <summary>Has a new version take the place of this one, which must end now.</summary>
     /// <param name="fresh">What <see cref="Updater.Prepare"/> gives.</param>
@@ -150,6 +152,7 @@ public sealed class WindowsHandheld : IHandheld
     public void PlayOnSteam(int appId) => Open($"steam://rungameid/{appId}");
     // Many games look for their files in the folder that they are opened from.
     public void Play(string exe) => Open(exe, Path.GetDirectoryName(exe));
+    public bool Close(int process) => GameWatcher.Close(process);
     private static void Open(string what, string? from = null) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(what) { UseShellExecute = true, WorkingDirectory = from ?? "" })?.Dispose();
 

@@ -114,6 +114,9 @@ public sealed class DemoHandheld : IHandheld
     public void PlayOnSteam(int appId) => Opened.Add($"steam {appId}");
     public Action<string> Plays { get; set; } = _ => { };
     public void Play(string exe) { Plays(exe); Opened.Add(exe); }
+    /// <summary>What a game does when it is asked to close. By itself, it does.</summary>
+    public Func<int, bool>? Closes { get; set; }
+    public bool Close(int process) => Closes?.Invoke(process) ?? Running.RemoveAll(p => p.Id == process) > 0;
     /// <summary>Windows does not let it be turned off.</summary>
     public bool Stuck { get; set; }
     private bool _starts;

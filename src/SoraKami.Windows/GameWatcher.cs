@@ -45,6 +45,14 @@ public static unsafe partial class GameWatcher
     public static string FileName(string path) => System.IO.Path.GetFileName(Slashes(path));
     private static string Slashes(string path) => path.Replace('\\', '/');
 
+    /// <summary>Asks it to close, as the X of its window does. It is never forced to: it may be saving, or want to ask something.</summary>
+    /// <returns>False if it cannot even be asked.</returns>
+    public static bool Close(int process)
+    {
+        try { using var p = Process.GetProcessById(process); return p.CloseMainWindow(); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
     /// <summary>Everything running that has a path we may read. System programs are left out by Windows itself.</summary>
     public static IReadOnlyList<Program> Programs()
     {

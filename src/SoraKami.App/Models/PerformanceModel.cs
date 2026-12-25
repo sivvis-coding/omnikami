@@ -242,6 +242,7 @@ public sealed partial class PerformanceModel : ObservableObject
         NothingToAdvise = Advice.Count == 0;
         ShowKnobs(now);
         ShowMode(now);
+        if (!CanRestart) AsksRestart = false;
         // In the panel, what changes the game has no button of its own.
         bool useful = Advice.Count(a => a.Advice is { Set: not null } or { Driver: not null }) > 1 || Session is not null && Advice.Any(a => a.Advice.Set is not null);
         _all = useful && Proposal.All(Advice.Select(a => a.Advice), Symptom, now) is { } what ? (what, now) : null;
@@ -257,6 +258,20 @@ public sealed partial class PerformanceModel : ObservableObject
     /// <summary>A mod that would do it better, if there is one.</summary>
     [ObservableProperty] public partial string? BetterMod { get; private set; }
     [RelayCommand] private void SeeMod() => _showMods();
+
+    /// <summary>Something is waiting for the game to be closed.</summary>
+    public bool CanRestart => Session is not null && !_hub.Restarting && _hub.Saved(_game.Profile.Id) is { Later: not null } or { Restore: true };
+    public bool OffersRestart => CanRestart && !AsksRestart;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OffersRestart))] public partial bool AsksRestart { get; private set; }
+    [RelayCommand] private void AskRestart() => AsksRestart = true;
+    [RelayCommand] private void LeaveRestart() => AsksRestart = false;
+    [RelayCommand]
+    private void Restart()
+    {
+        AsksRestart = false;
+        _say(_hub.Restart(_game));
+        OnPropertyChanged(string.Empty);
+    }
 
     public bool More { get => _hub.MoreOptions; private set { _hub.MoreOptions = value; OnPropertyChanged(); } }
     [RelayCommand] private void ToggleMore() => More = !More;
