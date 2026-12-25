@@ -252,6 +252,23 @@ public class VoiceTests
         Assert.IsType<ReportsModel>(s.Main.Screen);
     }
 
+    [AvaloniaFact]
+    public void What_was_noted_waits_while_the_game_is_only_opened_again()
+    {
+        using var s = new Stage().Show();
+        s.StartGame("Full");
+        int wanted = 0;
+        s.Main.Wanted += () => wanted++;
+        s.Hub.Note("Se ha cerrado solo.", []);
+        s.Hub.Restart(s.Hub.Active!);
+        s.CloseGame();
+        Assert.Equal((0, true), (wanted, s.Main.Screen is GameModel));
+        for (int i = 0; i < 5; i++) s.Hub.Tick();
+        s.StartGame("Full");
+        s.CloseGame(); // now it is the end
+        Assert.Equal((1, true), (wanted, s.Main.Screen is ReportsModel));
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

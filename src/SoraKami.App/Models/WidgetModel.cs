@@ -35,6 +35,8 @@ public sealed partial class WidgetModel : ObservableObject
         hub.Live += s => onScreen(() => Game?.Performance.Show(s));
         hub.PlanChanged += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Performance.CatchUp(); });
         hub.Marked += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Trophies.CatchUp(); });
+        // Over a game that asks before it closes, nobody sees the whole window, where this is said too.
+        hub.Message += m => onScreen(() => { if (Shown && hub.Restarting) Toast = m; });
         hub.ActiveChanged += () => onScreen(() =>
         {
             if (!Shown) return;

@@ -189,7 +189,7 @@ public sealed partial class MainModel : ObservableObject
     {
         _played |= _hub.Active is not null;
         // What was noted while playing is looked at now, when there is time for it.
-        if (_hub.Active is null && _noted)
+        if (_hub.Active is null && _noted && !_hub.Restarting) // that one comes back
         {
             ToReports();
             _noted = _played = false;

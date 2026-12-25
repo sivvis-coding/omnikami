@@ -130,7 +130,13 @@ public class CallTests
         var panel = (WidgetWindow)s.Window!;
         panel.Leave();
         int opened = 0;
-        void Call(bool playing) { panel.Call(CallFor.Open, whole, playing, () => { opened++; whole.Show(); whole.Activate(); }); s.Settle(); }
+        // It says which one has come, so that a call that only puts something away is not taken for one that has failed.
+        void Call(bool playing)
+        {
+            var brought = panel.Call(CallFor.Open, whole, playing, () => { opened++; whole.Show(); whole.Activate(); });
+            s.Settle();
+            Assert.Equal(whole.IsVisible ? whole : panel.IsVisible ? panel : null, brought);
+        }
 
         whole.Activate();
         s.Settle();
@@ -144,6 +150,13 @@ public class CallTests
         Assert.Equal((true, false, 1), (whole.IsVisible, panel.IsVisible, opened));
         Call(playing: false);
         Assert.Equal((false, false, 1), (whole.IsVisible, panel.IsVisible, opened));
+
+        // With the window left behind the game, putting the panel away does not bring it.
+        whole.Show();
+        panel.Toggle();
+        s.Settle();
+        Assert.Null(panel.Call(CallFor.Open, whole, playing: true, () => opened++));
+        Assert.Equal((true, false, 1), (whole.IsVisible, panel.IsVisible, opened));
     }
 
     [AvaloniaTheory, InlineData(true), InlineData(false)]

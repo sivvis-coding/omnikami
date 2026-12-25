@@ -54,6 +54,24 @@ public class GameSessionTests : InFolder
         Assert.False(Guard().Changed);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_limit_that_another_program_has_just_put_back_is_not_taken_for_a_choice_when_something_else_changes(bool plugged)
+    {
+        var was = _amd.Now.Cap;
+        var s = Session(new(40));
+        Play(s, 40, 20);
+        if (!plugged)
+        {
+            s.Away();
+            s.Here();
+        }
+        _amd.Now = _amd.Now with { Cap = was };
+        if (plugged) s.Turn(new(40), null); else s.SetPlan(new(40, Saving: true), limit: false);
+        Assert.Equal((true, new Setting(true, 40)), (s.Limits, _amd.Now.Cap!.Value));
+    }
+
     private static readonly GamePlan Sharp = new(60, Driver: new(Ris: new(true, 50)));
 
     [Fact]

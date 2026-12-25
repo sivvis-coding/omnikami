@@ -16,6 +16,7 @@ A modular monolith in C# / .NET 10: one Windows app, separate modules, games as 
 | `src/SoraKami.Windows` | PresentMon, AMD driver, Steam, gamepad |
 | `src/SoraKami.App` | Screens. The only place where modules meet |
 | `tools/SoraKami.Cli` | `sorakami` command |
+| `widget/` | The button of Game Bar that opens the panel. Built apart, by `widget.yml` |
 
 Each module has a short `README.md` with what it offers and what it must not do. Read it before changing the module.
 

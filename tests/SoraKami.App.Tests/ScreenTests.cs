@@ -559,6 +559,22 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public void The_panel_too_says_that_the_game_does_not_close()
+    {
+        using var s = new Stage([Pretty]);
+        s.Handheld.Closes = _ => true; // it has been asked to, and asks the player whether to save
+        s.StartGame("Full");
+        s.ShowWidget();
+        s.Hub.Tell("Otra cosa.");
+        s.Settle();
+        Assert.Equal("", s.Widget.Toast);
+        s.Hub.Restart(s.Hub.Active!);
+        s.Hub.Tell("No se deja.");
+        s.Settle();
+        Assert.Equal("No se deja.", s.Widget.Toast);
+    }
+
+    [AvaloniaFact]
     public void Without_knowing_its_graphics_there_is_nothing_to_move()
     {
         using var s = new Stage().Show();

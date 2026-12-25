@@ -272,7 +272,7 @@ public sealed class GameHub : IDisposable
     public bool StartedInXboxMode
     {
         get => File.Exists(XboxStartPath);
-        set { if (value) SafeFile.Write(XboxStartPath, true); else File.Delete(XboxStartPath); }
+        set { if (value) SafeFile.Write(XboxStartPath, true); else if (File.Exists(XboxStartPath)) File.Delete(XboxStartPath); } // before the first start its folder may not be there
     }
 
     /// <summary>Null while that game is closed.</summary>
@@ -617,7 +617,8 @@ public sealed class GameHub : IDisposable
 
     private void KeepEnough()
     {
-        if (Session?.Enough is var (fps, watts) && _running is { Game.Profile.Id: var id }) Save(id, Saved(id) with { Enough = new(fps, watts) });
+        try { if (Session?.Enough is var (fps, watts) && _running is { Game.Profile.Id: var id }) Save(id, Saved(id) with { Enough = new(fps, watts) }); }
+        catch (Exception e) when (Trouble.Expected(e)) { } // it will be looked for again
     }
 
     private void LookForGames()
@@ -685,6 +686,8 @@ public sealed class GameHub : IDisposable
             if (Session != session) return;
             _measuring?.Dispose();
             _measuring = null;
+            KeepEnough();
+            session.Unmeasured();
             _measureFailures++;
             if (why is not null) told += _measureFailures < 3 ? " Lo intento otra vez." : " Para volver a intentarlo, cierra el juego y ábrelo otra vez.";
             _notMeasuring = told;
@@ -695,14 +698,13 @@ public sealed class GameHub : IDisposable
 
     private void Stop()
     {
-        try { KeepEnough(); }
-        catch (Exception e) when (Trouble.Expected(e)) { } // it will be looked for again
+        KeepEnough();
         _measuring?.Dispose();
         _measuring = null;
         MeasuringIsBack(); // or there is nothing to measure
         string? failed = null;
         try { Session?.End(); }
-        catch (Exception e) when (Trouble.Expected(e)) { failed = $"{(Handheld.Driver?.Changed == true ? "No he podido dejar el driver como estaba" : "No he podido guardar cómo ha ido")}. {Trouble.Text(e)}"; }
+        catch (Exception e) when (Trouble.Expected(e)) { failed = $"{(Handheld.Driver?.Changed == true ? "No he podido dejar el driver como estaba" : Handheld.Power?.Changed == true ? "No he podido devolver los vatios. Elige otra vez tu modo en Armoury Crate" : "No he podido guardar cómo ha ido")}. {Trouble.Text(e)}"; }
         (_running, Session, _waiting) = (null, null, true);
         if (failed is not null) Message?.Invoke(failed); // it is not only of that game
     }

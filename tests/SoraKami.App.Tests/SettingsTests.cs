@@ -107,16 +107,32 @@ public class SettingsTests
         s.Toggle();
         Assert.False(widget.IsVisible);
         int asked = 0;
-        nint Game() { asked++; return 0; }
+        nint Game() { asked++; return 5; }
         widget.Bring(Game);
         s.Settle();
         widget.Bring(Game); // it opens, and never puts it away
         s.Settle();
-        Assert.Equal((true, false, 0), (widget.IsVisible, s.Widget.Hearing, asked));
+        Assert.Equal((true, false), (widget.IsVisible, s.Widget.Hearing));
+        s.GivenBack.Clear();
         s.Press(Pad.B);
-        Assert.Equal((false, 1), (widget.IsVisible, asked)); // the game is looked for at the end
+        Assert.Equal((false, true, (nint)5), (widget.IsVisible, asked > 0, Assert.Single(s.GivenBack))); // the game, and not Game Bar
+        asked = 0;
         widget.Toggle();
         widget.Leave();
-        Assert.Equal(1, asked); // that time it was the one in front
+        Assert.Equal((0, (nint)1), (asked, s.GivenBack[^1])); // that time it was the one in front
+    }
+
+    [AvaloniaFact]
+    public void From_Game_Bar_it_is_the_game_that_is_looked_at_to_tell_whether_it_has_put_itself_away()
+    {
+        using var s = new Stage { Exclusive = true };
+        s.StartGame("Full");
+        s.ShowWidget();
+        var widget = (WidgetWindow)s.Window!;
+        s.Toggle();
+        s.Game5 = true; // only that window puts itself away, and Game Bar is the one in front
+        widget.Bring(() => 5);
+        s.Until(() => s.Widget.Toast.Length > 0);
+        Assert.StartsWith("El juego se ha minimizado", s.Widget.Toast);
     }
 }

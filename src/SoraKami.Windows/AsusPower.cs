@@ -42,9 +42,9 @@ public sealed unsafe partial class AsusPower : IPower, IDisposable
     public int Least => 7;
 
     // Those of Armoury Crate without the charger. With it Turbo gives more, but here they are only ever taken away.
-    public int WattsOf(int mode) => mode switch { 1 => 25, 2 => 13, _ => 17 };
+    public int? WattsOf(int mode) => mode switch { 0 => 17, 1 => 25, 2 => 13, _ => null };
 
-    public int? Mode() => Ask(Read, ModeDevice, 0) is { } said && (said & Present) != 0 && (said & 0xFFFF) is <= 2 and var mode ? (int)mode : null;
+    public int? Mode() => Ask(Read, ModeDevice, 0) is { } said && (said & Present) != 0 ? (int)(said & 0xFFFF) : null;
 
     public void Write(int watts)
     {

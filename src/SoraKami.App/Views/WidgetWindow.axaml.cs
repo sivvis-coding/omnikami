@@ -39,7 +39,8 @@ public partial class WidgetWindow : PadWindow
     protected override void Talk() => Model?.NoteCommand.Execute(null);
 
     /// <summary>What the buttons do: the panel over a game, the whole window without one, and away with whichever is there. Never one over the other.</summary>
-    public void Call(CallFor what, Window whole, bool playing, Action openWhole)
+    /// <returns>The one that has been brought, or null if it was to put it away.</returns>
+    public Window? Call(CallFor what, Window whole, bool playing, Action openWhole)
     {
         bool onWhole = !IsVisible && whole is { IsVisible: true, IsActive: true };
         if (what == CallFor.Talk)
@@ -48,10 +49,12 @@ public partial class WidgetWindow : PadWindow
             if (!IsVisible) Come(); else if (!IsActive) TakeControls();
             if (onWhole && !playing) _next = openWhole; // back to where they were
             Model?.TalkNow();
+            return this;
         }
-        else if (onWhole) whole.Hide();
-        else if (IsVisible || playing) Toggle();
-        else openWhole();
+        if (onWhole) { whole.Hide(); return null; }
+        if (IsVisible || playing) { Toggle(); return IsVisible ? this : null; }
+        openWhole();
+        return whole;
     }
 
     public void Toggle()
@@ -88,7 +91,7 @@ public partial class WidgetWindow : PadWindow
         Show();
         TakeControls();
         int mine = ++_times;
-        if (!already) DispatcherTimer.RunOnce(() => { if (IsVisible && mine == _times && IsPutAway(_game)) Model?.PutAway(); }, Fold);
+        if (!already) DispatcherTimer.RunOnce(() => { if (IsVisible && mine == _times && IsPutAway(_ask?.Invoke() ?? _game)) Model?.PutAway(); }, Fold);
     }
 
     private void TakeControls()
