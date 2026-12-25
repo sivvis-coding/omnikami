@@ -4,7 +4,7 @@
          xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
          IgnorableNamespaces="uap uap3">
   <!-- That number is what Windows asks of a package without a signature, so that it can never pass for one that has it. -->
-  <Identity Name="SoraKami.Widget" Publisher="CN=SoraKami, OID.2.25.311729368913984317654407730594956997722=1" Version="0.3.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="SoraKami.Widget" Publisher="CN=SoraKami, OID.2.25.311729368913984317654407730594956997722=1" Version="0.4.0.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>SoraKami</DisplayName>
     <PublisherDisplayName>SoraKami</PublisherDisplayName>
