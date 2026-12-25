@@ -1,7 +1,6 @@
 name: build
 on:
   push:
-    branches-ignore: [gamebar]
   pull_request:
 permissions:
   contents: read

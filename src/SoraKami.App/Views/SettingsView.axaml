@@ -25,6 +25,7 @@
             <Button Content="{Binding CallText}" Classes.chosen="{Binding LearnsOpen}" Command="{Binding ChangeCallCommand}" CommandParameter="{x:Static w:CallFor.Open}" />
             <Button Content="{Binding TalkText}" Classes.chosen="{Binding LearnsTalk}" Command="{Binding ChangeCallCommand}" CommandParameter="{x:Static w:CallFor.Talk}" />
             <Button Content="Quitar el botón de hablar" Command="{Binding ForgetTalkCommand}" IsVisible="{Binding CanForgetTalk}" />
+            <Button Content="{Binding GameBarText}" Classes.chosen="{Binding FromGameBar}" Command="{Binding ToggleGameBarCommand}" />
           </WrapPanel>
           <StackPanel Spacing="12" IsVisible="{Binding CallsXboxToo}">
             <TextBlock Text="En el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo." />

@@ -148,6 +148,13 @@ public static unsafe partial class FrontWindow
 
     public static void GiveBack(nint window) { if (window != 0) SetForegroundWindow(window); }
 
+    /// <summary>The window of a program, or 0.</summary>
+    public static nint Of(int process)
+    {
+        try { using var p = System.Diagnostics.Process.GetProcessById(process); return p.MainWindowHandle; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return 0; } // it has ended
+    }
+
     /// <summary>Gives the title bar the colour of what is under it, and that of the text to its letters.</summary>
     /// <param name="ground">0xRRGGBB, as the other.</param>
     public static void PaintTitle(nint window, uint ground, uint letters)

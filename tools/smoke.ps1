@@ -18,7 +18,7 @@ function WaitWindow($p) {
     throw 'No window after 30 seconds.'
 }
 
-$first = $null; $hidden = $null; $next = $null; $before = $null; $after = $null; $asked = $null; $demo = $null; $second = $null; $warned = $null
+$first = $null; $hidden = $null; $next = $null; $before = $null; $after = $null; $asked = $null; $demo = $null; $second = $null; $warned = $null; $wrong = $null
 $place = Join-Path ([IO.Path]::GetTempPath()) "sorakami smoke $PID"
 $fake = Join-Path (Split-Path $Exe) 'dxgi.dll' # what a mod would leave there
 try {
@@ -38,6 +38,12 @@ try {
     $asked = Open '--starts' # what the version before asks of a new one
     if (-not $asked.WaitForExit(60000) -or $asked.ExitCode -ne 0) { throw 'It does not say that it starts.' }
 
+    # Any page can write a link. Alone, a wrong one would stay open.
+    foreach ($link in 'sorakami:settings', 'sorakami:panel --demo') {
+        $wrong = Open $link
+        if (-not $wrong.WaitForExit(20000) -or $wrong.ExitCode -ne 0) { throw "It pays attention to $link." }
+    }
+
     $first = Open
     WaitWindow $first
     $second = Open
@@ -52,6 +58,10 @@ try {
     $hidden.Refresh()
     if ($hidden.HasExited) { throw "In the background it ends by itself with code $($hidden.ExitCode)." }
     if ($hidden.MainWindowHandle -ne 0) { throw 'In the background it shows a window.' }
+    $second = Open 'sorakami:panel'
+    if (-not $second.WaitForExit(10000) -or $second.ExitCode -ne 0) { throw 'The copy that the link opens stays open.' }
+    Start-Sleep -Seconds 3
+    if ($hidden.HasExited) { throw 'It ends when the link asks for the panel.' }
     $second = Open
     if (-not $second.WaitForExit(10000)) { throw 'A second copy stays open beside the one in the background.' }
     WaitWindow $hidden
@@ -80,6 +90,6 @@ try {
     'It opens, waits out of sight, closes, keeps to one copy and does not let others in.'
 }
 finally {
-    foreach ($p in $warned, $demo, $second, $asked, $next, $before, $after, $hidden, $first) { if ($p -and -not $p.HasExited) { $p.Kill() } }
+    foreach ($p in $warned, $wrong, $demo, $second, $asked, $next, $before, $after, $hidden, $first) { if ($p -and -not $p.HasExited) { $p.Kill() } }
     Remove-Item $fake -ErrorAction SilentlyContinue
 }

@@ -2,14 +2,13 @@
 name: widget
 on:
   push:
-    branches: [gamebar]
+    paths: [widget/**, tools/try-widget.ps1, .github/workflows/widget.yml]
 permissions:
   contents: read
 jobs:
   widget:
     runs-on: windows-2025-vs2026
     timeout-minutes: 30
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:

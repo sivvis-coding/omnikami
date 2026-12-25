@@ -117,6 +117,7 @@ public sealed class DemoHandheld : IHandheld
     public bool OpensWithWindows() => _starts;
     public Task OpenWithWindows(bool on) { _starts = on || Stuck; return Task.CompletedTask; }
     public void ShowStartupList() => Opened.Add("startup list");
+    public bool OpensFromGameBar { get; set; }
     public bool InXboxMode { get; set; }
     public bool HasXboxMode { get; set; }
     /// <summary>Nothing newer, and nothing to change.</summary>

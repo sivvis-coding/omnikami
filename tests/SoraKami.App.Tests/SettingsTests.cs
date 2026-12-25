@@ -84,4 +84,39 @@ public class SettingsTests
         s.Press(Pad.B);
         Assert.Same(s.Main.Library, s.Main.Screen);
     }
+
+    [AvaloniaFact]
+    public void Game_Bar_can_open_the_panel_only_if_the_player_wants()
+    {
+        using var s = new Stage().Show();
+        var settings = s.Main.Settings;
+        Assert.Equal("Abrirme desde Game Bar: no", settings.GameBarText);
+        settings.ToggleGameBarCommand.Execute(null);
+        Assert.Equal((true, "Abrirme desde Game Bar: sí"), (s.Handheld.OpensFromGameBar, settings.GameBarText));
+        settings.ToggleGameBarCommand.Execute(null);
+        Assert.Equal((false, "Abrirme desde Game Bar: no"), (s.Handheld.OpensFromGameBar, settings.GameBarText));
+    }
+
+    [AvaloniaFact]
+    public void From_Game_Bar_the_panel_always_comes_and_does_not_listen()
+    {
+        using var s = new Stage();
+        s.StartGame("Full");
+        s.ShowWidget();
+        var widget = (WidgetWindow)s.Window!;
+        s.Toggle();
+        Assert.False(widget.IsVisible);
+        int asked = 0;
+        nint Game() { asked++; return 0; }
+        widget.Bring(Game);
+        s.Settle();
+        widget.Bring(Game); // it opens, and never puts it away
+        s.Settle();
+        Assert.Equal((true, false, 0), (widget.IsVisible, s.Widget.Hearing, asked));
+        s.Press(Pad.B);
+        Assert.Equal((false, 1), (widget.IsVisible, asked)); // the game is looked for at the end
+        widget.Toggle();
+        widget.Leave();
+        Assert.Equal(1, asked); // that time it was the one in front
+    }
 }

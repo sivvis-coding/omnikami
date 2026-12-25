@@ -7,7 +7,7 @@ using WinRT;
 
 namespace SoraKami.Widget;
 
-/// <summary>Only what is needed to find out whether Game Bar shows it.</summary>
+/// <summary>A button for Game Bar that opens the panel. Everything else is done by SoraKami itself.</summary>
 internal sealed partial class App : Application
 {
     private XboxGameBarWidget? _widget; // Game Bar lets go of the widget if nobody holds this
@@ -32,20 +32,22 @@ internal sealed partial class App : Application
             Window.Current.Content = frame;
             _widget = new XboxGameBarWidget(game, Window.Current.CoreWindow, frame);
             frame.RequestedTheme = _widget.RequestedTheme;
-            Show(frame, "Funciona: Game Bar me enseña.");
+            Show(frame, "Abre SoraKami encima del juego.");
         }
         catch (Exception e) { Show(frame, $"Game Bar me ha abierto, pero no nos entendemos.\n{e.GetType().Name}: {e.Message}"); }
     }
 
+    private const string NotThere = "No he podido abrirlo. Abre SoraKami en el escritorio, entra en «Ajustes» y pon «Abrirme desde Game Bar: sí».";
+
     private void Show(Frame frame, string text)
     {
         var told = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 18 };
-        var button = new Button { Content = "Probar a abrir otra cosa", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = _widget is not null };
+        var button = new Button { Content = "Abrir SoraKami", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = _widget is not null };
         button.Click += async (_, _) =>
         {
             string how;
-            try { how = await _widget!.LaunchUriAsync(new Uri("ms-settings:startupapps")) ? "Windows dice que la ha abierto." : "Windows no me deja abrirla."; }
-            catch (Exception e) { how = $"{e.GetType().Name}: {e.Message}"; }
+            try { how = await _widget!.LaunchUriAsync(new Uri("sorakami:panel")) ? "Abriendo SoraKami…" : NotThere; }
+            catch (Exception e) { how = $"{NotThere}\n{e.GetType().Name}: {e.Message}"; }
             await told.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () => told.Text = how);
         };
         frame.Content = new StackPanel { Padding = new Thickness(20), Spacing = 16, Children = { told, button } };
