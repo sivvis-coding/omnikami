@@ -45,7 +45,17 @@ public sealed class App : Application
             widget.DataContext = new WidgetModel(hub, voice, onScreen, widget.Leave, Open);
             var stop = new CancellationTokenSource();
             var summon = new Summon(() => hub.Calls);
-            summon.Called += what => onScreen(() => widget.Call(what, window, playing: hub.Active is not null, Open));
+            summon.Called += what => onScreen(() =>
+            {
+                widget.Call(what, window, playing: hub.Active is not null, Open);
+                var when = DateTime.Now;
+                DispatcherTimer.RunOnce(() => // Windows takes a moment
+                {
+                    if (widget.IsVisible || window.IsVisible) model.Settings.Came(when, widget.IsActive || window.IsActive); // if not, it was to put it away
+                }, TimeSpan.FromSeconds(1));
+            });
+            // With SoraKami in front they always arrive, so those do not tell anything.
+            summon.Heard += () => { if (!model.Settings.HearsOutside) onScreen(() => { if (!widget.IsActive && !window.IsActive) model.Settings.HearsOutside = true; }); };
             _ = Task.Run(() => hub.Watch(stop.Token));
             model.Settings.Learn = summon.Learn;
             if (OperatingSystem.IsWindows()) summon.Start();

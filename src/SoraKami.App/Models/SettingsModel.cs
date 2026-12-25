@@ -125,6 +125,7 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         try { hub.Calls = calls; Problems = said; }
         catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
         SayCalls();
+        if (HeardText.Length > 0) SayHeard();
     }
 
     [RelayCommand]
@@ -149,11 +150,35 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         bool xbox = hub.Handheld.InXboxMode;
         AloneText = $"Windows ha abierto SoraKami a las {when:HH:mm}{(xbox ? ", en el modo Xbox" : "")}.";
         if (!xbox) return null;
+        SayHeard();
         try { hub.StartedInXboxMode = true; }
         catch (Exception e) when (Trouble.Expected(e)) { } // it only means that the button stays
         SayStart();
         var call = hub.Calls.Open;
         return $"SoraKami está listo. {(call.Key == 0 ? "Mantén" : "Pulsa")} {CallNames.Of(call)} para llamarme.";
+    }
+
+    /// <summary>
+    /// How far a call gets in Xbox mode: whether the buttons arrive, whether they are the ones of the call, and whether Windows lets it
+    /// come to the front. There is nowhere else to see it, and each one has another way out.
+    /// </summary>
+    [ObservableProperty] public partial string HeardText { get; private set; } = "";
+    private (DateTime When, bool Front)? _came;
+    /// <summary>Some button of the gamepad has arrived while something else was in front. Read from another thread.</summary>
+    public bool HearsOutside { get => _hears; set { _hears = value; SayHeard(); } }
+    private volatile bool _hears;
+    /// <param name="front">It is where the player sees it, and has the controls.</param>
+    public void Came(DateTime when, bool front) { _came = (when, front); SayHeard(); }
+    private void SayHeard()
+    {
+        if (!hub.Handheld.InXboxMode) return;
+        HeardText = _came switch
+        {
+            { Front: true } it => $"Me has llamado a las {it.When:HH:mm} y he venido.",
+            { } it => $"Me has llamado a las {it.When:HH:mm}, pero Windows no me ha dejado ponerme delante.",
+            _ when HearsOutside => $"Los botones del mando me llegan, pero aún no me has llamado con {CallNames.Of(hub.Calls.Open)}.",
+            _ => "Con otra cosa delante, aún no me ha llegado ningún botón del mando.",
+        };
     }
 
     public event Action? QuitAsked;
