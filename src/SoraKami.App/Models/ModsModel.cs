@@ -347,13 +347,14 @@ public sealed partial class ModsModel : ObservableObject
             ModCard Now() => Recommended.FirstOrDefault(c => c.Info == mod) ?? first;
             var progress = new Progress<double>(p => { if (Now() is { Doing: not null } now) now.Doing = $"Descargando… {p:0 %}"; });
             card.Doing = "Descargando…";
+            _say($"Descargando {card.Name}…"); // the card may be out of sight
             try
             {
                 var brought = await Task.Run(() => _hub.Handheld.Releases.Bring(mod, ((IProgress<double>)progress).Report));
                 (card = Now()).Brought = brought;
             }
             finally { Now().Doing = null; }
-            if (!card.CanInstall) return null; // it has got into the game by another way
+            if (!card.CanInstall) return $"{card.Name} ya está en el juego."; // it has got there by another way
         }
         var archive = card.Archive ?? card.Brought!.Archive;
         var ask = string.Join(" ", new[] { card.NotFor, card.Brought is { } b ? $"He descargado {card.Name} {b.From}." : null }.OfType<string>()

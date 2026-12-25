@@ -15,6 +15,14 @@ public class SteamLibraryTests : InFolder
     }
 
     [Fact]
+    public void What_the_tool_says_is_kept_whole_and_in_one_line()
+    {
+        Assert.Equal("warning: PresentMon requires elevated privilege in order to query processes that are short-lived.",
+            FrameCapture.Short("warning: PresentMon requires elevated privilege in order to query processes that are\r\n         short-lived.\r\n"));
+        Assert.Equal(301, FrameCapture.Short(new('x', 900)).Length);
+    }
+
+    [Fact]
     public void Finds_games_on_every_disk()
     {
         string steam = Path.Combine(_root, "Steam"), second = Path.Combine(_root, "Games D");
@@ -133,7 +141,7 @@ public class FrameCaptureTests : InFolder
     public void The_tool_that_comes_inside_can_be_started_and_stopped()
     {
         if (!OperatingSystem.IsWindows()) return;
-        using var c = FrameCapture.Start(Environment.ProcessId, _root, _ => { }, _ => { });
+        using var c = FrameCapture.Start(Environment.ProcessId, _root, _ => { }, (_, _) => { });
         Thread.Sleep(500);
     }
 

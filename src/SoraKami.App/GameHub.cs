@@ -100,6 +100,8 @@ public sealed class GameHub : IDisposable
     /// <summary>What is agreed on for the game with this id is another thing now, whoever has changed it. The app and the widget may both be showing it. Raised from any thread.</summary>
     public event Action<string>? PlanChanged;
     public event Action<string>? Message;
+    /// <summary>What this message said is no longer so. Raised from any thread.</summary>
+    public event Action<string>? Over;
     public void Tell(string message) => Message?.Invoke(message);
     private int _changing;
     /// <summary>The files of a game are being put or taken out, whatever the screen shows now.</summary>
@@ -126,6 +128,11 @@ public sealed class GameHub : IDisposable
     {
         _told.Enqueue($"{DateTime.Now:H:mm} {message.ReplaceLineEndings(" ")}");
         while (_told.Count > 6) _told.TryDequeue(out _);
+    }
+    /// <summary>What only helps whoever mends it goes with what is noted, and not on the screen. Once, however many times it happens.</summary>
+    private void RememberWhy(string detail)
+    {
+        if (!_told.Any(t => t.EndsWith(detail, StringComparison.Ordinal))) Remember($"Detalle técnico: {detail}");
     }
 
     public GameHub(IHandheld handheld, IEnumerable<GameFolder>? builtIn = null)
@@ -654,16 +661,24 @@ public sealed class GameHub : IDisposable
     private void StartMeasuring()
     {
         if (Session is not { } session || _running is not { } running || _measuring is not null || Handheld.Permission() != Permission.Granted) return;
-        try { _measuring = Handheld.Measure(running.ProcessId, session.Add, why => MeasuringStopped(session, why)); }
+        try { _measuring = Handheld.Measure(running.ProcessId, Measured, (told, why) => MeasuringStopped(session, told, why)); }
         catch (Exception e) when (Trouble.Expected(e))
         {
             _measureFailures++;
-            Message?.Invoke($"No puedo medir. {Trouble.Text(e)}");
+            Message?.Invoke(_notMeasuring = $"No puedo medir. {Trouble.Text(e)}");
+        }
+        void Measured(Frame frame)
+        {
+            if (_notMeasuring is not null) MeasuringIsBack();
+            session.Add(frame);
         }
     }
 
+    private volatile string? _notMeasuring; // what the player has been told about it, while it is so
+    private void MeasuringIsBack() { if (Interlocked.Exchange(ref _notMeasuring, null) is { } told) Over?.Invoke(told); }
+
     // Comes from the thread that measures. The next tick tries again, a few times.
-    private void MeasuringStopped(GameSession session, string why)
+    private void MeasuringStopped(GameSession session, string told, string? why)
     {
         lock (_lock)
         {
@@ -671,8 +686,11 @@ public sealed class GameHub : IDisposable
             _measuring?.Dispose();
             _measuring = null;
             _measureFailures++;
+            if (why is not null) told += _measureFailures < 3 ? " Lo intento otra vez." : " Para volver a intentarlo, cierra el juego y ábrelo otra vez.";
+            _notMeasuring = told;
         }
-        Message?.Invoke(why);
+        if (why is not null) RememberWhy(why);
+        Message?.Invoke(told);
     }
 
     private void Stop()
@@ -681,9 +699,12 @@ public sealed class GameHub : IDisposable
         catch (Exception e) when (Trouble.Expected(e)) { } // it will be looked for again
         _measuring?.Dispose();
         _measuring = null;
+        MeasuringIsBack(); // or there is nothing to measure
+        string? failed = null;
         try { Session?.End(); }
-        catch (Exception e) when (Trouble.Expected(e)) { Message?.Invoke($"{(Handheld.Driver?.Changed == true ? "No he podido dejar el driver como estaba" : "No he podido guardar cómo ha ido")}. {Trouble.Text(e)}"); }
+        catch (Exception e) when (Trouble.Expected(e)) { failed = $"{(Handheld.Driver?.Changed == true ? "No he podido dejar el driver como estaba" : "No he podido guardar cómo ha ido")}. {Trouble.Text(e)}"; }
         (_running, Session, _waiting) = (null, null, true);
+        if (failed is not null) Message?.Invoke(failed); // it is not only of that game
     }
 
     private void TryRestoreDriver()

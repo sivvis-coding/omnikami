@@ -316,11 +316,13 @@ public sealed class DemoHandheld : IHandheld
     /// <summary>The program that was measured last.</summary>
     public int Measured { get; private set; }
     /// <summary>Call it to pretend that measuring has failed.</summary>
-    public Action<string> BreakMeasuring { get; private set; } = _ => { };
-    public IDisposable Measure(int process, Action<Frame> frame, Action<string> stopped)
+    public Action<string, string?> BreakMeasuring { get; private set; } = (_, _) => { };
+    /// <summary>Call it to pretend that the game has drawn something.</summary>
+    public Action<Frame> Draw { get; private set; } = _ => { };
+    public IDisposable Measure(int process, Action<Frame> frame, Action<string, string?> stopped)
     {
         TimesMeasured++;
-        (Measured, BreakMeasuring) = (process, stopped);
+        (Measured, BreakMeasuring, Draw) = (process, stopped, frame);
         return new Timer(_ => { foreach (var f in Play(1)) frame(f); }, null, ByItself ? 1000 : Timeout.Infinite, 1000);
     }
 
