@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:SoraKami.App.Views" x:Class="SoraKami.App.Views.NoticeWindow" x:CompileBindings="True"
+        Title="SoraKami" SizeToContent="Height" Width="440" WindowDecorations="None" Topmost="True" ShowInTaskbar="False" ShowActivated="False" CanResize="False"
+        Focusable="False" WindowStartupLocation="Manual">
+  <Border BorderBrush="{DynamicResource Main}" BorderThickness="4,1,1,1" Padding="18,12">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+      <v:Logo Width="64" Height="52" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Name="Words" Classes="title" VerticalAlignment="Center" />
+    </Grid>
+  </Border>
+</Window>

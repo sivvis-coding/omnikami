@@ -62,6 +62,11 @@ public class CallTests
         Ask(s)()!(new(0x0030), Chosen.Fine);
         s.Settle();
         Assert.Contains("en el modo Xbox, Vista + Menú también hace de botón Xbox", settings.Problems);
+        s.Shot("call-xbox");
+        Assert.True(settings.CallsXboxToo);
+        s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Cambiar a Menú + LB").Focus();
+        s.Press(Pad.A);
+        Assert.Equal((false, "Llamarme jugando: Menú + LB", "Guardado: mantén Menú + LB y vendré."), (settings.CallsXboxToo, settings.CallText, settings.Problems));
     }
 
     [AvaloniaFact]

@@ -258,6 +258,14 @@ public sealed class GameHub : IDisposable
     }
     private Calls? _calls;
 
+    private string XboxStartPath => Path.Combine(Handheld.DataFolder, "started-in-xbox-mode");
+    /// <summary>Windows has opened it in Xbox mode since the player asked for it. Whether it is on that list cannot be asked, but this is better: it has worked.</summary>
+    public bool StartedInXboxMode
+    {
+        get => File.Exists(XboxStartPath);
+        set { if (value) SafeFile.Write(XboxStartPath, true); else File.Delete(XboxStartPath); }
+    }
+
     /// <summary>Null while that game is closed.</summary>
     public GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
 

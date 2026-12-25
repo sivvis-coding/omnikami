@@ -47,7 +47,8 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
     private bool? _starts;
     public string StartText => $"Arrancar con Windows: {(Starts ? "sí" : "no")}";
     /// <summary>There is something else to do, and only the player can.</summary>
-    public bool StartsLate => Starts && hub.Handheld.HasXboxMode;
+    public bool StartsLate => Starts && hub.Handheld.HasXboxMode && !hub.StartedInXboxMode;
+    public bool StartsInXboxMode => Starts && hub.Handheld.HasXboxMode && hub.StartedInXboxMode;
     [RelayCommand]
     private async Task ToggleStart()
     {
@@ -57,16 +58,22 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         {
             await hub.Handheld.OpenWithWindows(on);
             _starts = null;
+            if (!Starts) hub.StartedInXboxMode = false; // the next time it has to be seen again
             if (!on && Starts) Problems = "Windows no ha dado permiso, así que SoraKami seguirá arrancando solo. Prueba otra vez.";
             else if (StartsLate) Problems = "Si tu consola enciende en el modo Xbox, falta un paso: Windows no abre nada hasta que entras en el escritorio. Pulsa «Arrancar también en el modo Xbox».";
         }
         catch (Exception e) when (Trouble.Expected(e)) { _starts = null; Problems = Trouble.Text(e); }
         SayStart();
     }
-    private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate) }) OnPropertyChanged(what); }
+    private void SayStart() { foreach (var what in new[] { nameof(StartText), nameof(Starts), nameof(StartsLate), nameof(StartsInXboxMode) }) OnPropertyChanged(what); }
 
     public string CallText => TextOf(CallFor.Open, "Llamarme jugando");
     public string TalkText => TextOf(CallFor.Talk, "Hablarme jugando");
+    /// <summary>In Xbox mode those two are also the Xbox button for the game.</summary>
+    public bool CallsXboxToo => hub.Handheld.HasXboxMode && IsXbox(hub.Calls.Open);
+    private static bool IsXbox(Call call) => (call.Buttons & (Call.View | Call.Menu)) == (Call.View | Call.Menu);
+    public string RecommendedText => $"Cambiar a {CallNames.Of(Calls.Default.Open)}";
+    [RelayCommand] private void UseRecommended() { StopLearning(); Learned(CallFor.Open, Calls.Default.Open, Chosen.Fine); }
     public bool CanForgetTalk => hub.Calls.Talk is not null;
     /// <summary>What the player presses now is to choose it, and does nothing else.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(LearnsOpen), nameof(LearnsTalk), nameof(CallText), nameof(TalkText))] public partial CallFor? Learning { get; private set; }
@@ -78,7 +85,7 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
     private int _lessons;
 
     private string TextOf(CallFor what, string name) => Learning == what ? "Escuchando…" : $"{name}: {(hub.Calls[what] is { } call ? CallNames.Of(call) : "sin botón")}";
-    private void SayCalls() { foreach (var what in new[] { nameof(CallText), nameof(TalkText), nameof(CanForgetTalk) }) OnPropertyChanged(what); }
+    private void SayCalls() { foreach (var what in new[] { nameof(CallText), nameof(TalkText), nameof(CanForgetTalk), nameof(CallsXboxToo) }) OnPropertyChanged(what); }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ChangeCall(CallFor what)
@@ -108,7 +115,7 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         if (how == Chosen.OfTheGames) Problems = $"{name} es de los juegos. Elige una tecla de las F, como F9, o una combinación con Ctrl o Alt.";
         else if (how == Chosen.Taken) Problems = $"{name} ya lo usa otro programa. Prueba con otra tecla.";
         else if (calls.Clash) Problems = $"{name} se pisa con {CallNames.Of(call == Call.Always ? call : hub.Calls[what == CallFor.Open ? CallFor.Talk : CallFor.Open]!)}, que es para {(what == CallFor.Open ? "hablarme" : "abrirme")}. Elige otra cosa.";
-        else Keep(calls, (call.Buttons & (Call.View | Call.Menu)) == (Call.View | Call.Menu) && hub.Handheld.HasXboxMode
+        else Keep(calls, IsXbox(call) && hub.Handheld.HasXboxMode
             ? $"Guardado: {name}. Pero en el modo Xbox, Vista + Menú también hace de botón Xbox para el juego, y puede abrirse Steam a la vez que yo."
             : $"Guardado: {(call.Key == 0 ? "mantén" : "pulsa")} {name} y {(what == CallFor.Talk ? "te escucho" : "vendré")}.");
     }
@@ -118,6 +125,7 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         try { hub.Calls = calls; Problems = said; }
         catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
         SayCalls();
+        if (HeardText.Length > 0) SayHeard();
     }
 
     [RelayCommand]
@@ -136,7 +144,42 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
 
     /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
     [ObservableProperty] public partial string AloneText { get; private set; } = "";
-    public void OpenedAlone(DateTime when) => AloneText = $"Windows ha abierto SoraKami a las {when:HH:mm}{(hub.Handheld.InXboxMode ? ", en el modo Xbox" : "")}.";
+    /// <returns>What to say on the screen, or nothing if the icon by the clock says it already: in Xbox mode there is none.</returns>
+    public string? OpenedAlone(DateTime when)
+    {
+        bool xbox = hub.Handheld.InXboxMode;
+        AloneText = $"Windows ha abierto SoraKami a las {when:HH:mm}{(xbox ? ", en el modo Xbox" : "")}.";
+        if (!xbox) return null;
+        SayHeard();
+        try { hub.StartedInXboxMode = true; }
+        catch (Exception e) when (Trouble.Expected(e)) { } // it only means that the button stays
+        SayStart();
+        var call = hub.Calls.Open;
+        return $"SoraKami está listo. {(call.Key == 0 ? "Mantén" : "Pulsa")} {CallNames.Of(call)} para llamarme.";
+    }
+
+    /// <summary>
+    /// How far a call gets in Xbox mode: whether the buttons arrive, whether they are the ones of the call, and whether Windows lets it
+    /// come to the front. There is nowhere else to see it, and each one has another way out.
+    /// </summary>
+    [ObservableProperty] public partial string HeardText { get; private set; } = "";
+    private (DateTime When, bool Front)? _came;
+    /// <summary>Some button of the gamepad has arrived while something else was in front. Read from another thread.</summary>
+    public bool HearsOutside { get => _hears; set { _hears = value; SayHeard(); } }
+    private volatile bool _hears;
+    /// <param name="front">It is where the player sees it, and has the controls.</param>
+    public void Came(DateTime when, bool front) { _came = (when, front); SayHeard(); }
+    private void SayHeard()
+    {
+        if (!hub.Handheld.InXboxMode) return;
+        HeardText = _came switch
+        {
+            { Front: true } it => $"Me has llamado a las {it.When:HH:mm} y he venido.",
+            { } it => $"Me has llamado a las {it.When:HH:mm}, pero Windows no me ha dejado ponerme delante.",
+            _ when HearsOutside => $"Los botones del mando me llegan, pero aún no me has llamado con {CallNames.Of(hub.Calls.Open)}.",
+            _ => "Con otra cosa delante, aún no me ha llegado ningún botón del mando.",
+        };
+    }
 
     public event Action? QuitAsked;
     [RelayCommand] public void Quit() => QuitAsked?.Invoke();

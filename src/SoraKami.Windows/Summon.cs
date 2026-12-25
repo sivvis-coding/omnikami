@@ -20,6 +20,8 @@ public sealed unsafe partial class Summon(Func<Calls> with) : IDisposable
 
     /// <summary>Raised from another thread.</summary>
     public event Action<CallFor>? Called;
+    /// <summary>Some button has gone down, whichever it is and whoever is in front. From another thread too.</summary>
+    public event Action? Heard;
 
     public void Start() => (_thread = new(Watch) { IsBackground = true, Name = "Summon", Priority = ThreadPriority.BelowNormal }).Start();
 
@@ -35,11 +37,13 @@ public sealed unsafe partial class Summon(Func<Calls> with) : IDisposable
         bool keys = Register(Always, Call.Always);
         var pad = new Gamepad();
         var on = new (Call? Call, bool Ours, long Tried)[Both.Length]; // whose key has been asked for
-        bool learning = false;
+        bool learning = false, pressing = false;
         int? resting = null; // the key just chosen, or 0: nothing calls until it has been let go
         while (!_stop.IsCancellationRequested)
         {
             var (calls, held, now) = (with(), pad.Buttons(), Environment.TickCount64);
+            if (held != 0 && !pressing) Heard?.Invoke();
+            pressing = held != 0;
             foreach (var what in Both)
             {
                 ref var mine = ref on[(int)what];

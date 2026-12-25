@@ -1,4 +1,6 @@
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using SoraKami.App.Views;
 
 namespace SoraKami.App.Tests;
 
@@ -65,5 +67,65 @@ public class StartTests
         s.Main.ToSettingsCommand.Execute(null);
         s.Settle();
         s.Shot("alone");
+    }
+
+    [AvaloniaFact]
+    public void In_Xbox_mode_it_says_how_far_a_call_gets()
+    {
+        using var s = new Stage().Show();
+        var settings = s.Main.Settings;
+        settings.OpenedAlone(DateTime.Now);
+        settings.HearsOutside = true;
+        Assert.Equal("", settings.HeardText); // on the desktop it is seen
+        settings.HearsOutside = false;
+        s.Handheld.InXboxMode = true;
+        settings.OpenedAlone(DateTime.Now);
+        Assert.Equal("Con otra cosa delante, aún no me ha llegado ningún botón del mando.", settings.HeardText);
+        settings.HearsOutside = true;
+        Assert.Equal("Los botones del mando me llegan, pero aún no me has llamado con Menú + LB.", settings.HeardText);
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        s.Shot("heard");
+        settings.Came(new(2026, 12, 25, 9, 5, 0), front: false);
+        Assert.Equal("Me has llamado a las 09:05, pero Windows no me ha dejado ponerme delante.", settings.HeardText);
+        settings.Came(new(2026, 12, 25, 9, 6, 0), front: true);
+        Assert.Equal("Me has llamado a las 09:06 y he venido.", settings.HeardText);
+    }
+
+    [AvaloniaFact]
+    public async Task Once_it_has_started_in_Xbox_mode_there_is_no_step_left()
+    {
+        using var s = new Stage();
+        s.Handheld.HasXboxMode = true;
+        s.Show();
+        var settings = s.Main.Settings;
+        await settings.ToggleStartCommand.ExecuteAsync(null);
+        Assert.Null(settings.OpenedAlone(DateTime.Now)); // on the desktop there is an icon
+        Assert.Equal((true, false), (settings.StartsLate, settings.StartsInXboxMode));
+        s.Handheld.InXboxMode = true;
+        Assert.Equal("SoraKami está listo. Mantén Menú + LB para llamarme.", settings.OpenedAlone(DateTime.Now));
+        Assert.Equal((false, true), (settings.StartsLate, settings.StartsInXboxMode));
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        s.Shot("start-xbox-done");
+        using var later = new GameHub(s.Handheld, [Stage.Full]);
+        Assert.True(later.StartedInXboxMode);
+
+        await settings.ToggleStartCommand.ExecuteAsync(null);
+        await settings.ToggleStartCommand.ExecuteAsync(null);
+        Assert.True(settings.StartsLate); // whoever turns it off and on again begins again
+    }
+
+    [AvaloniaFact]
+    public void The_notice_does_not_take_the_controls_and_goes_away()
+    {
+        using var s = new Stage().Show();
+        var notice = new NoticeWindow("SoraKami está listo. Mantén Menú + LB para llamarme.", TimeSpan.FromMilliseconds(300));
+        Assert.Equal((false, true, false), (notice.ShowActivated, notice.Topmost, notice.Focusable));
+        bool closed = false;
+        notice.Closed += (_, _) => closed = true;
+        notice.Show();
+        if (Environment.GetEnvironmentVariable("SORAKAMI_SHOTS") is { Length: > 0 } folder) { s.Settle(); notice.CaptureRenderedFrame()!.Save(Path.Combine(Directory.CreateDirectory(folder).FullName, "notice.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default); }
+        s.Until(() => closed);
     }
 }
