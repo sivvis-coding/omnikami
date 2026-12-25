@@ -2,9 +2,19 @@ using System.Globalization;
 
 namespace SoraKami.Performance;
 
+/// <summary>How the game has the screen. Many modern games do not tell: they look the same without borders and in full screen.</summary>
+public enum ScreenMode
+{
+    Unknown,
+    /// <summary>With borders or without. The panel can be over it, and the limit of AMD may not hold it.</summary>
+    Window,
+    /// <summary>For itself: the limit holds it, and nothing can be over it.</summary>
+    Exclusive,
+}
+
 /// <summary>One frame as PresentMon saw it. Times are in milliseconds.</summary>
 public readonly record struct Frame(
-    string App, int ProcessId, double FrameMs, double CpuBusyMs, double GpuBusyMs, bool Generated);
+    string App, int ProcessId, double FrameMs, double CpuBusyMs, double GpuBusyMs, bool Generated, ScreenMode Screen = ScreenMode.Unknown);
 
 /// <summary>
 /// Reads PresentMon 2.x default CSV. Columns are found by name because their order and
@@ -12,7 +22,7 @@ public readonly record struct Frame(
 /// </summary>
 public sealed class PresentMonCsv
 {
-    private readonly int _app, _pid, _frame, _cpu, _gpu, _type, _needed;
+    private readonly int _app, _pid, _frame, _cpu, _gpu, _type, _mode, _needed;
     private string _name = ""; // the same one again and again
 
     private PresentMonCsv(string[] header)
@@ -25,8 +35,9 @@ public sealed class PresentMonCsv
         _frame = Need("MsBetweenPresents");
         _cpu = Need("MsCPUBusy");
         _gpu = Need("MsGPUBusy");
-        _type = Find("FrameType"); // optional
-        _needed = new[] { _app, _pid, _frame, _cpu, _gpu, _type }.Max() + 1;
+        _type = Find("FrameType"); // optional, and so is the next one
+        _mode = Find("PresentMode");
+        _needed = new[] { _app, _pid, _frame, _cpu, _gpu, _type, _mode }.Max() + 1;
     }
 
     public static bool IsHeader(string line) => line.TrimStart('\uFEFF').StartsWith("Application,", StringComparison.Ordinal);
@@ -41,7 +52,7 @@ public sealed class PresentMonCsv
     public Frame? Parse(string line, int? process = null)
     {
         var rest = line.AsSpan().TrimEnd();
-        ReadOnlySpan<char> app = default, type = default;
+        ReadOnlySpan<char> app = default, type = default, mode = default;
         int pid = 0;
         double? ms = null, cpu = null, gpu = null;
         for (int i = 0; i < _needed; i++)
@@ -55,12 +66,18 @@ public sealed class PresentMonCsv
             else if (i == _cpu) cpu = Number(cell);
             else if (i == _gpu) gpu = Number(cell);
             else if (i == _type) type = cell;
+            else if (i == _mode) mode = cell;
             rest = rest[(comma + 1)..];
         }
         if (ms is not > 0) return null;
         if (!app.SequenceEqual(_name)) _name = app.ToString();
-        return new Frame(_name, pid, ms.Value, cpu ?? 0, gpu ?? 0, _type >= 0 && type is not ("Application" or "NA" or ""));
+        return new Frame(_name, pid, ms.Value, cpu ?? 0, gpu ?? 0, _type >= 0 && type is not ("Application" or "NA" or ""),
+            ModeOf(mode));
     }
+
+    private static ScreenMode ModeOf(ReadOnlySpan<char> mode) =>
+        mode.StartsWith("Composed:", StringComparison.Ordinal) ? ScreenMode.Window
+        : mode.StartsWith("Hardware: Legacy", StringComparison.Ordinal) ? ScreenMode.Exclusive : ScreenMode.Unknown;
 
     private static double? Number(ReadOnlySpan<char> s) =>
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) ? v : null;

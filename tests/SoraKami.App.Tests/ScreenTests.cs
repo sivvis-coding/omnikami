@@ -780,5 +780,12 @@ public class ScreenTests
         Assert.Equal(("Este juego no hace caso al límite", "115"), (s.Game.Performance.Headline, s.Game.Performance.Fps));
         Assert.Equal("El driver tiene puesto el límite de 40, pero el juego va a 115. Si el juego tiene su propio límite de FPS, ponlo en 40 en sus opciones.", s.Game.Performance.Detail);
         s.Shot("ignored");
+        s.Handheld.Screen = ScreenMode.Window;
+        foreach (var f in s.Handheld.Play(6)) s.Hub.Session!.Add(f);
+        s.Settle();
+        Assert.Equal("El juego va a 115 con el límite en 40: el de AMD solo es seguro en pantalla completa exclusiva, y ahora está en ventana o sin bordes. Si el juego tiene su propio límite de FPS, ponlo en 40 en sus opciones.", s.Game.Performance.Detail);
+        Assert.Contains("Pantalla: en ventana o sin bordes", Facts.Now(s.Hub));
+        Assert.Contains(s.Game.Performance.Advice, a => a.Title == "Pon el juego en pantalla completa exclusiva");
+        s.Shot("ignored-window");
     }
 }

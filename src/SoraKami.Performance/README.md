@@ -11,4 +11,21 @@ Turns frames into decisions: how the game runs, what limits it, which cap it can
 
 ## The limit of the driver does not hold every game
 
-Measured apart with PresentMon on a ROG Xbox Ally X, with v0.2.1, in the menus: Dead Cells ran at 104–119 FPS with a limit of 40, and Stellar Blade at 35–46 with 30, borderless, or 29–36 in exclusive full screen. **Why is not known.** Dead Cells presented as `Composed: Copy with GPU GDI`, and Lossless Scaling was open; nobody has tried without either. Until then `GameSession` only notices it: two windows in a row more than 15 % over the limit are a game that ignores it.
+The limit is AMD's Frame Rate Target Control, and AMD only offers it [in exclusive full screen](https://www.amd.com/en/products/software/adrenalin/frtc.html), from 30 to 200 FPS, with DirectX 9 to 12 and Vulkan. [ADLX](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/blob/main/SDK/Include/I3DSettings.h) says "in full-screen applications". Without borders it may work or not.
+
+What was measured apart with PresentMon on a ROG Xbox Ally X, with v0.2.1 and in the menus, agrees:
+
+| Game | Limit | FPS |
+|---|---|---|
+| Dead Cells, `Composed: Copy with GPU GDI` | 40 | 104–119 |
+| Stellar Blade without borders | 30 | 35–46 |
+| Stellar Blade in exclusive full screen | 30 | 29–36 |
+
+`Composed: Copy with GPU GDI` is, for [PresentMon](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md), a game in a window. So `GameSession` says two things: that a game ignores the limit, after two windows of frames in a row more than 15 % over it, and, with the `ScreenMode` of each frame, whether it is in a window, which is why. `Independent Flip` does not tell full screen from borderless, so then nothing is said.
+
+The panel needs the opposite: over a game in exclusive full screen it cannot be. So `Advisor` recommends one or the other depending on the game:
+
+- **Without borders**, if the game has a limit of its own that SoraKami can read, or the player wants none.
+- **Exclusive full screen**, if in a window it has been seen to ignore the limit and none of its own is known.
+
+**Still to be tried on the handheld:** Dead Cells in exclusive full screen with 40, which should hold, and the same without Lossless Scaling open. Radeon Chill with the same minimum and maximum is another way to limit, but it turns Anti-Lag and Boost off, and players do not agree on whether it works without borders, so it is not used.

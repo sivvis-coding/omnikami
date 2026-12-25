@@ -238,10 +238,10 @@ public class AdvisorTests
 
     private static readonly GameProfile Screened = GameProfile.Generic("Screened", "S.exe", 3) with
     {
-        Settings = new("%GAME%/a.ini", SettingsFormat.Ini, new Dictionary<Option, OptionMap> { [Option.DisplayMode] = new("V/Mode", ["0", "1", "2"], On: "1", Off: "0"), [Option.Shadows] = new("V/Shadows", ["LOW", "HIGH"]) }),
+        Settings = new("%GAME%/a.ini", SettingsFormat.Ini, new Dictionary<Option, OptionMap> { [Option.DisplayMode] = new("V/Mode", ["0", "1", "2"], On: "1", Off: "0"), [Option.Shadows] = new("V/Shadows", ["LOW", "HIGH"]), [Option.FrameCap] = new("V/Cap", ["60", "120"]) }),
     };
     private static Situation On(string? mode, GameProfile? game = null) =>
-        At(60, Limit.Cap, game ?? Screened, settings: mode is null ? [] : new() { [Option.DisplayMode] = mode, [Option.Shadows] = "HIGH" });
+        At(60, Limit.Cap, game ?? Screened, settings: mode is null ? [] : new() { [Option.DisplayMode] = mode, [Option.Shadows] = "HIGH", [Option.FrameCap] = "60" });
 
     [Fact]
     public void The_panel_needs_the_game_out_of_exclusive_full_screen()
@@ -271,5 +271,32 @@ public class AdvisorTests
     {
         var rsr = Assert.Single(Advisor.Advise(At(40, Limit.Gpu, Screened, settings: new() { [Option.DisplayMode] = "0" }), null), a => a.Driver?.Rsr is { On: true });
         Assert.Contains("sin bordes", rsr.Why);
+    }
+
+    // What is recommended about the screen, and the value that does it.
+    private static (string, string?)? Screen(Situation s) =>
+        Advisor.Advise(s, null).SingleOrDefault(a => a.Title.StartsWith("Pon el juego ")) is { } a ? (a.Title["Pon el juego ".Length..], a.Set?[Option.DisplayMode]) : null;
+
+    [Fact]
+    public void Which_screen_is_better_depends_on_whether_the_game_has_a_limit_of_its_own()
+    {
+        Situation Without(Situation s) => s with { Settings = s.Settings.Where(o => o.Key != Option.FrameCap).ToDictionary() };
+        const string Window = "sin bordes", Exclusive = "en pantalla completa exclusiva";
+        // It has one: the panel can be over it, and nothing is lost.
+        Assert.Equal((Window, "1"), Screen(On("0")));
+        Assert.Null(Screen(On("1") with { Escapes = true }));
+        // It has none: only in exclusive is there one, but not before it is seen to be needed.
+        Assert.Null(Screen(Without(On("0"))));
+        Assert.Null(Screen(Without(On("1"))));
+        Assert.Equal((Exclusive, "0"), Screen(Without(On("1")) with { Escapes = true }));
+        Assert.Null(Screen(Without(On("0")) with { Escapes = true })); // it has been agreed on already
+        // No limit is wanted, so there is none to lose.
+        Assert.Equal((Window, "1"), Screen(Without(On("0")).At(null)));
+        // Of a game that nobody has described, only what is seen, and it is changed by hand.
+        var plain = At(60, Limit.Cap, Plain);
+        Assert.Null(Screen(plain));
+        Assert.Equal((Exclusive, null), Screen(plain with { Escapes = true }));
+        Assert.Null(Screen(plain with { Exclusive = true }));
+        Assert.Equal((Window, null), Screen(plain.At(null) with { Exclusive = true }));
     }
 }

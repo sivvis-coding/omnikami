@@ -80,4 +80,20 @@ public class FrameTests
 
     [Fact]
     public void No_frames_is_not_a_crash() => Assert.Equal(FrameStats.Empty, FrameStats.From([], 60));
+
+    [Theory]
+    [InlineData("Composed: Flip", ScreenMode.Window)]
+    [InlineData("Composed: Copy with GPU GDI", ScreenMode.Window)]
+    [InlineData("Composed: Copy with CPU GDI", ScreenMode.Window)]
+    [InlineData("Hardware: Legacy Flip", ScreenMode.Exclusive)]
+    [InlineData("Hardware: Legacy Copy to front buffer", ScreenMode.Exclusive)]
+    [InlineData("Hardware: Independent Flip", ScreenMode.Unknown)] // without borders or in full screen: it does not tell
+    [InlineData("Hardware Composed: Independent Flip", ScreenMode.Unknown)]
+    [InlineData("Other", ScreenMode.Unknown)]
+    public void The_mode_says_how_the_game_has_the_screen(string mode, ScreenMode screen)
+    {
+        const string Header = "Application,ProcessID,MsBetweenPresents,MsCPUBusy,MsGPUBusy";
+        Assert.Equal(screen, PresentMonCsv.FromHeader(Header + ",PresentMode").Parse($"a.exe,1,10,5,5,{mode}")!.Value.Screen);
+        Assert.Equal(ScreenMode.Unknown, PresentMonCsv.FromHeader(Header).Parse("a.exe,1,10,5,5")!.Value.Screen);
+    }
 }

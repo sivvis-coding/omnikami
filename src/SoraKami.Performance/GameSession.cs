@@ -23,7 +23,8 @@ public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState?
 /// <param name="Paused">The game draws nothing, so there is no telling how it runs now.</param>
 /// <param name="Ours">The limit there is comes from the plan. If not, what the player chose here is not being done.</param>
 /// <param name="Ignored">The driver has our limit, and the game goes well over it all the same.</param>
-public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true, bool Paused = false, bool Ignored = false)
+/// <param name="Screen">The last time that it was measured.</param>
+public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true, bool Paused = false, bool Ignored = false, ScreenMode Screen = ScreenMode.Unknown)
 {
     /// <summary>The most that the driver admits. It is how it is left without a limit, so it is not one.</summary>
     public const int NoCap = 1000;
@@ -59,6 +60,8 @@ public sealed class GameSession
     private int _coming; // windows left in which the player has just come to the game
     private bool _insisted; // since they came
     private int _over; // windows in a row well over our limit
+    private ScreenMode _screen;
+    private bool _escapes;
     private int? _quiet; // looks since the last frame, once there has been one
     private GamePlan? _given; // the one whose limit was of another program when a new one was asked for
 
@@ -98,6 +101,7 @@ public sealed class GameSession
             (_plan, _still, _message, _failed) = (plan, plan, "", null);
             _windows.Clear();
             _over = 0;
+            _escapes &= same;
             Coming(); // the panel is in front, or the game has just been opened
             _back |= back;
             Apply(plan.Driver ?? new(), _back);
@@ -130,6 +134,7 @@ public sealed class GameSession
             if (back) Tell(FrameStats.Empty); // it measures again
             if (_windows.Add(frame) is not { } window) return;
             var stats = FrameStats.From(window, _keeper.Cap);
+            _screen = window.GroupBy(f => f.Screen).MaxBy(g => g.Count())!.Key;
             _message = "";
             if (Insist())
             {
@@ -226,6 +231,9 @@ public sealed class GameSession
         }
         catch (DriverException) { } // as far as we know, it is as it was
     }
+
+    /// <summary>In a window it has gone well over the limit there is. Once seen it stays: near the edge it would come and go.</summary>
+    public bool Escapes { get { lock (_lock) return _escapes; } }
 
     /// <summary>The limit is ours.</summary>
     public bool Limits { get { lock (_lock) return _limiter == Limiter.Us; } }
@@ -326,7 +334,8 @@ public sealed class GameSession
             Limiter.Nobody => _failed!,
             _ => "",
         };
-        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell);
+        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell, _screen);
+        _escapes = _screen != ScreenMode.Exclusive && (_escapes || State is { Ignored: true, Screen: ScreenMode.Window });
         Changed?.Invoke(State);
 
         int? Theirs()

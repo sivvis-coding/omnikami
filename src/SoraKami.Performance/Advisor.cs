@@ -16,9 +16,12 @@ public sealed record Advice(
 /// <param name="Helpers">Other scaling programs that are open.</param>
 /// <param name="Mods">Ids of the installed mods.</param>
 /// <param name="Meanwhile">The game's options until it is closed, when something waits for that.</param>
+/// <param name="Exclusive">It has been seen with the screen for itself.</param>
+/// <param name="Escapes">It has been seen in a window well over our limit.</param>
 public sealed record Situation(
     GameProfile Game, FrameStats Stats, DriverState Driver, IReadOnlyDictionary<Option, string> Settings, GamePlan Plan,
-    IReadOnlyList<string> Helpers, IReadOnlyList<string> Mods, IReadOnlyDictionary<Option, string>? Meanwhile = null)
+    IReadOnlyList<string> Helpers, IReadOnlyList<string> Mods, IReadOnlyDictionary<Option, string>? Meanwhile = null,
+    bool Exclusive = false, bool Escapes = false)
 {
     /// <summary>FPS the player wants; null means as many as possible.</summary>
     public int? Target => Plan.Target;
@@ -55,14 +58,38 @@ public static class Advisor
             if (what == Symptom.Blurry) all.AddRange(Sharpen(s));
         }
         all.AddRange(MoreFps(s));
-        if (IsExclusive(s)) all.Add(new("Pon el juego sin bordes", "Ahora está en pantalla completa exclusiva, y ahí no puedo salir encima: al llamarme, el juego se minimiza. A cambio, sin bordes el límite de FPS de AMD puede no cumplirse: si lo ves, usa el del propio juego.",
-            Set: new Dictionary<Option, string> { [Option.DisplayMode] = s.Game.Settings!.Options[Option.DisplayMode].On! }));
+        all.AddRange(Screen(s));
         return all;
     }
 
-    /// <summary>In exclusive full screen nothing can be over the game. False if nobody knows, or if there is no way out of it that we know.</summary>
-    internal static bool IsExclusive(Situation s) =>
-        s.Game.Settings?.Options.GetValueOrDefault(Option.DisplayMode) is { On: not null, Off: { } exclusive } && s.Is(Option.DisplayMode, exclusive);
+    // --- without borders or in exclusive full screen ---
+
+    // The panel needs the first, and the limit of AMD the second. With another limit, or without any, the panel wins.
+    private static IEnumerable<Advice> Screen(Situation s)
+    {
+        if (ShouldLeaveExclusive(s))
+            yield return new("Pon el juego sin bordes", "Ahora está en pantalla completa exclusiva, y ahí no puedo salir encima: al llamarme, el juego se minimiza."
+                + (s.Target is null ? "" : " A cambio, sin bordes el límite de FPS de AMD puede no cumplirse: si lo ves, usa el del propio juego.")
+                + (Mode(s)?.On is null ? " Cámbialo en sus opciones de pantalla." : ""), Set: To(Mode(s)?.On));
+        else if (s.Escapes && NeedsAmd(s) && !IsExclusive(s))
+            yield return new("Pon el juego en pantalla completa exclusiva", "En ventana o sin bordes se salta el límite de FPS de AMD, y no le conozco uno propio. Si lo tiene en sus opciones, úsalo y déjalo como está. A cambio, en exclusiva se minimiza al llamarme."
+                + (Mode(s)?.Off is null ? " Cámbialo en sus opciones de pantalla." : ""), Set: To(Mode(s)?.Off));
+
+        static Dictionary<Option, string>? To(string? value) => value is null ? null : new() { [Option.DisplayMode] = value };
+    }
+
+    /// <summary>In exclusive full screen nothing can be over the game, so it is better out of it, unless only there it has a limit.</summary>
+    internal static bool ShouldLeaveExclusive(Situation s) => IsExclusive(s) && !NeedsAmd(s);
+
+    /// <summary>What its file says is how it will be, and goes before what has been seen. False if nobody knows.</summary>
+    private static bool IsExclusive(Situation s) => Mode(s) is { Off: { } exclusive } ? s.Is(Option.DisplayMode, exclusive) : s.Exclusive;
+
+    /// <summary>The player wants a limit, and as far as we know the game has none of its own.</summary>
+    private static bool NeedsAmd(Situation s) => s.Target is not null && !s.Settings.ContainsKey(Option.FrameCap);
+
+    /// <summary>Null if it is not known which value is which, or how it is now.</summary>
+    private static OptionMap? Mode(Situation s) =>
+        s.Settings.ContainsKey(Option.DisplayMode) && s.Game.Settings?.Options.GetValueOrDefault(Option.DisplayMode) is { On: not null, Off: not null } map ? map : null;
 
     /// <summary>The same rules, for any change. What was already wrong is no reason against it, unless it is what changes.</summary>
     /// <returns>Why it should not be made, or null.</returns>
