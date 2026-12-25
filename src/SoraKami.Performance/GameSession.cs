@@ -46,6 +46,7 @@ public sealed class GameSession
     private readonly PowerGuard? _power;
     private readonly (int Fps, int Watts)? _enough;
     private WattKeeper? _watts; // null while they are not ours
+    private int _gone; // looks in a row with something else in front
     private readonly SessionLog _log;
     private readonly Func<Conditions> _conditions;
     private int _refreshHz;
@@ -188,7 +189,7 @@ public sealed class GameSession
             if (_watts is not null) _power.Restore();
             // With one more than what was enough: it is easier to take it away than to begin short.
             _watts = _power.Most is { } most ? new(_power.Least, most, _enough is { } e && e.Fps == cap ? e.Watts + 1 : null) : null;
-            if (_watts is { Short: true } && !_power.Write(_watts.Watts)) _watts = null;
+            if (_watts is { Short: true } && !Lent && !_power.Write(_watts.Watts)) _watts = null;
         }
         catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { LeaveWatts(e.Message); }
     }
@@ -217,14 +218,46 @@ public sealed class GameSession
     /// <summary>The fewest watts with which it holds that limit, once they are known.</summary>
     public (int Fps, int Watts)? Enough { get { lock (_lock) return _watts is { Found: true } w && _keeper.Cap is { } cap ? (cap, w.Watts) : null; } }
 
-    /// <summary>The player is looking at something else: what was being measured is not play.</summary>
-    public void Away()
+    /// <summary>The player is looking at something else: what was being measured is not play. Call it at every look for as long as they are.</summary>
+    /// <param name="panel">It is SoraKami, over the game. They have not gone anywhere.</param>
+    public void Away(bool panel = false)
     {
         lock (_lock)
         {
+            if (_ended) return;
             _windows.Clear();
             Coming();
+            if (panel) { Return(); return; }
+            if (++_gone != LooksToLend || _watts is null) return;
+            // What they have gone to may need them.
+            try { _power?.Restore(); }
+            catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { } // when the game is closed
+            State = State with { Watts = null, Found = false };
         }
+    }
+
+    /// <summary>The game is in front. Call it at every look too.</summary>
+    public void Here() { lock (_lock) if (!_ended) Return(); }
+
+    // A notice may take the front for a moment, and the watts are not worth moving for that.
+    private const int LooksToLend = 2;
+    /// <summary>All the watts are back until the player comes to the game again.</summary>
+    private bool Lent => _gone >= LooksToLend;
+
+    private void Return()
+    {
+        bool lent = Lent;
+        _gone = 0;
+        if (!lent || _watts is null) return;
+        try
+        {
+            // With another mode picked meanwhile there are other watts to begin from.
+            if (_power!.Most != _watts.Most) Save(again: true);
+            else if (_watts.Short && !_power.Write(_watts.Watts)) _watts = null;
+        }
+        catch (Exception e) when (e is DriverException or IOException or UnauthorizedAccessException) { LeaveWatts(e.Message); }
+        _watts?.Again();
+        State = State with { Watts = _watts?.Watts, Found = _watts?.Found == true };
     }
 
     /// <summary>Call it every couple of seconds. After a few without a frame, what was measured is no longer how it runs now.</summary>
@@ -400,7 +433,7 @@ public sealed class GameSession
             Limiter.Nobody => _failed!,
             _ => "",
         };
-        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell, _screen, _watts?.Watts, _watts?.Found == true);
+        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us, Paused, _limiter == Limiter.Us && _over >= WindowsToTell, _screen, Lent ? null : _watts?.Watts, !Lent && _watts?.Found == true);
         _escapes = _screen != ScreenMode.Exclusive && (_escapes || State is { Ignored: true, Screen: ScreenMode.Window });
         Changed?.Invoke(State);
 

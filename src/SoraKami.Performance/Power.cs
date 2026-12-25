@@ -72,10 +72,14 @@ public sealed class WattKeeper(int least, int most, int? start = null)
     private bool _fresh; // the last window may have begun before the change
 
     public int Watts { get; private set; } = Math.Clamp(start ?? most, least, most);
+    public int Most => most;
     /// <summary>With fewer it does not hold, or there are no fewer.</summary>
     public bool Found { get; private set; }
     /// <summary>If it does not hold now, it may be because of the watts.</summary>
     public bool Short => Watts < most;
+
+    /// <summary>For a while it has had others, so the next window says nothing about these.</summary>
+    public void Again() => _fresh = true;
 
     /// <returns>Whether the watts have to change.</returns>
     public bool Observe(FrameStats window, int cap)
