@@ -160,7 +160,8 @@ public static class Proposals
         // The driver changes at once, and the game not yet.
         var (then, meanwhile) = (proposal.On(now), now with { Settings = now.Meanwhile ?? now.Settings });
         if (Advisor.Against(now, then) is null && Advisor.Against(meanwhile, then with { Settings = meanwhile.Settings }) is { } clash) all.Add($"Hasta que cierres el juego puede ir peor. {clash}");
-        if (now.Driver.Rsr is { On: false } && proposal.Plan.Driver?.Rsr is { On: true }) all.Add("RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p en pantalla completa.");
+        if (now.Driver.Rsr is { On: false } && proposal.Plan.Driver?.Rsr is { On: true }) all.Add("RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p. Vale en pantalla completa sin bordes, y así puedo seguir saliendo encima.");
+        else if (Advisor.IsExclusive(then)) all.Add("Y ponlo sin bordes, en sus opciones de pantalla o con mi consejo de Rendimiento: en pantalla completa exclusiva se minimiza al llamarme.");
         return string.Join(' ', all);
     }
 
@@ -178,6 +179,7 @@ public static class Proposals
     {
         if (value is null) return "?";
         var map = now.Game.Settings!.Options[option];
+        if (option == Option.DisplayMode && (value == map.On || value == map.Off)) return value == map.On ? "sin bordes" : "pantalla completa exclusiva";
         if (map.Off is { } off && map.Same(value, off)) return "no";
         if (map is { Off: not null, Values.Count: 2 }) return "sí";
         if (option == Option.FrameCap) return Advisor.FpsOf(value) is < int.MaxValue and var fps ? $"{fps}" : "sin límite";
