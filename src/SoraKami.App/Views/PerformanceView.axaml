@@ -21,6 +21,12 @@
             <Button Content="Deshacer todo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
           </WrapPanel>
           <TextBlock Text="Nada que recomendar por ahora. Dime qué le notas, o juega un rato." IsVisible="{Binding NothingToAdvise}" />
+          <Border Classes="card" IsVisible="{Binding AllText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="title" Text="Todo lo que recomiendo" /><TextBlock Text="{Binding AllText}" /><TextBlock Classes="note" Text="{Binding AllWhen}" />
+              <Button Classes="main" Content="Aplicar todo" Command="{Binding ApplyAllCommand}" Margin="0,4,0,0" MinWidth="120" />
+            </StackPanel>
+          </Border>
           <ItemsControl ItemsSource="{Binding Advice}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="14" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
