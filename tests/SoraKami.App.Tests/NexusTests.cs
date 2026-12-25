@@ -276,6 +276,34 @@ public class NexusTests
     }
 
     [AvaloniaFact]
+    public async Task Those_who_leave_meanwhile_know_how_it_has_ended()
+    {
+        using var go = new ManualResetEventSlim();
+        int asked = 0;
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak"), () => { asked++; go.Wait(TimeSpan.FromSeconds(20)); return Says("""[{"URI":"https://files.nexus-cdn.com/a.zip"}]"""); }));
+        using var _ = s;
+        ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        var (page, file) = (s.Game, await Read(nexus));
+        var fetch = file.FetchCommand.ExecuteAsync(null);
+        await file.FetchCommand.ExecuteAsync(null);
+        Assert.Equal("Espera a que termine la descarga.", s.Main.Toast);
+        s.Main.ToLibraryCommand.Execute(null);
+        s.Settle();
+        s.Press(Pad.A);
+        Assert.Same(page, s.Game); // another would download it again
+        s.Main.ToLibraryCommand.Execute(null);
+        go.Set();
+        await fetch;
+        Assert.Equal((1, "Full: File 2 ya está en Descargas. Pulsa otra vez «Instalar» para ponerlo."), (asked, s.Main.Toast));
+        s.Settle();
+        s.Press(Pad.A);
+        await s.Game.Mods.Nexus.OpenCommand.ExecuteAsync(null);
+        await (await Read(s.Game.Mods.Nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.Equal((1, "Free camera instalado."), (asked, s.Main.Toast));
+    }
+
+    [AvaloniaFact]
     public async Task What_Nexus_does_not_give_is_said_and_can_be_asked_for_again()
     {
         bool premium = false;
@@ -285,7 +313,7 @@ public class NexusTests
         s.Handheld.NexusKey.Keep(Key);
         var file = await Read(nexus);
         await file.FetchCommand.ExecuteAsync(null);
-        Assert.Equal(("Nexus no me deja descargarlo con tu cuenta. Mira en su web si sigue siendo Premium.", "Instalar", true), (s.Main.Toast, file.Button, nexus.IsOpen));
+        Assert.Equal(("Nexus no me deja descargarlo con tu cuenta. Si ya no es Premium, desconéctala en Ajustes y lo descargarás en su página.", "Instalar", true), (s.Main.Toast, file.Button, nexus.IsOpen));
         premium = true;
         await file.FetchCommand.ExecuteAsync(null);
         Assert.Equal("Free camera instalado.", s.Main.Toast);

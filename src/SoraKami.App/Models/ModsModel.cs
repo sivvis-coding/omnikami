@@ -287,36 +287,45 @@ public sealed partial class ModsModel : ObservableObject
 
     /// <summary>How often it looks whether the download is here.</summary>
     internal TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(3);
-    private bool _bringing;
+    /// <summary>It is downloading one from Nexus, and has to say how it ends.</summary>
+    public bool Bringing { get; private set; }
     /// <summary>What the player went to download is here, and nobody is playing: it can be shown.</summary>
     public event Action? Landed;
 
     /// <summary>
     /// Nexus gives its files only on its own page. The player presses the button there, and it goes into the game as soon as it is here: they
-    /// have said which one, and that it is to install it. With a Premium account it is brought from here, without going to that page. If there is something to think about, or a game is open, it takes another press.
+    /// have said which one, and that it is to install it. With a Premium account it is brought from
+    /// here, without going to that page. If there is something to think about, or a game is open, it takes another press.
     /// </summary>
     private async Task Fetch(NexusFile file, Action<double> progress)
     {
-        if (_bringing) { _say("Espera a que termine la descarga."); return; } // the one that is coming would be left out of the game
+        if (Bringing) { _say("Espera a que termine la descarga."); return; } // the one that is coming would be left out of the game
         int mine = file.Saved is null ? _waiting : ++_waiting; // one that cannot be installed is not waited for, and another may be on its way
         async Task<string?> Here()
         {
             try { return await Task.Run(() => DownloadFinder.Arrived(_hub.Handheld.Downloads, file)); }
             catch (Exception e) when (Trouble.Expected(e)) { return null; } // the browser has it now
         }
-        var archive = await Here();
-        if (archive is null && NexusAccount.Can(file) && _hub.Handheld.NexusKey.IsHere)
+        string? archive;
+        if (NexusAccount.Can(file) && _hub.Handheld.NexusKey.IsHere)
         {
-            _bringing = true;
-            _say($"Descargando {file.Name}…");
+            Bringing = true;
             try
             {
+                archive = await Here();
+                if (archive is null) _say($"Descargando {file.Name}…");
                 var key = _hub.Handheld.NexusKey.Read()!;
-                archive = await Task.Run(() => _hub.Handheld.NexusAccount.Bring(_game.Profile.NexusDomain!, file, key, _hub.Handheld.Downloads, progress));
+                archive ??= await Task.Run(() => _hub.Handheld.NexusAccount.Bring(_game.Profile.NexusDomain!, file, key, _hub.Handheld.Downloads, progress));
             }
-            catch (Exception e) when (Trouble.Expected(e)) { if (mine == _waiting) _say(Trouble.Text(e)); return; }
-            finally { _bringing = false; }
+            catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); return; }
+            finally { Bringing = false; }
+            if (mine != _waiting) // they are looking at something else
+            {
+                _say($"{file.Name} ya está en Descargas. Pulsa otra vez «Instalar» para ponerlo.");
+                return;
+            }
         }
+        else archive = await Here();
         if (archive is null)
         {
             if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // in case they come back on their own

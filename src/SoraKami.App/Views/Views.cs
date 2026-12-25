@@ -23,7 +23,11 @@ public partial class SettingsView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is SettingsModel model) model.Copied = async () => TopLevel.GetTopLevel(this)?.Clipboard is { } copied ? await copied.TryGetTextAsync() : null;
+        if (DataContext is SettingsModel model) model.Copied = async () =>
+        {
+            try { return TopLevel.GetTopLevel(this)?.Clipboard is { } copied ? await copied.TryGetTextAsync() : null; }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or TimeoutException) { return null; } // another program has it now
+        };
     }
 }
 public partial class FpsPanel : UserControl { public FpsPanel() => InitializeComponent(); }

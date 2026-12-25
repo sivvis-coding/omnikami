@@ -26,8 +26,8 @@ public sealed class NexusAccount(HttpClient nexus, HttpClient files, string vers
     public async Task<bool> IsPremium(string key, CancellationToken stop = default) =>
         (await Ask<Account>("users/validate.json", key, "Nexus no reconoce esa clave. Cópiala entera y prueba otra vez.", stop).ConfigureAwait(false)).Premium;
 
-    /// <summary>It can be brought: Nexus says how big it is, and it is something that is known how to install.</summary>
-    public static bool Can(NexusFile file) => file is { Id: > 0, Saved: not null, Bytes: > 0 };
+    /// <summary>It can be brought: Nexus says how big it is, it is not too much, and it is something that is known how to install.</summary>
+    public static bool Can(NexusFile file) => file is { Id: > 0, Saved: not null, Bytes: > 0 and <= ModArchive.MaxBytes };
 
     /// <param name="game">What Nexus calls it in its addresses.</param>
     /// <param name="progress">From 0 to 1. Called from another thread.</param>
@@ -60,7 +60,7 @@ public sealed class NexusAccount(HttpClient nexus, HttpClient files, string vers
             if (answer.StatusCode != HttpStatusCode.OK) throw new ModException(answer.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => unknown,
-                HttpStatusCode.Forbidden => "Nexus no me deja descargarlo con tu cuenta. Mira en su web si sigue siendo Premium.",
+                HttpStatusCode.Forbidden => "Nexus no me deja descargarlo con tu cuenta. Si ya no es Premium, desconéctala en Ajustes y lo descargarás en su página.",
                 HttpStatusCode.NotFound => "Ese archivo ya no está en Nexus.",
                 HttpStatusCode.TooManyRequests => "Has descargado mucho en poco tiempo, y Nexus pide esperar. Prueba más tarde.",
                 var other => $"Nexus no ha podido contestar. Prueba más tarde. Detalle técnico: {(int)other}.",

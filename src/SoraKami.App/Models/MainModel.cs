@@ -170,8 +170,8 @@ public sealed partial class MainModel : ObservableObject
     private void Open(KnownGame game, bool asked)
     {
         Clear(game.Profile.Id, asked);
-        // The page that is still putting a mod is the one that knows it. Another would offer to play, or to take it out.
-        _pages.RemoveAll(p => !p.Mods.Busy);
+        // The page that is still putting a mod, or bringing it, is the one that knows it. Another would offer to play, or to take it out.
+        _pages.RemoveAll(p => !p.Mods.Busy && !p.Mods.Bringing);
         if (_pages.Find(p => p.Game.Profile.Id == game.Profile.Id) is not { } model)
         {
             GameModel? page = null;

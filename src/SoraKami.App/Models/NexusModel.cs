@@ -94,7 +94,7 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     }
 
     /// <summary>The player comes back to what was on the screen, and may have changed their mind about what they want to see.</summary>
-    internal void ComeBack() { if (_asked.Adults != adults()) Close(); }
+    internal void ComeBack() { if (_asked.Adults != adults()) { Close(); Found.Clear(); } }
 
     internal void Close()
     {
