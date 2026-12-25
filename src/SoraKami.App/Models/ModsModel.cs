@@ -112,7 +112,7 @@ public sealed partial class ModsModel : ObservableObject
             if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // it will not be one of the recommended ones
             hub.Handheld.OpenPage(page);
             say("Si lo descargas desde ahí, hazlo con «Manual download» y al volver pulsa «Volver a mirar en Descargas».");
-        }, Fetch);
+        }, Fetch, () => hub.AdultMods);
         Nexus.PropertyChanged += (_, c) => { if (c.PropertyName == nameof(NexusModel.IsOpen)) { OnPropertyChanged(nameof(Listing)); OnPropertyChanged(nameof(Browsing)); } };
     }
 

@@ -24,7 +24,7 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
 
     public void Refresh() => ReportsText = hub.Reports.Pending().Count is > 0 and var noted ? $"Ver los apuntados: {noted}" : "";
     /// <summary>As it is when the player comes in.</summary>
-    public void StartOver() { Refresh(); (Choosing, Problems) = (false, ""); }
+    public void StartOver() { Refresh(); (Choosing, AsksAge, Problems) = (false, false, ""); }
 
     [RelayCommand]
     private void Choose()
@@ -157,6 +157,25 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         _fromGameBar = null;
         OnPropertyChanged(nameof(FromGameBar));
         OnPropertyChanged(nameof(GameBarText));
+    }
+
+    public bool AdultMods => hub.AdultMods;
+    public string AdultText => $"Enseñar mods para adultos: {(AdultMods ? "sí" : "no")}";
+    /// <summary>They have to say that they are of age first.</summary>
+    [ObservableProperty] public partial bool AsksAge { get; private set; }
+    [RelayCommand] private void ToggleAdult() { if (AdultMods) SetAdult(false); else (AsksAge, Problems) = (true, ""); }
+    [RelayCommand] private void LeaveAge() => AsksAge = false;
+    [RelayCommand] private void OfAge() { AsksAge = false; SetAdult(true); }
+    private void SetAdult(bool on)
+    {
+        try
+        {
+            hub.AdultMods = on;
+            Problems = on ? "Hecho. Para descargarlos, su página puede pedirte entrar con tu cuenta de Nexus y tenerlos activados allí." : "Hecho: ya no salen.";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        OnPropertyChanged(nameof(AdultMods));
+        OnPropertyChanged(nameof(AdultText));
     }
 
     /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>

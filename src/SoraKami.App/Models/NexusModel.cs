@@ -14,7 +14,7 @@ public sealed partial class NexusCard(NexusMod mod, NexusModel owner)
     public string Initial => mod.Name[..1].ToUpperInvariant();
     public string What => mod.What;
     public string By => mod.Author.Length > 0 ? $"De {mod.Author}" : "Sin autor conocido";
-    public string Likes => $"{mod.Likes:N0} apoyos";
+    public string Likes => $"{mod.Likes:N0} apoyos{(mod.Adult ? " · Para adultos" : "")}";
     public string Details => string.Join(" · ", new[]
     {
         By, mod.Version.Length > 0 ? $"versión {mod.Version}" : null, mod.Updated is { } date ? $"actualizado el {date.ToLocalTime():d}" : null, Likes, $"{mod.Downloads:N0} descargas",
@@ -46,10 +46,11 @@ public sealed partial class NexusFileCard(NexusFile file, Func<Task> fetch)
 /// <param name="game">What Nexus calls it, or null.</param>
 /// <param name="open">Opens the page of one.</param>
 /// <param name="fetch">The player wants this file.</param>
-public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<string> open, Func<NexusFile, Task> fetch) : ObservableObject
+/// <param name="adults">They have asked for those that are only for adults too. It may change at any moment.</param>
+public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<string> open, Func<NexusFile, Task> fetch, Func<bool> adults) : ObservableObject
 {
     private CancellationTokenSource? _asking, _reading;
-    private (string Text, bool Newest) _asked;
+    private (string Text, bool Newest, bool Adults) _asked;
     private int? _next;
 
     public ObservableCollection<NexusCard> Found { get; } = [];
@@ -70,7 +71,7 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     {
         IsOpen = true;
         Went?.Invoke(null);
-        return Found.Count == 0 ? Liked() : Task.CompletedTask;
+        return Found.Count == 0 || _asked.Adults != adults() ? Liked() : Task.CompletedTask;
     }
 
     /// <summary>With this written, for the player to look for it.</summary>
@@ -155,16 +156,17 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     {
         _asking?.Cancel();
         var asking = _asking = new();
+        bool all = skip == 0 ? adults() : _asked.Adults; // what goes on is of the same list
         if (skip == 0) Status = "Buscando en Nexus…"; else MoreStatus = "Buscando más…";
         try
         {
-            var result = await Task.Run(() => nexus.Find(game!, text, newest, skip, asking.Token), asking.Token);
+            var result = await Task.Run(() => nexus.Find(game!, text, newest, skip, all, asking.Token), asking.Token);
             if (asking.IsCancellationRequested) return;
             MoreStatus = "";
             if (skip == 0) Found.Clear();
             int before = Found.Count;
             foreach (var mod in result.Mods.Where(m => Found.All(f => f.Mod.Id != m.Id))) Found.Add(new(mod, this));
-            (_asked, _next, HasMore) = ((text, newest), result.Next, result.Next is not null);
+            (_asked, _next, HasMore) = ((text, newest, all), result.Next, result.Next is not null);
             var (what, count) = (text.Length > 0 ? $"con «{text}»" : newest ? "más recientes" : "más valorados", Found.Count);
             Status = count == 0 && HasMore ? "Aquí no hay ninguno que enseñar. Pulsa «Ver más»." : count == 0 ? text.Length > 0 ? $"No hay ninguno {what}. Prueba con otra palabra, en inglés." : "No hay ninguno para este juego."
                 : !HasMore ? $"{count} {(count == 1 ? "mod" : "mods")} {what}." : text.Length > 0 ? $"{count} de los {result.Total:N0} mods {what}." : $"Los {count} {what}, de {result.Total:N0}.";

@@ -97,6 +97,49 @@ public class NexusTests
         Assert.IsType<LibraryModel>(s.Main.Screen);
     }
 
+    [AvaloniaFact]
+    public void Those_for_adults_come_out_only_after_saying_so_in_the_settings()
+    {
+        var asked = new List<string>();
+        var (s, nexus) = Inside(r =>
+        {
+            if (r.Method == HttpMethod.Get) return Picture();
+            var question = r.Content!.ReadAsStringAsync().Result;
+            asked.Add(question);
+            return question.Contains("adultContent\":[") ? List(1, 1, 1)
+                : Says("""{"data":{"mods":{"totalCount":1,"nodes":[{"modId":9,"gameId":5,"name":"Uno de esos","endorsements":14380,"adultContent":true,"status":"published"}]}}}""");
+        });
+        using var _ = s;
+        Assert.Equal("Cámara libre 1", nexus.Found.Single().Name);
+        var settings = s.Main.Settings;
+        s.Main.ToSettingsCommand.Execute(null);
+        s.Settle();
+        void Reach(string what) { for (int i = 0; i < 12 && On(s) != what; i++) s.Press(Pad.Down); Assert.Equal(what, On(s)); }
+        Reach("Enseñar mods para adultos: no");
+        s.Press(Pad.A);
+        Assert.Equal((true, "Ahora no"), (settings.AsksAge, On(s))); // pressing twice changes nothing
+        s.Shot("settings-adults");
+        s.Press(Pad.A);
+        Assert.Equal((false, false, "Enseñar mods para adultos: no"), (settings.AsksAge, s.Hub.AdultMods, On(s)));
+        s.Press(Pad.A, Pad.B);
+        Assert.Equal((false, true), (settings.AsksAge, s.Main.Screen == settings)); // B only leaves the question
+        s.Press(Pad.A, Pad.Right, Pad.A);
+        Assert.Equal((true, "Enseñar mods para adultos: sí"), (s.Hub.AdultMods, On(s)));
+
+        // The list that was open before is of no use now.
+        nexus.Back();
+        nexus.OpenCommand.Execute(null);
+        s.Until(() => nexus.Found is [{ Name: "Uno de esos" }]);
+        Assert.Equal("14.380 apoyos · Para adultos", nexus.Found[0].Likes);
+        int before = asked.Count;
+        settings.ToggleAdultCommand.Execute(null);
+        Assert.False(s.Hub.AdultMods);
+        nexus.Back();
+        nexus.OpenCommand.Execute(null);
+        s.Until(() => nexus.Found is [{ Name: "Cámara libre 1" }]);
+        Assert.Equal(before, asked.Count); // that one had just been seen
+    }
+
     /// <summary>In the list, on the page of the first one.</summary>
     private static async Task<NexusFileCard> Read(NexusModel nexus)
     {

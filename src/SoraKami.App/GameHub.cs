@@ -275,6 +275,14 @@ public sealed class GameHub : IDisposable
         set { if (value) SafeFile.Write(XboxStartPath, true); else if (File.Exists(XboxStartPath)) File.Delete(XboxStartPath); } // before the first start its folder may not be there
     }
 
+    private string AdultModsPath => Path.Combine(Handheld.DataFolder, "adult-mods");
+    /// <summary>The player is of age, and wants the mods of Nexus that are only for adults with the others.</summary>
+    public bool AdultMods
+    {
+        get => File.Exists(AdultModsPath);
+        set { if (value) SafeFile.Write(AdultModsPath, true); else if (File.Exists(AdultModsPath)) File.Delete(AdultModsPath); }
+    }
+
     /// <summary>Null while that game is closed.</summary>
     public GameSession? SessionOf(KnownGame game) => Active?.Profile.Id == game.Profile.Id ? Session : null;
 

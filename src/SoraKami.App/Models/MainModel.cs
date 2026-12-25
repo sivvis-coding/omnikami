@@ -107,6 +107,7 @@ public sealed partial class MainModel : ObservableObject
         GameModel { Tab: 1, Mods.Nexus: { IsOpen: true } nexus } => nexus.Back,
         LibraryModel => null,
         SettingsModel { Choosing: true } settings => settings.StopChoosing,
+        SettingsModel { AsksAge: true } settings => () => settings.LeaveAgeCommand.Execute(null),
         _ => GoUp,
     };
     public bool CanGoBack => Way is not null;

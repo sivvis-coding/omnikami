@@ -10,7 +10,15 @@ using SoraKami.Trophies;
 namespace SoraKami.App.Views;
 
 public partial class LibraryView : UserControl { public LibraryView() => InitializeComponent(); }
-public partial class SettingsView : UserControl { public SettingsView() => InitializeComponent(); }
+public partial class SettingsView : UserControl
+{
+    public SettingsView()
+    {
+        InitializeComponent();
+        // The other one may be nearer to what was pressed, and pressing twice must not say it.
+        AgeQuestion.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && AgeQuestion.IsVisible) Dispatcher.UIThread.Post(() => NotNowButton.Focus(NavigationMethod.Directional)); };
+    }
+}
 public partial class FpsPanel : UserControl { public FpsPanel() => InitializeComponent(); }
 public partial class GraphicsPanel : UserControl { public GraphicsPanel() => InitializeComponent(); }
 public partial class PerformanceView : UserControl { public PerformanceView() => InitializeComponent(); }
