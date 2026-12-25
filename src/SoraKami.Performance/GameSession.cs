@@ -18,9 +18,15 @@ public sealed record GamePlan(int? Target = null, bool Auto = true, DriverState?
     public GamePlan And(DriverState driver) => this with { Driver = driver.Or(Driver ?? new()) };
 }
 
-/// <param name="Cap">Limit in force right now, whoever has put it. Lower than the target if the game could not hold it.</param>
+/// <param name="Cap">Limit in force right now, whoever has put it. Lower than the target if the game could not hold it. Null if there is none.</param>
 /// <param name="Message">Last thing worth telling the player, or empty.</param>
-public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message);
+/// <param name="Ours">The limit there is comes from the plan. If not, what the player chose here is not being done.</param>
+public sealed record LiveState(FrameStats Stats, GamePlan Plan, int? Cap, string Message, bool Ours = true)
+{
+    /// <summary>The most that the driver admits. It is how it is left without a limit, so it is not one.</summary>
+    public const int NoCap = 1000;
+    public static int? Real(int? cap) => cap < NoCap ? cap : null;
+}
 
 /// <summary>
 /// One game, from opening to closing: applies the plan, watches the frames, moves the limit if needed,
@@ -284,17 +290,17 @@ public sealed class GameSession
         // For as long as the limit is not ours, that is what there is to tell.
         var why = _limiter switch
         {
-            Limiter.Another when _plan is { Target: null, Free: false } => "Ya tenías puesto un límite de FPS fuera de SoraKami y lo respeto. Si quieres otro, o ninguno, elígelo aquí.",
-            Limiter.Another => "Otro programa ha cambiado el límite de FPS, quizá AMD Software o Armoury Crate. Dejo de ajustarlo. Si lo quieres de vuelta, elige los FPS otra vez.",
+            Limiter.Another when _plan is { Target: null, Free: false } => Theirs() is null ? "" : "Ya tenías puesto un límite de FPS fuera de SoraKami y lo respeto. Si quieres otro, o ninguno, elígelo aquí.",
+            Limiter.Another => "Otro programa ha cambiado el límite de FPS, quizá AMD Software o Armoury Crate. Dejo de ajustarlo. " + (_plan.Target is null ? "Si lo quieres de vuelta, elige los FPS otra vez." : "Si lo quieres de vuelta, pulsa «Volver a ponerlo» en la pestaña de los FPS."),
             Limiter.Nobody => _failed!,
             _ => "",
         };
-        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why);
+        State = new(stats, _plan, _limiter == Limiter.Us ? _keeper.Cap : Theirs(), _message.Length > 0 ? _message : why, _limiter == Limiter.Us);
         Changed?.Invoke(State);
 
         int? Theirs()
         {
-            try { return _driver?.ReadCap() is { On: true } cap ? cap.Value : null; }
+            try { return _driver?.ReadCap() is { On: true } cap ? LiveState.Real(cap.Value) : null; }
             catch (DriverException) { return null; }
         }
     }

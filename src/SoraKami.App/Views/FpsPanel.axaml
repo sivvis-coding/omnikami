@@ -17,6 +17,7 @@
         </StackPanel>
       </Grid>
     </Border>
+    <Button Content="Volver a ponerlo" Classes="main fill" IsVisible="{Binding CanPutBack}" Command="{Binding PutBackCommand}" />
     <TextBlock Classes="title" Text="¿A cuántos FPS lo quieres?" />
     <Grid ColumnDefinitions="*,*,*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
       <Button Content="30" Classes="fill" Classes.chosen="{Binding Is30}" Command="{Binding PickCommand}" CommandParameter="30" />
