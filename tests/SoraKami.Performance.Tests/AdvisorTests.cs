@@ -235,4 +235,41 @@ public class AdvisorTests
             Assert.All(advice.Where(a => a.Set is not null), a => Assert.All(a.Set!, c => Assert.True(game.Settings!.Options[c.Key].Allows(c.Value))));
         }
     }
+
+    private static readonly GameProfile Screened = GameProfile.Generic("Screened", "S.exe", 3) with
+    {
+        Settings = new("%GAME%/a.ini", SettingsFormat.Ini, new Dictionary<Option, OptionMap> { [Option.DisplayMode] = new("V/Mode", ["0", "1", "2"], On: "1", Off: "0"), [Option.Shadows] = new("V/Shadows", ["LOW", "HIGH"]) }),
+    };
+    private static Situation On(string? mode, GameProfile? game = null) =>
+        At(60, Limit.Cap, game ?? Screened, settings: mode is null ? [] : new() { [Option.DisplayMode] = mode, [Option.Shadows] = "HIGH" });
+
+    [Fact]
+    public void The_panel_needs_the_game_out_of_exclusive_full_screen()
+    {
+        var advice = Assert.Single(Advisor.Advise(On("0"), null), a => a.Set?.ContainsKey(Option.DisplayMode) == true);
+        Assert.Equal(("Pon el juego sin bordes", "1"), (advice.Title, advice.Set![Option.DisplayMode]));
+        Assert.Contains("usa el del propio juego", advice.Why); // the limit of AMD is only for exclusive full screen
+        foreach (var fine in new[] { "1", "2", null }) Assert.DoesNotContain(Advisor.Advise(On(fine), null), a => a.Set is not null);
+        // Without knowing which is which there is nothing to propose.
+        var unknown = Screened with { Settings = Screened.Settings! with { Options = new Dictionary<Option, OptionMap> { [Option.DisplayMode] = new("V/Mode", ["0", "1"]) } } };
+        Assert.DoesNotContain(Advisor.Advise(On("0", unknown), null), a => a.Set is not null);
+    }
+
+    [Fact]
+    public void Whoever_changes_something_is_reminded_of_it_unless_it_is_what_changes()
+    {
+        var now = On("0");
+        Proposal Change(Option option, string to) => new(Goal.Other, now.Plan, new Dictionary<Option, string> { [option] = to });
+        Assert.StartsWith("Y ponlo sin bordes", Proposals.Mind(Change(Option.Shadows, "LOW"), now));
+        Assert.Empty(Proposals.Mind(Change(Option.DisplayMode, "1"), now));
+        Assert.Empty(Proposals.Mind(Change(Option.Shadows, "LOW"), On("1")));
+        Assert.Equal(["Modo de pantalla: pantalla completa exclusiva → sin bordes"], Proposals.Changes(Change(Option.DisplayMode, "1"), now).Later);
+    }
+
+    [Fact]
+    public void RSR_and_the_panel_do_not_ask_for_opposite_things()
+    {
+        var rsr = Assert.Single(Advisor.Advise(At(40, Limit.Gpu, Screened, settings: new() { [Option.DisplayMode] = "0" }), null), a => a.Driver?.Rsr is { On: true });
+        Assert.Contains("sin bordes", rsr.Why);
+    }
 }

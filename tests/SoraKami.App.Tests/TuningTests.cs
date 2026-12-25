@@ -391,7 +391,7 @@ public class TuningTests
         Say(s, "Va a tirones");
         Assert.Equal("Al momento: Escalador del driver (RSR): no → sí", Listed(s));
         Press(s, "Aplicar");
-        Assert.Equal("Hecho. RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p en pantalla completa. Juega unos minutos, vuelve a abrirme y te enseño el antes y el después.", It(s).Text);
+        Assert.Equal("Hecho. RSR solo hace algo si bajas la resolución dentro del juego, a 900p o 720p. Vale en pantalla completa sin bordes, y así puedo seguir saliendo encima. Juega unos minutos, vuelve a abrirme y te enseño el antes y el después.", It(s).Text);
         s.Handheld.Mouth.Said.Clear();
         s.Press(Pad.RB); // the FPS
         s.Toggle();
