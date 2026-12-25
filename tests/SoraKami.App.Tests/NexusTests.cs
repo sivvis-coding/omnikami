@@ -76,7 +76,7 @@ public class NexusTests
         Assert.StartsWith("Cámara libre ", from);
         s.Press(Pad.Down, Pad.Up, Pad.A);
         s.Until(() => nexus.Files.Count == 2);
-        Assert.Equal((from, "También necesita: Script loader.", "Descargar"), (nexus.Mod?.Name, nexus.Needs, On(s)));
+        Assert.Equal((from, "También necesita: Script loader.", "Instalar"), (nexus.Mod?.Name, nexus.Needs, On(s)));
         Assert.Equal("File 2", (s.Focused!.DataContext as NexusFileCard)?.Name); // the main one goes first
         s.Shot("nexus-mod");
         // The end of what the author says can be read too.
@@ -163,7 +163,7 @@ public class NexusTests
         Assert.True(nexus.IsOpen);
         s.Download(Saved, "camera.dll");
         s.Until(() => fetch.IsCompleted);
-        Assert.Equal((false, 1, "Ya ha llegado File 2. Pulsa «Instalar» en «Mods» para ponerlo.", "Instalar"), (nexus.IsOpen, shown, s.Main.Toast, On(s)));
+        Assert.Equal((false, 1, "Trae código, no solo datos (camera.dll): instálalo solo si te fías de quien lo hizo. Pulsa otra vez para instalarlo.", "Sí, instalar"), (nexus.IsOpen, shown, s.Main.Toast, On(s)));
         Assert.Equal(("Free camera", "De la página de este juego en Nexus, listo para instalar."), s.Focused!.DataContext is ModCard card ? (card.Name, card.State) : default);
         s.Shot("nexus-arrived");
         // Asked for again, there is no need to go anywhere.
@@ -181,7 +181,24 @@ public class NexusTests
         s.Main.Wanted += () => Assert.Fail("It has come out.");
         s.Download(Saved, "camera.dll");
         await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
-        Assert.StartsWith("Ya ha llegado", s.Main.Toast);
+        Assert.Equal("Ya ha llegado File 2. Pulsa «Instalar» en «Mods» para ponerlo.", s.Main.Toast);
+        Assert.DoesNotContain(s.Game.Mods.Others, c => c.Installed is not null);
+    }
+
+    [AvaloniaFact]
+    public async Task One_that_is_only_data_goes_into_the_game_with_no_other_press()
+    {
+        var (s, nexus) = Inside();
+        using var _ = s;
+        var paks = ModsTests.Unreal(s);
+        s.Game.Mods.Patience = TimeSpan.FromMilliseconds(20);
+        var fetch = (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        s.Until(() => s.Handheld.Opened.Count == 1);
+        Assert.EndsWith("En cuanto llegue lo instalo yo.", s.Main.Toast);
+        s.Download(Saved, "Hair_P.pak");
+        s.Until(() => fetch.IsCompleted);
+        Assert.Equal(("Free camera instalado.", "Instalado"), (s.Main.Toast, s.Game.Mods.Others.Single().State));
+        Assert.True(File.Exists(Path.Combine(paks, "~mods", "Hair_P.pak")));
     }
 
     [AvaloniaTheory]

@@ -290,7 +290,10 @@ public sealed partial class ModsModel : ObservableObject
     /// <summary>What the player went to download is here, and nobody is playing: it can be shown.</summary>
     public event Action? Landed;
 
-    /// <summary>Nexus gives its files only on its own page. The player presses the button there, and it is recognised as soon as it is here.</summary>
+    /// <summary>
+    /// Nexus gives its files only on its own page. The player presses the button there, and it goes into the game as soon as it is here: they
+    /// have said which one, and that it is to install it. If there is something to think about, or a game is open, it takes another press.
+    /// </summary>
     private async Task Fetch(NexusFile file)
     {
         int mine = file.Saved is null ? _waiting : ++_waiting; // one that cannot be installed is not waited for, and another may be on its way
@@ -305,7 +308,7 @@ public sealed partial class ModsModel : ObservableObject
             if (_wanted == Wanted.Known) _wanted = Wanted.Unknown; // in case they come back on their own
             _hub.Handheld.OpenPage(file.Page);
             _say(file.Saved is null ? "Pulsa «Slow download» en la página. Este tendrás que ponerlo tú: no sé instalarlo."
-                : "Pulsa «Slow download» en la página. Quizá te pida entrar con tu cuenta de Nexus, que es gratis. En cuanto llegue lo preparo para instalarlo.");
+                : "Pulsa «Slow download» en la página. Quizá te pida entrar con tu cuenta de Nexus, que es gratis. En cuanto llegue lo instalo yo.");
             if (file.Saved is null) return;
             while (archive is null)
             {
@@ -324,11 +327,14 @@ public sealed partial class ModsModel : ObservableObject
             await Read();
             if (Cards().Length > 0) break;
         }
+        if (mine != _waiting) return; // they have left the game meanwhile
         var cards = Cards();
         if (cards.Length > 0) Chosen?.Invoke(cards[0]);
         _say(cards.Length == 0 ? $"Ya ha llegado {file.Name}, pero dentro no veo nada que sepa instalar."
             : cards.Length > 1 ? $"Ya ha llegado {file.Name}. Trae {cards.Length} versiones: elige una en «Mods»." : $"Ya ha llegado {file.Name}. Pulsa «Instalar» en «Mods» para ponerlo.");
-        if (_hub.Active is null) Landed?.Invoke();
+        if (_hub.Active is not null) return;
+        Landed?.Invoke();
+        if (cards is [{ CanInstall: true } one]) await Install(one);
     }
 
     /// <summary>The player has left the game: whatever arrives now will be found when they look.</summary>
@@ -358,7 +364,7 @@ public sealed partial class ModsModel : ObservableObject
         }
         var archive = card.Archive ?? card.Brought!.Archive;
         var ask = string.Join(" ", new[] { card.NotFor, card.Brought is { } b ? $"He descargado {card.Name} {b.From}." : null }.OfType<string>()
-            .Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, archive, card.Info, card.Choice))));
+            .Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, archive, card.Info, card.Choice, card.Fetched))));
         if (spoken && ask.Length == 0) ask = $"¿Instalo {card.Name}?";
         if (ask.Length > 0 && (spoken || ask != card.Asked))
         {

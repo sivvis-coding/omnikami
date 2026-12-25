@@ -32,6 +32,7 @@ public sealed partial class NexusFileCard(NexusFile file, Func<Task> fetch)
 {
     public string Name => file.Name;
     public string What => file.What;
+    public string Button => file.Saved is null ? "Descargar" : "Instalar";
     public string Details => string.Join(" · ", new[]
     {
         file.Kind switch { NexusKind.Main => "Principal", NexusKind.Update => "Actualización", _ => "Opcional" }, file.Version.Length > 0 ? $"versión {file.Version}" : null,

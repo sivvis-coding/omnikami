@@ -205,8 +205,9 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     /// <summary>What the player should agree to before installing it. Empty when there is nothing to ask.</summary>
     /// <param name="mod">Null for a mod the player brought.</param>
     /// <param name="choice">Which of the versions that it has, as <see cref="OtherDownload.Choice"/> says. Of a recommended one, always the one that is in no folder of its own.</param>
+    /// <param name="ofThisGame">It comes from the page of this game on Nexus: there is no need to ask whether it is for another.</param>
     /// <exception cref="ModException">It cannot be installed, and what to do about it.</exception>
-    public IReadOnlyList<string> Ask(GameProfile game, AntiCheatVerdict antiCheat, string archive, ModInfo? mod, string? choice = null)
+    public IReadOnlyList<string> Ask(GameProfile game, AntiCheatVerdict antiCheat, string archive, ModInfo? mod, string? choice = null, bool ofThisGame = false)
     {
         NotWhilePlaying();
         if (antiCheat.Blocked) throw new ModException(antiCheat.Text);
@@ -230,7 +231,7 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
         var ask = new List<string>();
         var brings = code.Length > 0 ? $"Trae {(mod is null ? "código, no solo datos" : "también código que no esperaba")} ({Some(code)}): instálalo solo si te fías de quien lo hizo." : "";
         bool GoesIn(string folder) => plan.Files.Any(f => Slashed(f.Target).Contains($"/{folder}/", StringComparison.OrdinalIgnoreCase));
-        if (mod is null) ask.Add($"No conozco este mod. ¿Seguro que es para {game.Name}?{(GoesIn("~mods") ? " Lo pondré en su carpeta «~mods»." : "")} {brings}".TrimEnd());
+        if (mod is null && !ofThisGame) ask.Add($"No conozco este mod. ¿Seguro que es para {game.Name}?{(GoesIn("~mods") ? " Lo pondré en su carpeta «~mods»." : "")} {brings}".TrimEnd());
         else if (brings.Length > 0) ask.Add(brings);
         if (GoesIn("LogicMods") && Unreal.Ue4ss(_game) is null && !Unreal.BringsUe4ss(plan.Files.Select(f => f.Name)))
             ask.Add("Los mods de «LogicMods» suelen necesitar UE4SS, y no lo encuentro en este juego.");

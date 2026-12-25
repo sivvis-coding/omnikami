@@ -420,7 +420,7 @@ public class ModsTests
     }
 
     /// <summary>Gives the game the folders of the ones made with Unreal, and says which one its packed files are in.</summary>
-    private static string Unreal(Stage s)
+    internal static string Unreal(Stage s)
     {
         string program = Path.Combine(s.GameFolder, "Proj", "Binaries", "Win64"), paks = Path.Combine(s.GameFolder, "Proj", "Content", "Paks");
         Directory.CreateDirectory(Path.GetDirectoryName(program)!);
