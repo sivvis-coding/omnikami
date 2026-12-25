@@ -9,7 +9,7 @@ public sealed class Tiles : Panel
     /// <summary>The narrowest a column can be.</summary>
     public double Least { get; set; }
     public double Gap { get; set; }
-    /// <summary>The most columns there can be.</summary>
+    /// <summary>The most columns there can be. With it, those that there are take all of the width.</summary>
     public int Most { get; set; } = int.MaxValue;
 
     protected override Size MeasureOverride(Size available) => new(available.Width, Place(available.Width, measure: true));
@@ -19,7 +19,7 @@ public sealed class Tiles : Panel
     private double Place(double width, bool measure)
     {
         var shown = Children.Where(c => c.IsVisible).ToArray();
-        int columns = Math.Clamp((int)((width + Gap) / (Least + Gap)), 1, Most);
+        int columns = Math.Clamp((int)((width + Gap) / (Least + Gap)), 1, Most == int.MaxValue ? Most : Math.Clamp(shown.Length, 1, Most));
         double each = (width - Gap * (columns - 1)) / columns, y = 0;
         foreach (var row in shown.Chunk(columns))
         {

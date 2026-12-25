@@ -7,6 +7,9 @@ namespace SoraKami.Performance;
 /// <summary>What a change is for.</summary>
 public enum Goal { Smoothness, Image, Other }
 
+/// <summary>What goes first, as on a console: the FPS, or the image. How far each one gets depends on the game.</summary>
+public enum PlayMode { Performance, Quality }
+
 /// <summary>Changes to agree on before making them.</summary>
 /// <param name="Plan">How the limit and the driver would be. They change at once.</param>
 /// <param name="Set">Options of the game itself. They have to wait until it is closed.</param>
@@ -35,6 +38,16 @@ public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Opti
         return all == none ? null : all;
     }
 
+    /// <summary>All that a mode changes in a game.</summary>
+    /// <param name="hz">What the screen admits. The limit goes down by itself to what the game holds.</param>
+    /// <param name="short">See <see cref="Advisor.For"/>.</param>
+    public static Proposal For(PlayMode mode, Situation now, int hz, bool @short = false)
+    {
+        int fps = mode == PlayMode.Performance ? Math.Clamp(hz, Advisor.Smooth, GamePlan.HighestTarget) : Advisor.Smooth;
+        var then = now with { Plan = now.Plan.At(fps) with { Auto = true } };
+        return All(Advisor.For(mode, then, @short), null, then) ?? new(Goal.Other, then.Plan, new Dictionary<Option, string>());
+    }
+
     /// <summary>The same, without what of the plan of then somebody else has changed since: only what it changes is agreed on.</summary>
     public Proposal Without(DriverState theirs, GamePlan then) => this with { Plan = Plan.Without(theirs.Where(of => of(Plan.Driver ?? new()) == of(then.Driver ?? new()))) };
 
@@ -45,6 +58,13 @@ public sealed record Proposal(Goal Goal, GamePlan Plan, IReadOnlyDictionary<Opti
         Settings = now.Settings.With(Set),
     };
 }
+
+/// <summary>An option of the game for the player to move by hand.</summary>
+/// <param name="Less">What it would be one step down, or null if it is as low as it goes. The same with <paramref name="More"/>.</param>
+public sealed record Knob(Option Option, string Name, string Now, string? Less, string? More);
+
+/// <summary>All the graphics of a game at once. The numbers are where each word of the games is.</summary>
+public enum Level { Low = 1, Medium = 2, High = 3, Highest = 5 }
 
 /// <summary>
 /// Lets somebody who is not trusted choose among what can be changed: tells them what there is, and takes back names and values.
@@ -150,6 +170,9 @@ public static class Proposals
         return atOnce.Count + later.Count <= AtMost ? proposal : throw new ProposalException("Son demasiados cambios de una vez. Pide menos.");
     }
 
+    /// <summary>Why it should not be done, or null.</summary>
+    public static string? Against(Proposal proposal, Situation now) => Advisor.Against(now, proposal.On(now));
+
     /// <summary>Why something that could be done when it was proposed can no longer be, or null.</summary>
     public static string? Late(Proposal proposal, Situation then, Situation now) =>
         Advisor.Against(then, proposal.On(then)) is null ? Advisor.Against(now, proposal.On(now)) : null;
@@ -186,6 +209,58 @@ public static class Proposals
     private static IEnumerable<(Option Option, OptionMap Map)> Own(Situation now) =>
         (now.Game.Settings?.Options ?? new Dictionary<Option, OptionMap>()).Where(o => !NotToChoose.Contains(o.Key) && now.Settings.ContainsKey(o.Key)).Select(o => (o.Key, o.Value));
 
+    // --- by hand ---
+
+    // Those that make the picture better or worse. The rest are of taste, or have to do with the FPS or the screen.
+    private static readonly Option[] Quality = [Option.GlobalIllumination, Option.AmbientOcclusion, Option.Shadows, Option.Reflections, Option.Volumetrics, Option.Effects,
+        Option.Textures, Option.DrawDistance, Option.AnimationDistance, Option.Vegetation, Option.Terrain];
+
+    /// <summary>What the player can move, with the screen mode, which is theirs to choose. The limit is chosen with the FPS. What a mod needs in its own way stays out.</summary>
+    public static IReadOnlyList<Knob> Knobs(Situation now)
+    {
+        List<Knob> all = [];
+        foreach (var (option, map) in (now.Game.Settings?.Options ?? new Dictionary<Option, OptionMap>()).Where(o => o.Key == Option.DisplayMode || !NotToChoose.Contains(o.Key)).OrderBy(o => o.Key))
+        {
+            if (!now.Settings.TryGetValue(option, out var value) || now.Holder(option) is not null) continue;
+            var (less, more) = Around(option, map, value);
+            if (less is not null || more is not null) all.Add(new(option, $"{char.ToUpperInvariant(Names[option][0])}{Names[option][1..]}", Say(option, value, now), less, more));
+        }
+        return all;
+    }
+
+    // One of an unknown value goes to the first there is: from there on it is known.
+    private static (string? Less, string? More) Around(Option option, OptionMap map, string value)
+    {
+        if (Values(option, map)?.Where(v => !v.Contains("DLSS", StringComparison.OrdinalIgnoreCase)).ToArray() is { } values) // that one is only for the cards of NVIDIA
+        {
+            int here = Array.FindIndex(values, v => map.Same(v, value));
+            return here < 0 ? (null, values.FirstOrDefault()) : (values.ElementAtOrDefault(here - 1), values.ElementAtOrDefault(here + 1));
+        }
+        if (map is not { Min: { } min, Max: { } max } || !double.TryParse(value, CultureInfo.InvariantCulture, out var number)) return (null, null);
+        // It may be between two steps, and the game only takes whole ones.
+        double step = map.Step ?? (max - min) / 10, at = (number - min) / step;
+        string? To(double steps) => min + steps * step is var there && there >= min - 1e-6 && there <= max + 1e-6 ? there.ToString("0.######", CultureInfo.InvariantCulture) : null;
+        return (To(Math.Ceiling(at - 1e-6) - 1), To(Math.Floor(at + 1e-6) + 1));
+    }
+
+    /// <summary>What has to change for all of the quality to be at that level, or at the closest that each option has. What is only a number stays.</summary>
+    /// <param name="atMost">What is lower stays: the player had a reason.</param>
+    public static IReadOnlyDictionary<Option, string> At(Level level, Situation now, bool atMost = false)
+    {
+        var set = new Dictionary<Option, string>();
+        foreach (var (option, map) in Own(now).Where(o => Quality.Contains(o.Option) && now.Holder(o.Option) is null))
+            if (map.Values?.Select(v => (Value: v, Rank: RankOf(map, v))).Where(v => v.Rank is not null).OrderBy(v => Math.Abs(v.Rank!.Value - (int)level)).ThenBy(v => v.Rank).FirstOrDefault().Value is { } best && !now.Is(option, best)
+                && !(atMost && (now.Is(option, map.Off ?? "") || RankOf(map, now.Settings[option]) < RankOf(map, best))))
+                set[option] = best;
+        return set;
+    }
+
+    /// <summary>Whether its quality can be changed from here.</summary>
+    public static bool HasLevels(Situation now) => Enum.GetValues<Level>().Any(l => At(l, now).Count > 0);
+
+    private static readonly string[] Ranks = ["mínimo", "bajo", "medio", "alto", "muy alto", "máximo"];
+    private static int? RankOf(OptionMap map, string value) => Array.IndexOf(Ranks, Word(map, value)) is >= 0 and var rank ? rank : null;
+
     private static string Name(Option option) => JsonNamingPolicy.CamelCase.ConvertName($"{option}"); // as in the game folders
     private static string Say(bool percent, Setting s, string unit = "") => !s.On ? "no" : percent ? $"{s.Value}{unit}" : "sí";
     private static string Admits(OptionMap map, IReadOnlyList<string>? values) => values is not null ? string.Join(", ", values) + (int.TryParse(map.Off, out _) ? $", y {map.Off} es que no" : "")
@@ -203,6 +278,11 @@ public static class Proposals
         if (option == Option.FrameCap) return Advisor.FpsOf(value) is < int.MaxValue and var fps ? $"{fps}" : "sin límite";
         if (double.TryParse(value, CultureInfo.InvariantCulture, out var number))
             return number.ToString("0.##", CultureInfo.GetCultureInfo("es-ES")) + (option is Option.RenderScale or Option.RenderScaleMin or Option.RenderScaleMax ? " %" : "");
+        return Word(map, value);
+    }
+
+    private static string Word(OptionMap map, string value)
+    {
         // Some games put the same long word before all of them.
         int common = map.Values?.Where(v => v != value).Select(v => v.Zip(value).TakeWhile(c => c.First == c.Second).Count()).DefaultIfEmpty(0).Min() ?? 0;
         var word = value[(value.LastIndexOf('_', Math.Max(0, common - 1)) + 1)..];

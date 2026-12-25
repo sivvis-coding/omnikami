@@ -11,14 +11,12 @@
       <v:Tiles Least="420" Gap="28" Most="2">
         <StackPanel Spacing="14">
           <v:FpsPanel />
-          <TextBlock Classes="note" Text="Con el automático, si el juego no aguanta lo que has elegido bajo a 40 o a 30 para que vaya estable, y vuelvo a subir cuando pueda." />
         </StackPanel>
-        <StackPanel Spacing="14">
+        <StackPanel Spacing="14" IsVisible="{Binding More}">
           <TextBlock Classes="title" Text="¿Qué le notas?" />
           <WrapPanel ItemSpacing="12" LineSpacing="12">
             <Button Content="Se ve borroso" Classes.chosen="{Binding IsBlurry}" Command="{Binding FeelCommand}" CommandParameter="Blurry" />
             <Button Content="Va a tirones" Classes.chosen="{Binding IsStutter}" Command="{Binding FeelCommand}" CommandParameter="Stutter" />
-            <Button Content="Deshacer todo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
           </WrapPanel>
           <TextBlock Text="Nada que recomendar por ahora. Dime qué le notas, o juega un rato." IsVisible="{Binding NothingToAdvise}" />
           <Border Classes="card" IsVisible="{Binding AllText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

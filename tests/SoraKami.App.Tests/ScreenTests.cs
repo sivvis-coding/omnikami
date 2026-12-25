@@ -261,6 +261,142 @@ public class ScreenTests
         Assert.Contains("Mode=1", File.ReadAllText(s.SettingsPath));
     }
 
+    private static readonly GameFolder Pretty = new("full", file => file != "game.json" ? null : """
+        {"id":"full","name":"Full","steamAppId":1,"exe":"Full.exe","antiCheat":"none",
+         "settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{
+            "displayMode":{"key":"Video/Mode","values":["0","1"],"on":"1","off":"0"},
+            "shadows":{"key":"Video/Shadows","values":["Q_LOW","Q_MEDIUM","Q_HIGH","Q_VERY_HIGH"]},
+            "textures":{"key":"Video/Textures","values":["LOW","HIGH"]},
+            "motionBlur":{"key":"Video/Blur","values":["0","1"],"on":"1","off":"0"},
+            "drawDistance":{"key":"Video/Far","min":0,"max":1,"step":0.1}}}}
+        """);
+    private const string AsItWas = "[Video]\nMode=1\nShadows=Q_MEDIUM\nTextures=LOW\nBlur=1\nFar=0.500000\n";
+
+    [AvaloniaFact]
+    public void The_graphics_are_moved_by_hand_with_the_gamepad()
+    {
+        using var s = new Stage([Pretty]);
+        File.WriteAllText(s.SettingsPath, AsItWas);
+        s.Show().Press(Pad.A);
+        var tab = s.Game.Performance;
+        Assert.Equal((true, false), (tab.HasKnobs, tab.Adjusting));
+        tab.AdjustCommand.Execute(null);
+        s.Settle();
+        Assert.Equal(["Modo de pantalla: sin bordes", "Sombras: medio", "Texturas: bajo", "Distancia de dibujado: 0,5", "Desenfoque de movimiento: sí"], tab.Knobs.Select(k => $"{k.Name}: {k.Now}"));
+        s.Shot("graphics");
+        var shadows = tab.Knobs[1];
+        var more = s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.Command == shadows.MoreCommand);
+        more.Focus();
+        for (int i = 0; i < 3; i++) s.Press(Pad.A); // one more than there are
+        Assert.Equal(("muy alto", more), (shadows.Now, s.Focused));
+        tab.Knobs[3].LessCommand.Execute(null);
+        tab.Knobs[4].LessCommand.Execute(null);
+        s.Hub.Tick();
+        Assert.Equal("[Video]\nMode=1\nShadows=Q_VERY_HIGH\nTextures=LOW\nBlur=0\nFar=0.4\n", File.ReadAllText(s.SettingsPath));
+        tab.UndoCommand.Execute(null);
+        s.Hub.Tick();
+        Assert.Equal(AsItWas, File.ReadAllText(s.SettingsPath));
+    }
+
+    [AvaloniaFact]
+    public void With_two_buttons_everything_is_set_and_nothing_else_is_in_sight()
+    {
+        using var s = new Stage([Pretty]);
+        s.Hub.MoreOptions = false;
+        File.WriteAllText(s.SettingsPath, AsItWas);
+        s.Show().Press(Pad.A);
+        var tab = s.Game.Performance;
+        string[] InSight() => [.. s.Window!.GetVisualDescendants().OfType<PerformanceView>().Single().GetVisualDescendants().OfType<Button>()
+            .Where(b => b.IsEffectivelyVisible && b.TemplatedParent is null).Select(b => Avalonia.Automation.AutomationProperties.GetName(b) ?? $"{b.Content}")];
+        Assert.Equal(["Rendimiento", "Calidad", "Más opciones"], InSight());
+        s.Shot("modes");
+
+        s.Press(Pad.Right, Pad.A); // the first one is where the gamepad is
+        s.Hub.Tick();
+        Assert.Equal((false, true, 60), (tab.IsPerformance, tab.IsQuality, s.Hub.Games[0] is var g ? s.Hub.PlanOf(g).Target : 0));
+        Assert.Equal("[Video]\nMode=1\nShadows=Q_HIGH\nTextures=HIGH\nBlur=1\nFar=0.500000\n", File.ReadAllText(s.SettingsPath));
+
+        tab.PlayCommand.Execute("Performance");
+        s.Hub.Tick();
+        s.Settle();
+        s.Shot("modes-performance");
+        Assert.Equal((true, false, 120), (tab.IsPerformance, tab.IsQuality, s.Hub.PlanOf(s.Hub.Games[0]).Target));
+        Assert.Contains("Shadows=Q_MEDIUM\nTextures=LOW", File.ReadAllText(s.SettingsPath));
+        Assert.Equal(["Rendimiento", "Calidad", "Más opciones", "Deshacer todo"], InSight());
+
+        tab.PickCommand.Execute("40"); // by hand, so it is none of them any more
+        Assert.Equal((false, false), (tab.IsPerformance, tab.IsQuality));
+        tab.UndoCommand.Execute(null);
+        s.Hub.Tick();
+        Assert.Equal(AsItWas, File.ReadAllText(s.SettingsPath));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PlayMode.Quality, 60, "Va a 60 FPS también en Calidad.")]
+    [InlineData(PlayMode.Quality, 40, "En Calidad va a 40 FPS.")]
+    [InlineData(PlayMode.Quality, 22, "En Calidad se queda en 22 FPS. Le va mejor Rendimiento.")]
+    [InlineData(PlayMode.Performance, 120, "Va a 120 FPS.")]
+    [InlineData(PlayMode.Performance, 90, "Va a 90 FPS.")]
+    [InlineData(PlayMode.Performance, 30, "Va a 30 FPS. Pulsa Rendimiento otra vez y le saco más.")]
+    public void After_playing_it_says_how_far_the_mode_gets_in_that_game(PlayMode mode, double fps, string text)
+    {
+        using var s = new Stage([Pretty]);
+        File.WriteAllText(s.SettingsPath, AsItWas.Replace("LOW", "HIGH"));
+        s.Show().Press(Pad.A);
+        var tab = s.Game.Performance;
+        tab.PlayCommand.Execute($"{mode}");
+        s.Hub.Tick();
+        Assert.Equal("Listo. Juega un rato y te digo cómo va.", tab.ModeText);
+        void Played() { s.Hub.Log.Add(new("full", DateTimeOffset.Now, 10, 60, 60, FrameStats.Empty with { Frames = 5000, AvgFps = fps, CapableFps = fps }, s.Handheld.Now([], null))); tab.Refresh(); }
+        Played();
+        Assert.Equal(text, tab.ModeText);
+        if (!text.Contains("otra vez")) return;
+
+        tab.PlayCommand.Execute($"{mode}");
+        s.Hub.Tick();
+        Assert.Contains("Shadows=Q_LOW\nTextures=LOW", File.ReadAllText(s.SettingsPath));
+        Assert.Equal("Listo. Juega un rato y te digo cómo va.", tab.ModeText);
+        Played();
+        Assert.Equal("Este juego da para 30 FPS como mucho.", tab.ModeText);
+    }
+
+    [AvaloniaFact]
+    public void Of_a_game_whose_graphics_are_not_known_it_says_what_is_left_to_the_player()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.Right, Pad.A);
+        s.Game.Performance.PlayCommand.Execute("Quality");
+        Assert.Equal("No sé cambiar los gráficos de este juego: ponlos en alto en su menú. De los FPS me encargo yo.", s.Game.Performance.ModeText);
+    }
+
+    [AvaloniaFact]
+    public void In_the_panel_the_FPS_change_at_once_and_the_graphics_when_the_game_is_closed()
+    {
+        using var s = new Stage([Pretty]);
+        File.WriteAllText(s.SettingsPath, AsItWas);
+        s.StartGame("Full");
+        s.ShowWidget();
+        while (!s.Widget.OnPerformance) s.Press(Pad.RB);
+        s.Hub.MoreOptions = false;
+        var tab = s.Widget.Game!.Performance;
+        tab.PlayCommand.Execute("Quality");
+        s.Settle();
+        s.Shot("modes-panel");
+        s.Hub.Tick();
+        Assert.Equal((60, "Los FPS, ya. Los gráficos cambian en cuanto cierres el juego.", AsItWas), (s.Hub.Session!.State.Cap, tab.ModeText, File.ReadAllText(s.SettingsPath)));
+        s.CloseGame();
+        s.Hub.Tick();
+        Assert.Contains("Shadows=Q_HIGH", File.ReadAllText(s.SettingsPath));
+    }
+
+    [AvaloniaFact]
+    public void Without_knowing_its_graphics_there_is_nothing_to_move()
+    {
+        using var s = new Stage().Show();
+        s.Press(Pad.Right, Pad.A);
+        Assert.False(s.Game.Performance.HasKnobs);
+    }
+
     [AvaloniaFact]
     public void What_the_game_is_going_to_do_by_itself_the_driver_stops_doing_with_the_same_button()
     {
@@ -653,8 +789,8 @@ public class ScreenTests
         using var s = new Stage();
         s.StartGame("Full");
         s.ShowWidget();
-        s.Press(Pad.A); // it starts on 30
-        Assert.Equal(new Performance.Setting(true, 30), s.Handheld.Amd.State.Cap);
+        s.Press(Pad.A); // it starts on the FPS first
+        Assert.Equal(new Performance.Setting(true, 120), s.Handheld.Amd.State.Cap);
         s.Press(Pad.RB);
         var t = s.Widget.Game!.Trophies;
         Assert.Equal("Primer jefe", t.Title);

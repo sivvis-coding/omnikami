@@ -11,6 +11,7 @@ namespace SoraKami.App.Views;
 
 public partial class LibraryView : UserControl { public LibraryView() => InitializeComponent(); }
 public partial class FpsPanel : UserControl { public FpsPanel() => InitializeComponent(); }
+public partial class GraphicsPanel : UserControl { public GraphicsPanel() => InitializeComponent(); }
 public partial class PerformanceView : UserControl { public PerformanceView() => InitializeComponent(); }
 public partial class TrophiesView : UserControl { public TrophiesView() => InitializeComponent(); }
 

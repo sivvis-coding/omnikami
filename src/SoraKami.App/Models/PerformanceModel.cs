@@ -31,6 +31,19 @@ public sealed partial class AdviceCard(Advice advice, Action<AdviceCard> act, st
     [RelayCommand] private void Act() => act(this);
 }
 
+/// <summary>One option of the graphics, with a button on each side.</summary>
+public sealed partial class KnobRow(Knob knob, Action<Option, string> to) : ObservableObject
+{
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Now))] public partial Knob Knob { get; set; } = knob;
+    public string Name => Knob.Name;
+    public string Now => Knob.Now;
+    public string LessName => $"Menos: {Name}";
+    public string MoreName => $"Más: {Name}";
+    // At the end of the way the button stays: if it went, the gamepad would be left on another one.
+    [RelayCommand] private void Less() { if (Knob.Less is { } value) to(Knob.Option, value); }
+    [RelayCommand] private void More() { if (Knob.More is { } value) to(Knob.Option, value); }
+}
+
 public sealed partial class PerformanceModel : ObservableObject
 {
     public static readonly int[] Presets = [30, 40, 60];
@@ -197,7 +210,7 @@ public sealed partial class PerformanceModel : ObservableObject
         {
             (HasNumbers, Average, Mood) = (false, null, Mood.Asleep);
             Headline = "Aún no lo he visto en marcha";
-            Detail = "Elige los FPS, abre el juego y juega unos minutos. Yo mido mientras tanto.";
+            Detail = "Elige cómo quieres jugar y abre el juego. Yo mido mientras tanto.";
         }
 
         var permission = _hub.Handheld.Permission();
@@ -227,10 +240,95 @@ public sealed partial class PerformanceModel : ObservableObject
         var now = _hub.SituationOf(_game, _say);
         foreach (var a in Advisor.Advise(now, Symptom)) Advice.Add(new(a, Act, file));
         NothingToAdvise = Advice.Count == 0;
+        ShowKnobs(now);
+        ShowMode(now);
         // In the panel, what changes the game has no button of its own.
         bool useful = Advice.Count(a => a.Advice is { Set: not null } or { Driver: not null }) > 1 || Session is not null && Advice.Any(a => a.Advice.Set is not null);
         _all = useful && Proposal.All(Advice.Select(a => a.Advice), Symptom, now) is { } what ? (what, now) : null;
         AllText = _all is { } all && Proposals.Changes(all.What, all.Now) is var (atOnce, later) ? string.Join('\n', atOnce.Concat(later)) : "";
+    }
+
+    // --- one button for all of it ---
+
+    public bool IsPerformance => _hub.Saved(_game.Profile.Id).Mode == PlayMode.Performance;
+    public bool IsQuality => _hub.Saved(_game.Profile.Id).Mode == PlayMode.Quality;
+    /// <summary>What comes next, or how far it has got in this game.</summary>
+    [ObservableProperty] public partial string ModeText { get; private set; } = "";
+    /// <summary>A mod that would do it better, if there is one.</summary>
+    [ObservableProperty] public partial string? BetterMod { get; private set; }
+    [RelayCommand] private void SeeMod() => _showMods();
+
+    public bool More { get => _hub.MoreOptions; private set { _hub.MoreOptions = value; OnPropertyChanged(); } }
+    [RelayCommand] private void ToggleMore() => More = !More;
+
+    private Proposal For(PlayMode mode, Situation now) => Proposal.For(mode, now, _hub.Handheld.RefreshHz(), IsPerformance && IsShort(now));
+    private bool IsShort(Situation now) => _hub.Tried(_game) && now.Stats.Frames > 0 && !now.Stats.Reaches(Advisor.Smooth);
+
+    [RelayCommand]
+    private void Play(string mode)
+    {
+        var (picked, now) = (Enum.Parse<PlayMode>(mode), _hub.SituationOf(_game, _say));
+        try
+        {
+            _hub.Carry(_game, For(picked, now), now, picked);
+            if (Session?.Failed is { } failed) _say(failed);
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
+        Refresh();
+    }
+
+    private void ShowMode(Situation now)
+    {
+        var saved = _hub.Saved(_game.Profile.Id);
+        bool known = Proposals.HasLevels(now);
+        var better = saved.Mode is not { } wanted ? null
+            : _game.Profile.Recipes.GetValueOrDefault(wanted == PlayMode.Quality ? Games.Symptom.Blurry : Games.Symptom.Stutter)?.Select(r => r.Mod).FirstOrDefault(m => m is not null);
+        BetterMod = _game.Profile.Mods.FirstOrDefault(m => m.Id == better && !now.Mods.Contains(m.Id))?.Name is { } name ? $"Con el mod {name} iría mejor" : null;
+        ModeText = saved.Mode switch
+        {
+            null => "Elige uno y yo me encargo del resto.",
+            _ when saved.Later is not null && Session is not null => "Los FPS, ya. Los gráficos cambian en cuanto cierres el juego.",
+            { } mode when !_hub.Tried(_game) || now.Stats.Frames == 0 => known ? "Listo. Juega un rato y te digo cómo va."
+                : $"No sé cambiar los gráficos de este juego: ponlos en {(mode == PlayMode.Quality ? "alto" : "medio")} en su menú. De los FPS me encargo yo.",
+            PlayMode.Performance when IsShort(now) && For(PlayMode.Performance, now).Set.Count > 0 => $"Va a {now.Stats.AvgFps:0} FPS. Pulsa Rendimiento otra vez y le saco más.",
+            PlayMode.Performance when IsShort(now) => $"Este juego da para {now.Stats.AvgFps:0} FPS como mucho.",
+            PlayMode.Performance => $"Va a {now.Stats.AvgFps:0} FPS.",
+            _ when now.Stats.Reaches(Advisor.Smooth) => "Va a 60 FPS también en Calidad.",
+            _ when !now.Stats.Reaches(TargetKeeper.Floor) => $"En Calidad se queda en {now.Stats.AvgFps:0} FPS. Le va mejor Rendimiento.",
+            _ => $"En Calidad va a {now.Stats.AvgFps:0} FPS.",
+        };
+    }
+
+    // --- the graphics by hand ---
+
+    public ObservableCollection<KnobRow> Knobs { get; } = [];
+    [ObservableProperty] public partial bool HasKnobs { get; private set; }
+    [ObservableProperty] public partial bool Adjusting { get; private set; }
+    public string KnobsWhen => Session is null ? "Lo verás la próxima vez que abras el juego." : "Lo cambio en cuanto cierres el juego.";
+    [RelayCommand] private void Adjust() => Adjusting = !Adjusting;
+
+    private void ShowKnobs(Situation now)
+    {
+        var knobs = Proposals.Knobs(now);
+        // The same rows, so that the gamepad stays where it is.
+        if (knobs.Select(k => k.Option).SequenceEqual(Knobs.Select(k => k.Knob.Option))) foreach (var (row, knob) in Knobs.Zip(knobs)) row.Knob = knob;
+        else
+        {
+            Knobs.Clear();
+            foreach (var knob in knobs) Knobs.Add(new(knob, (option, value) => Change(_ => new Dictionary<Option, string> { [option] = value })));
+        }
+        HasKnobs = knobs.Count > 0;
+    }
+
+    private void Change(Func<Situation, IReadOnlyDictionary<Option, string>> to)
+    {
+        var now = _hub.SituationOf(_game, _say);
+        var what = new Proposal(Goal.Other, now.Plan, to(now));
+        if (what.Set.Count == 0) { _say("Ya está así."); return; }
+        if (Proposals.Against(what, now) is { } why) { _say(why); return; }
+        try { _hub.Carry(_game, what, now); }
+        catch (Exception e) when (Trouble.Expected(e)) { _say(Trouble.Text(e)); }
+        Refresh();
     }
 
     /// <summary>Like agreeing on it in the panel: at once what can be, the rest when the game is closed, and it can be undone.</summary>
@@ -277,7 +375,7 @@ public sealed partial class PerformanceModel : ObservableObject
         {
             { Cap: null } => "Sin límite",
             { Ignored: true } => "Este juego no hace caso al límite",
-            { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"Ajustado a {now}",
+            { Cap: { } now, Plan.Target: { } wanted } when now < wanted => _hub.Saved(_game.Profile.Id).Mode is null ? $"Ajustado a {now}" : $"Estable a {now}",
             { Cap: { } now, Ours: true } when !live.Stats.Reaches(now) => $"No llega a {now}",
             { Cap: { } now } when !live.Stats.Reaches(now) => "No llega a su límite", // nobody has chosen it here
             _ => "Va fino",
@@ -287,6 +385,7 @@ public sealed partial class PerformanceModel : ObservableObject
             { Message.Length: > 0 } => live.Message,
             { Ignored: true, Screen: ScreenMode.Window } => $"El juego va a {live.Stats.AvgFps:0} con el límite en {live.Cap}: el de AMD solo es seguro en pantalla completa exclusiva, y ahora está en ventana o sin bordes. {OwnLimit(live.Cap!.Value)}",
             { Ignored: true } => $"El driver tiene puesto el límite de {live.Cap}, pero el juego va a {live.Stats.AvgFps:0}. {OwnLimit(live.Cap!.Value)}",
+            { Cap: { } now, Plan.Target: { } wanted } when now < wanted && _hub.Saved(_game.Profile.Id).Mode is not null => "Es lo más alto que aguanta sin tirones en esta zona.",
             { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"No aguanta {wanted} FPS, así que lo mantengo en {now}. {Diagnosis.WhatLimits(live.Stats, wanted)}",
             _ => Diagnosis.WhatLimits(live.Stats, live.Plan.Target),
         };
@@ -294,6 +393,6 @@ public sealed partial class PerformanceModel : ObservableObject
 
     /// <summary>What is left when the driver cannot hold the game: the limit of the game itself, if it has one.</summary>
     private string OwnLimit(int fps) => Advice.Any(a => a.Advice.Set?.ContainsKey(Option.FrameCap) == true)
-        ? "Prueba con el del propio juego: lo tienes aquí abajo, para cuando lo cierres."
+        ? "Prueba con el del propio juego: lo tienes en «Más opciones», para cuando lo cierres."
         : $"Si el juego tiene su propio límite de FPS, ponlo en {fps} en sus opciones.";
 }

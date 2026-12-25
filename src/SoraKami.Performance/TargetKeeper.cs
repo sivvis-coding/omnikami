@@ -6,8 +6,8 @@ public readonly record struct KeeperDecision(KeeperAction Action, int? Cap, stri
 
 /// <summary>
 /// Keeps the frame rate even. If the game cannot hold what the player asked for, it moves the cap
-/// down to the next step that divides the screen's refresh rate (60 → 40 → 30 on 120 Hz), and back
-/// up when there is clear room. It never goes above the player's choice.
+/// down to what it does hold, among the steps that divide the screen's refresh rate (120 → 60 → 40 → 30 on 120 Hz) and 90, which these
+/// screens follow too, and back up when there is clear room. It never goes above the player's choice.
 /// </summary>
 public sealed class TargetKeeper
 {
@@ -30,7 +30,7 @@ public sealed class TargetKeeper
         Chosen = chosen;
         _steps = chosen is not { } want ? [] :
             [want, .. Enumerable.Range(1, refreshHz).Where(d => refreshHz % d == 0).Select(d => refreshHz / d)
-                .Where(f => f >= Floor && f < want && f <= 60).OrderDescending()];
+                .Where(f => f >= Floor && f <= 60).Append(90).Where(f => f < want && f <= refreshHz).OrderDescending()];
     }
 
     /// <summary>Feed one window of a few seconds of play. Menus and loading screens should be left out.</summary>
@@ -46,7 +46,9 @@ public sealed class TargetKeeper
         if (_bad >= BadWindowsToLower && _step < _steps.Length - 1)
         {
             // Failing soon after going up means the room was not real: wait longer before trying again.
-            _step++; _bad = _good = 0; _raisePenalty = Math.Min(_raisePenalty * 2, 8);
+            // Above 60 there are too many steps to go down one by one while the player waits.
+            do _step++; while (cap > 60 && _step < _steps.Length - 1 && _steps[_step] > window.AvgFps / HoldRatio);
+            _bad = _good = 0; _raisePenalty = Math.Min(_raisePenalty * 2, 8);
             return new(KeeperAction.Lower, Cap,
                 $"No llega a {cap} de forma estable (va a {window.AvgFps:0}). Lo fijo en {Cap}: se nota más suave.");
         }

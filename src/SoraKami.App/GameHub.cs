@@ -17,8 +17,10 @@ namespace SoraKami.App;
 /// <param name="Restore">When it is closed, its own options go back to how they were,</param>
 /// <param name="Later">and then these are changed.</param>
 /// <param name="Trial">The last change, until the player knows whether it has helped.</param>
+/// <param name="Mode">What goes first, while nothing else has been chosen after it,</param>
+/// <param name="Since">and when that was picked.</param>
 public sealed record SavedGame(GamePlan Plan, string? ExePath = null, string? AddedName = null,
-    GamePlan? Before = null, bool Restore = false, IReadOnlyDictionary<Option, string>? Later = null, Trial? Trial = null);
+    GamePlan? Before = null, bool Restore = false, IReadOnlyDictionary<Option, string>? Later = null, Trial? Trial = null, PlayMode? Mode = null, DateTimeOffset? Since = null);
 
 /// <summary>
 /// Joins the modules: knows the games, notices when one opens or closes and runs its session.
@@ -201,6 +203,7 @@ public sealed class GameHub : IDisposable
                 Plan = plan,
                 Before = plan.Target == saved.Plan.Target && saved.Before is { } before ? before with { Auto = plan.Auto } : null, // the automatic does not make it theirs
                 Trial = plan == saved.Plan ? saved.Trial : null, // with something else changed nobody could tell what has helped
+                Mode = plan == saved.Plan ? saved.Mode : null,
             });
             SessionOf(game)?.SetPlan(plan, limit);
         }
@@ -231,13 +234,21 @@ public sealed class GameHub : IDisposable
         }
     }
 
+    /// <summary>Whether what has been measured is from after its mode was picked. The graphics only change with the game closed.</summary>
+    public bool Tried(KnownGame game) => Saved(game.Profile.Id) is { Mode: not null, Later: null, Since: { } since }
+        && (SessionOf(game) is { } session ? session.Began : Log.Read(game.Profile.Id) is [.., var last] ? last.Start : since) > since;
+
+    /// <summary>The player wants to see what does not fit in two buttons.</summary>
+    public bool MoreOptions { get; set; }
+
     /// <summary>Whether the game is still open and nobody has changed anything since <paramref name="saved"/> was read.</summary>
     public bool Stands(KnownGame game, SavedGame saved) => SessionOf(game) is not null && Saved(game.Profile.Id) with { ExePath = saved.ExePath } == saved;
 
     /// <summary>Makes the changes: at once what can be, and the rest when the game is closed.</summary>
     /// <param name="now">What the player was looking at when they agreed.</param>
     /// <returns>How it was, for <see cref="Return"/>.</returns>
-    public SavedGame Carry(KnownGame game, Proposal proposal, Situation now)
+    /// <param name="mode">It is all that this mode asks for.</param>
+    public SavedGame Carry(KnownGame game, Proposal proposal, Situation now, PlayMode? mode = null)
     {
         SavedGame was;
         lock (_lock)
@@ -254,6 +265,7 @@ public sealed class GameHub : IDisposable
                 Before = ByHand(saved, proposal.Plan),
                 Later = proposal.Set.Count == 0 ? saved.Later : saved.Later.With(proposal.Set),
                 Trial = mixed ? null : Trial.Of(proposal, now, session?.Lately(), saved.Trial),
+                Mode = mode, Since = mode is null ? null : DateTimeOffset.Now,
             });
             Put(session, proposal.Plan, saved.Plan);
             _waiting = true;
@@ -295,7 +307,7 @@ public sealed class GameHub : IDisposable
             Return(game, saved with
             {
                 Plan = trial.OldPlan, Before = ByHand(saved, trial.OldPlan),
-                Later = trial.OldSet.Count > 0 ? trial.OldSet : null, Trial = null,
+                Later = trial.OldSet.Count > 0 ? trial.OldSet : null, Trial = null, Mode = null,
             });
         }
     }
@@ -321,7 +333,7 @@ public sealed class GameHub : IDisposable
             bool later = settings?.CanRestore == true && IsOpen(game);
             if (!later) settings?.Restore();
             var plan = (saved.Before ?? saved.Plan) with { Driver = null };
-            Save(game.Profile.Id, saved with { Plan = plan, Before = null, Restore = later, Later = null, Trial = null });
+            Save(game.Profile.Id, saved with { Plan = plan, Before = null, Restore = later, Later = null, Trial = null, Mode = null });
             _waiting = true;
             string? failed = null;
             if (SessionOf(game) is { } session)

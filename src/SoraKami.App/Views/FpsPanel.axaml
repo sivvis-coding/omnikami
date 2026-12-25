@@ -18,16 +18,35 @@
       </Grid>
     </Border>
     <Button Content="Volver a ponerlo" Classes="main fill" IsVisible="{Binding CanPutBack}" Command="{Binding PutBackCommand}" />
-    <TextBlock Classes="title" Text="¿A cuántos FPS lo quieres?" />
-    <Grid ColumnDefinitions="*,*,*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-      <Button Content="30" Classes="fill" Classes.chosen="{Binding Is30}" Command="{Binding PickCommand}" CommandParameter="30" />
-      <Button Content="40" Classes="fill" Grid.Column="1" Classes.chosen="{Binding Is40}" Command="{Binding PickCommand}" CommandParameter="40" />
-      <Button Content="60" Classes="fill" Grid.Column="2" Classes.chosen="{Binding Is60}" Command="{Binding PickCommand}" CommandParameter="60" />
-      <Button Content="Sin límite" Classes="fill" Grid.Column="3" Classes.chosen="{Binding IsFree}" Command="{Binding PickCommand}" CommandParameter="free" />
-      <Button Content="−" Classes="fill" Grid.Row="1" Command="{Binding StepCommand}" CommandParameter="-5" AutomationProperties.Name="Cinco menos" />
-      <Button Content="{Binding Custom}" Classes="fill" Grid.Row="1" Grid.Column="1" Classes.chosen="{Binding IsCustom}" Command="{Binding PickCommand}" CommandParameter="custom" />
-      <Button Content="+" Classes="fill" Grid.Row="1" Grid.Column="2" Command="{Binding StepCommand}" CommandParameter="5" AutomationProperties.Name="Cinco más" />
-      <Button Content="{Binding AutoText}" Classes="fill" Grid.Row="1" Grid.Column="3" Classes.chosen="{Binding Auto}" Command="{Binding ToggleAutoCommand}" />
+    <TextBlock Classes="title" Text="¿Cómo quieres jugar?" />
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+      <Button Classes="fill" Classes.chosen="{Binding IsPerformance}" Command="{Binding PlayCommand}" CommandParameter="Performance" AutomationProperties.Name="Rendimiento">
+        <StackPanel Margin="4,8" Spacing="2"><TextBlock FontSize="20" Text="Rendimiento" TextAlignment="Center" /><TextBlock FontSize="15" FontWeight="Normal" Text="Primero los FPS" TextAlignment="Center" /></StackPanel>
+      </Button>
+      <Button Grid.Column="1" Classes="fill" Classes.chosen="{Binding IsQuality}" Command="{Binding PlayCommand}" CommandParameter="Quality" AutomationProperties.Name="Calidad">
+        <StackPanel Margin="4,8" Spacing="2"><TextBlock FontSize="20" Text="Calidad" TextAlignment="Center" /><TextBlock FontSize="15" FontWeight="Normal" Text="Primero la imagen" TextAlignment="Center" /></StackPanel>
+      </Button>
     </Grid>
+    <TextBlock Text="{Binding ModeText}" />
+    <Button Classes="fill" Content="{Binding BetterMod}" Command="{Binding SeeModCommand}" IsVisible="{Binding BetterMod, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <WrapPanel ItemSpacing="12" LineSpacing="12">
+      <Button Content="Más opciones" Classes.chosen="{Binding More}" Command="{Binding ToggleMoreCommand}" />
+      <Button Content="Deshacer todo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+    </WrapPanel>
+    <StackPanel Spacing="14" IsVisible="{Binding More}">
+      <TextBlock Classes="title" Text="¿A cuántos FPS lo quieres?" />
+      <Grid ColumnDefinitions="*,*,*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+        <Button Content="30" Classes="fill" Classes.chosen="{Binding Is30}" Command="{Binding PickCommand}" CommandParameter="30" />
+        <Button Content="40" Classes="fill" Grid.Column="1" Classes.chosen="{Binding Is40}" Command="{Binding PickCommand}" CommandParameter="40" />
+        <Button Content="60" Classes="fill" Grid.Column="2" Classes.chosen="{Binding Is60}" Command="{Binding PickCommand}" CommandParameter="60" />
+        <Button Content="Sin límite" Classes="fill" Grid.Column="3" Classes.chosen="{Binding IsFree}" Command="{Binding PickCommand}" CommandParameter="free" />
+        <Button Content="−" Classes="fill" Grid.Row="1" Command="{Binding StepCommand}" CommandParameter="-5" AutomationProperties.Name="Cinco menos" />
+        <Button Content="{Binding Custom}" Classes="fill" Grid.Row="1" Grid.Column="1" Classes.chosen="{Binding IsCustom}" Command="{Binding PickCommand}" CommandParameter="custom" />
+        <Button Content="+" Classes="fill" Grid.Row="1" Grid.Column="2" Command="{Binding StepCommand}" CommandParameter="5" AutomationProperties.Name="Cinco más" />
+        <Button Content="{Binding AutoText}" Classes="fill" Grid.Row="1" Grid.Column="3" Classes.chosen="{Binding Auto}" Command="{Binding ToggleAutoCommand}" />
+      </Grid>
+      <TextBlock Classes="note" Text="Automático: si el juego no aguanta los FPS que eliges, los bajo a los que sí, y los vuelvo a subir cuando pueda." />
+      <v:GraphicsPanel />
+    </StackPanel>
   </StackPanel>
 </UserControl>

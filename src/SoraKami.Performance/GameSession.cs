@@ -43,6 +43,7 @@ public sealed class GameSession
     private readonly Func<Conditions> _conditions;
     private int _refreshHz;
     private readonly DateTimeOffset _start;
+    public DateTimeOffset Began => _start;
     private readonly Lock _lock = new();
     private readonly FrameWindows _windows = new();
     private readonly List<((GamePlan, int?, Limiter, int, bool) With, FrameStats Stats)> _history = [];

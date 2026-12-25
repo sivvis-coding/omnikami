@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:SoraKami.App.Models" x:Class="SoraKami.App.Views.GraphicsPanel" x:DataType="m:PerformanceModel" IsVisible="{Binding HasKnobs}">
+  <!-- The graphics of the game, by hand. The same in the window and in the widget. -->
+  <StackPanel Spacing="14">
+    <Button Content="Gráficos uno a uno" Classes="fill" Classes.chosen="{Binding Adjusting}" Command="{Binding AdjustCommand}" />
+    <Border Classes="card" IsVisible="{Binding Adjusting}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="note" Text="{Binding KnobsWhen}" />
+        <ItemsControl ItemsSource="{Binding Knobs}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="m:KnobRow">
+              <Grid ColumnDefinitions="*,48,96,48" ColumnSpacing="6">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="fill" Content="−" Command="{Binding LessCommand}" AutomationProperties.Name="{Binding LessName}" />
+                <TextBlock Grid.Column="2" Classes="strong" Text="{Binding Now}" TextAlignment="Center" VerticalAlignment="Center" />
+                <Button Grid.Column="3" Classes="fill" Content="+" Command="{Binding MoreCommand}" AutomationProperties.Name="{Binding MoreName}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
