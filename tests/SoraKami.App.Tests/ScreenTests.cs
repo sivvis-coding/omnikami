@@ -449,6 +449,13 @@ public class ScreenTests
         s.Shot("watts");
         Assert.Equal((14, "Te basta con 14 W para ir a 60 FPS."), (s.Handheld.Asus.Watts, tab.WattsText));
         Assert.Contains(Facts.Now(s.Hub), f => f == "Vatios: 14, los justos. Los del modo de Armoury Crate: 17");
+        s.Handheld.Running.Add(new(99, Path.Combine(s.Root, "browser.exe"), 1, true, true));
+        s.Hub.Tick();
+        s.Hub.Tick();
+        Assert.Equal(17, s.Handheld.Asus.Watts); // the browser has them all
+        s.Handheld.Running.RemoveAt(1);
+        s.Hub.Tick();
+        Assert.Equal(14, s.Handheld.Asus.Watts);
         s.CloseGame();
         Assert.Equal((17, new Enough(60, 14)), (s.Handheld.Asus.Watts, s.Hub.Saved("full").Enough));
         Assert.Equal("La última vez bastaron 14 W para ir a 60 FPS.", new PerformanceModel(s.Hub, s.Hub.Games[0], _ => { }, () => { }).WattsText);

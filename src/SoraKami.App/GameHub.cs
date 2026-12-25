@@ -515,8 +515,9 @@ public sealed class GameHub : IDisposable
                     changed = false;
                     Session?.Look();
                     OpenAgain(open: true);
-                    if (away) Session?.Away();
-                    else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
+                    if (away) Session?.Away(panel: front?.Id == Environment.ProcessId);
+                    else Session?.Here();
+                    if (!away && _measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
                     // Nobody looks at a launcher for a minute, so this is the program that mods go beside.
                     if (!away && ++_looks % 15 == 0) Session?.OnScreen(Handheld.RefreshHz());
                     if (!away && _looks == 30) Save(running.Game.Profile.Id, Saved(running.Game.Profile.Id) with { ExePath = running.ExePath });

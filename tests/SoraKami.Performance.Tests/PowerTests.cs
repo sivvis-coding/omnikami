@@ -113,6 +113,47 @@ public class PowerTests : InFolder
     }
 
     [Fact]
+    public void While_the_player_is_in_something_else_all_the_watts_are_back()
+    {
+        var s = Session(Saving);
+        Play(s, 8, needs: 15);
+        s.Away();
+        Assert.Equal(15, _asus.Watts); // it may be a notice
+        s.Here();
+        s.Away();
+        s.Away(panel: true); // nor is it leaving to open the panel
+        s.Away();
+        Assert.Equal(15, _asus.Watts);
+        s.Away();
+        Assert.Equal((25, null, false), (_asus.Watts, s.State.Watts, Guard().Changed));
+        for (int i = 0; i < 9; i++) s.Away();
+        s.Here();
+        Assert.Equal((15, 15, true), (_asus.Watts, s.State.Watts, s.State.Found)); // without looking for them again
+        s.Away();
+        s.Away();
+        s.End();
+        Assert.Equal((25, (60, 15)), (_asus.Watts, s.Enough));
+    }
+
+    [Fact]
+    public void With_another_mode_picked_while_away_it_begins_from_its_watts()
+    {
+        var s = Session(Saving);
+        Play(s, 8, needs: 15);
+        s.Away();
+        s.Away();
+        (_asus.Now, _asus.Watts) = (2, 13);
+        s.SetPlan(new(40, Saving: true)); // from somewhere else, and the player is still away
+        Assert.Equal((13, false), (_asus.Watts, Guard().Changed));
+        s.Here();
+        Play(s, 5, needs: 10);
+        Assert.InRange(_asus.Watts, 7, 13);
+        Assert.NotNull(s.State.Watts);
+        s.End();
+        Assert.Equal(13, _asus.Watts);
+    }
+
+    [Fact]
     public void Turned_off_all_of_them_are_back_at_once()
     {
         var s = Session(Saving);
