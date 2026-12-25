@@ -60,6 +60,15 @@ public partial class WidgetWindow : PadWindow
         else if (IsActive) Leave();
         else TakeControls(); // something else has got in front, and then not even B gets here
     }
+    private Func<nint>? _ask; // for the window of the game, if what was in front was not it
+    /// <summary>Always there after this, whoever asks: who was in front may be Game Bar, and the controls do not go back to that one.</summary>
+    /// <param name="game">Asked when the panel goes away, because the game may not have been seen yet. 0 if there is none.</param>
+    public void Bring(Func<nint> game)
+    {
+        if (IsVisible) { if (!IsActive) TakeControls(); return; }
+        Come();
+        _ask = game;
+    }
     /// <summary>Runs it when the panel is out of the way, which may be now.</summary>
     public void Afterwards(Action run) { if (IsVisible) _next = run; else run(); }
 
@@ -92,6 +101,7 @@ public partial class WidgetWindow : PadWindow
     public void Leave()
     {
         if (!IsVisible) return;
+        if (_ask is { } ask) (_game, _ask) = (ask(), null);
         Hide();
         Model?.Disappear();
         (_next, var next) = (null, _next);

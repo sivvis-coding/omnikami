@@ -24,6 +24,11 @@ public sealed class App : Application
     /// <summary>Signalled by a second copy of the program before it leaves.</summary>
     internal static WaitHandle? Again { get; set; }
 
+    /// <summary>Opened by the link of Game Bar: out of sight, but for the panel.</summary>
+    internal static bool FromLink { get; set; }
+    /// <summary>Signalled by a second copy that was opened by that link.</summary>
+    internal static WaitHandle? AskedForPanel { get; set; }
+
     public override void Initialize()
     {
         // The words are in Spanish, so the numbers are too, whatever the language of Windows.
@@ -79,6 +84,7 @@ public sealed class App : Application
             var paint = DispatcherTimer.Run(() => { Paint(); return true; }, TimeSpan.FromSeconds(15));
             TrayIcon.SetIcons(this, [icon]);
             if (!Background) window.Show();
+            else if (FromLink) onScreen(Panel);
             else if (model.Settings.OpenedAlone(DateTime.Now) is { } ready) new NoticeWindow(ready).Show();
             if (NotReplaced) model.Library.Update.Failed();
             // By then this version works, and the one before is not needed.
@@ -86,7 +92,9 @@ public sealed class App : Application
             if (ShowWidget) DispatcherTimer.RunOnce(widget.Toggle, TimeSpan.FromSeconds(12));
             // Opening the program again brings back the one that is by the clock.
             var again = Again is { } a ? ThreadPool.RegisterWaitForSingleObject(a, (_, _) => onScreen(Open), null, Timeout.Infinite, executeOnlyOnce: false) : null;
-            desktop.Exit += (_, _) => { again?.Unregister(null); paint.Dispose(); icon.Dispose(); stop.Cancel(); summon.Dispose(); };
+            var asked = AskedForPanel is { } p ? ThreadPool.RegisterWaitForSingleObject(p, (_, _) => onScreen(Panel), null, Timeout.Infinite, executeOnlyOnce: false) : null;
+            void Panel() => widget.Bring(() => OperatingSystem.IsWindows() && hub.ActiveProcess is { } game ? FrontWindow.Of(game) : 0);
+            desktop.Exit += (_, _) => { again?.Unregister(null); asked?.Unregister(null); paint.Dispose(); icon.Dispose(); stop.Cancel(); summon.Dispose(); };
 
             // On a dark taskbar the dark one would not be seen.
             void Paint()

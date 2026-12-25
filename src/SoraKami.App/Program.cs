@@ -13,6 +13,8 @@ internal static class EntryPoint
     [STAThread]
     public static int Main(string[] args)
     {
+        var linked = PanelLink.Read(args);
+        if (linked == Linked.Nothing) return 0;
         if (OperatingSystem.IsWindows() && Impostors.Beside(Environment.ProcessPath!, Environment.SystemDirectory) is { Count: > 0 } impostors)
         {
             Impostors.Warn(impostors);
@@ -22,19 +24,24 @@ internal static class EntryPoint
         if (args is [Updater.Order, var program, var number]) return Replace(program, int.Parse(number));
         App.NotReplaced = args.Contains(NotReplaced);
         App.Demo = args.Contains("--demo");
-        App.Background = args.Contains("--background");
+        App.FromLink = linked == Linked.Panel;
+        App.Background = App.FromLink || args.Contains("--background");
         App.ShowWidget = args.Contains("--widget");
         if (App.Demo || !OperatingSystem.IsWindows()) return Run(args);
 
         // Two copies would fight over the driver. The second one calls the first and leaves, also when that one is still called OmniKami.
         using var again = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\OmniKami.Again", out bool first);
+        using var panel = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SoraKami.Panel");
         if (!first)
         {
+            if (App.FromLink) { FrontWindow.LetOthers(); panel.Set(); return 0; }
             // Unless it was Windows who opened it: nobody has asked to see anything.
             if (!App.Background) { FrontWindow.LetOthers(); again.Set(); }
             return 0;
         }
-        App.Again = again;
+        (App.Again, App.AskedForPanel) = (again, panel);
+        try { PanelLink.Follow(); }
+        catch (Exception e) when (Trouble.Expected(e)) { } // the rest does not need it
         return Run(args);
     }
 

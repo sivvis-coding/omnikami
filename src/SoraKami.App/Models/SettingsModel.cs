@@ -142,6 +142,23 @@ public sealed partial class SettingsModel(GameHub hub, Action<KnownGame> open, A
         SayStart();
     }
 
+    public bool FromGameBar => _fromGameBar ??= hub.Handheld.OpensFromGameBar;
+    private bool? _fromGameBar;
+    public string GameBarText => $"Abrirme desde Game Bar: {(FromGameBar ? "sí" : "no")}";
+    [RelayCommand]
+    private void ToggleGameBar()
+    {
+        try
+        {
+            hub.Handheld.OpensFromGameBar = !FromGameBar;
+            Problems = FromGameBar ? "Hecho: ya no me abrirá." : "Hecho. En Game Bar, elige el widget de SoraKami y pulsa «Abrir SoraKami».";
+        }
+        catch (Exception e) when (Trouble.Expected(e)) { Problems = Trouble.Text(e); }
+        _fromGameBar = null;
+        OnPropertyChanged(nameof(FromGameBar));
+        OnPropertyChanged(nameof(GameBarText));
+    }
+
     /// <summary>Says when Windows opened it, or nothing if it was the player. Without it nobody could tell whether it works in Xbox mode, which has no clock to look by.</summary>
     [ObservableProperty] public partial string AloneText { get; private set; } = "";
     /// <returns>What to say on the screen, or nothing if the icon by the clock says it already: in Xbox mode there is none.</returns>

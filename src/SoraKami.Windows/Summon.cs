@@ -164,6 +164,13 @@ public static unsafe partial class FrontWindow
     /// <summary>Without waiting for it: a game that is busy would hold us too.</summary>
     internal static void Unfold(nint window) { const int Restore = 9; if (IsPutAway(window)) ShowWindowAsync(window, Restore); }
 
+    /// <summary>The window of a program, or 0.</summary>
+    public static nint Of(int process)
+    {
+        try { using var p = System.Diagnostics.Process.GetProcessById(process); return p.MainWindowHandle; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return 0; } // it has ended
+    }
+
     /// <summary>Gives the title bar the colour of what is under it, and that of the text to its letters.</summary>
     /// <param name="ground">0xRRGGBB, as the other.</param>
     public static void PaintTitle(nint window, uint ground, uint letters)

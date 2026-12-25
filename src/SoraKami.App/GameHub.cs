@@ -87,6 +87,8 @@ public sealed class GameHub : IDisposable
 
     /// <summary>The game that is open now.</summary>
     public KnownGame? Active => _running?.Game;
+    /// <summary>The program of that game.</summary>
+    public int? ActiveProcess => _running?.ProcessId;
     public GameSession? Session { get; private set; }
 
     /// <summary>A game was opened or closed. Raised from any thread.</summary>
