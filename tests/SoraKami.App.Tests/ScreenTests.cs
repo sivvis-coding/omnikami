@@ -701,4 +701,69 @@ public class ScreenTests
     private static string Name(InputElement e) => (e as ContentControl)?.Content?.ToString() ?? e.GetType().Name;
     private static void Focus(Stage s, string content) =>
         s.Window!.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == content).Focus();
+
+    [AvaloniaFact]
+    public void What_is_chosen_in_one_window_is_seen_in_the_other()
+    {
+        using var s = new Stage([new("full", file => file != "game.json" ? null : """
+            {"id":"full","name":"Full","steamAppId":1,"exe":"Full.exe","antiCheat":"none",
+             "settings":{"path":"%LOCALAPPDATA%/Full/config.ini","format":"ini","options":{"frameCap":{"key":"Video/Cap","values":["30","60"]}}}}
+            """)]);
+        File.WriteAllText(s.SettingsPath, "[Video]\nCap=60\n");
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60));
+        s.Show();
+        s.StartGame("Full");
+        var window = s.Game.Performance;
+        s.ShowWidget();
+        var panel = s.Widget.Game!.Performance;
+        Assert.Equal((true, true), (window.Is60, panel.Is60));
+
+        var changes = new List<string?>();
+        window.PropertyChanged += (_, c) => changes.Add(c.PropertyName);
+        panel.PickCommand.Execute("30");
+        s.Settle();
+        Assert.Equal((true, false), (window.Is30, window.Is60));
+        Assert.Contains(string.Empty, changes); // and the screen has been told
+        Assert.Equal(["Prepara el juego para 30 FPS"], window.Advice.Select(a => a.Title));
+        window.PickCommand.Execute("60");
+        s.Settle();
+        Assert.Equal((true, 0), (panel.Is60, panel.Advice.Count));
+        panel.StepCommand.Execute("5");
+        Assert.Equal((50, 50, true), (panel.Custom, window.Custom, window.IsCustom));
+        window.UndoCommand.Execute(null);
+        Assert.Equal(panel.Auto, window.Auto);
+
+        s.CloseGame();
+        window.PickCommand.Execute("30");
+        Assert.Equal(["Prepara el juego para 30 FPS"], window.Advice.Select(a => a.Title));
+    }
+
+    [AvaloniaFact]
+    public void A_game_that_draws_nothing_is_not_said_to_run_well()
+    {
+        using var s = new Stage().Show();
+        s.Handheld.Capable = 90;
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(60));
+        s.StartGame("Full");
+        for (int i = 0; i < 5; i++) s.Hub.Tick();
+        Assert.Equal("Midiendo…", s.Game.Performance.Headline); // it has not begun
+        Play(6);
+        Assert.Equal(("Va fino", true), (s.Game.Performance.Headline, s.Game.Performance.HasNumbers));
+        s.Hub.Tick();
+        s.Hub.Tick();
+        Assert.Equal("Va fino", s.Game.Performance.Headline); // a moment is nothing
+        s.Hub.Tick();
+        Assert.Equal(("En pausa", "El juego está parado o minimizado. Antes iba a 60 FPS. Vuelve a él y sigo midiendo.", false),
+            (s.Game.Performance.Headline, s.Game.Performance.Detail, s.Game.Performance.HasNumbers));
+        Assert.Contains("FPS: sin medir", string.Join('\n', Facts.Now(s.Hub)));
+        s.Shot("paused");
+        s.Hub.SetPlan(s.Hub.Active!, new(40));
+        Assert.Equal("En pausa", s.Game.Performance.Headline); // choosing does not wake it up
+        Play(1);
+        Assert.Equal("Midiendo…", s.Game.Performance.Headline);
+        Play(6);
+        Assert.Equal(("Va fino", "40"), (s.Game.Performance.Headline, s.Game.Performance.Fps));
+
+        void Play(double seconds) { foreach (var f in s.Handheld.Play(seconds)) s.Hub.Session!.Add(f); s.Settle(); }
+    }
 }
