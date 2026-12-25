@@ -46,6 +46,7 @@ public sealed class DemoHandheld : IHandheld
     public double Capable { get; set; } = 48;
     /// <summary>The pretend game does not do as the limit of the driver says.</summary>
     public bool Deaf { get; set; }
+    public ScreenMode Screen { get; set; }
     /// <summary>It plays by itself, a second each second. If not, only what <see cref="Play"/> gives counts, however slow the machine is.</summary>
     public bool ByItself { get; init; }
     public bool OnBattery { get; set; }
@@ -133,7 +134,7 @@ public sealed class DemoHandheld : IHandheld
         {
             double work = 1000 / Capable, ms = !Deaf && Amd.State.Cap is { On: true } cap ? Math.Max(work, 1000.0 / cap.Value) : work;
             t += ms / 1000;
-            yield return new("demo", 1, ms, work * .4, work * .98, false);
+            yield return new("demo", 1, ms, work * .4, work * .98, false, Screen);
         }
     }
 

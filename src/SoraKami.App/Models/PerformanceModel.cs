@@ -260,6 +260,7 @@ public sealed partial class PerformanceModel : ObservableObject
         Detail = live switch
         {
             { Message.Length: > 0 } => live.Message,
+            { Ignored: true, Screen: ScreenMode.Window } => $"El juego va a {live.Stats.AvgFps:0} con el límite en {live.Cap}: el de AMD solo es seguro en pantalla completa exclusiva, y ahora está en ventana o sin bordes. {OwnLimit(live.Cap!.Value)}",
             { Ignored: true } => $"El driver tiene puesto el límite de {live.Cap}, pero el juego va a {live.Stats.AvgFps:0}. {OwnLimit(live.Cap!.Value)}",
             { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"No aguanta {wanted} FPS, así que lo mantengo en {now}. {Diagnosis.WhatLimits(live.Stats, wanted)}",
             _ => Diagnosis.WhatLimits(live.Stats, live.Plan.Target),

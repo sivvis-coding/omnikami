@@ -709,6 +709,19 @@ public class GameSessionTests : InFolder
     }
 
     [Fact]
+    public void Says_how_the_game_has_the_screen_as_it_is_now()
+    {
+        var s = Session(new(40));
+        Play(s, 40, 6);
+        Assert.Equal(ScreenMode.Unknown, s.State.Screen);
+        foreach (var mode in new[] { ScreenMode.Window, ScreenMode.Exclusive })
+        {
+            for (int i = 0; i < 420; i++) s.Add(new("g", 1, 25, 5, 24, false, mode));
+            Assert.Equal(mode, s.State.Screen);
+        }
+    }
+
+    [Fact]
     public void Nobody_ignores_a_limit_that_is_not_there()
     {
         var s = Session(new(null, Free: true));
