@@ -150,3 +150,41 @@ public class FrameCaptureTests : InFolder
         Assert.NotEqual(0u, FrameCapture.EndSession(Name));
     }
 }
+
+/// <summary>With a window of our own that nobody sees and that never takes the front from whoever is using the machine.</summary>
+public class FrontWindowTests
+{
+    [Fact]
+    public void Only_what_has_been_put_away_is_brought_back_and_to_where_it_was()
+    {
+        const uint Popup = 0x80000000, Visible = 0x10000000, NeverActive = 0x08000000, NotListed = 0x80;
+        const int Fold = 7, Remove = 1; // minimised without giving the front to anybody
+        nint window = CreateWindowExW(NeverActive | NotListed, "Static", "SoraKami test", Popup | Visible, -3000, -3000, 320, 200, 0, 0, 0, 0);
+        Assert.NotEqual(0, window);
+        try
+        {
+            var there = FrontWindow.Middle(window);
+            Assert.False(FrontWindow.IsPutAway(window));
+            FrontWindow.Unfold(window);
+            Attend();
+            Assert.Equal((false, there), (FrontWindow.IsPutAway(window), FrontWindow.Middle(window)));
+
+            ShowWindow(window, Fold);
+            Assert.True(FrontWindow.IsPutAway(window));
+            FrontWindow.Unfold(window);
+            for (int i = 0; i < 100 && FrontWindow.IsPutAway(window); i++) { Attend(); Thread.Sleep(5); }
+            Assert.Equal((false, there), (FrontWindow.IsPutAway(window), FrontWindow.Middle(window)));
+        }
+        finally { DestroyWindow(window); }
+        Assert.False(FrontWindow.IsPutAway(0));
+        FrontWindow.GiveBack(0); // called from nowhere
+
+        static void Attend() => PeekMessageW(new byte[64], 0, 0, 0, Remove);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern nint CreateWindowExW(uint more, string kind, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint module, nint with);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int how);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool DestroyWindow(nint window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool PeekMessageW(byte[] message, nint window, uint from, uint to, int remove);
+}

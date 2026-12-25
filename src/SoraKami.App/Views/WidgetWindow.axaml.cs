@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using SoraKami.App.Models;
 using SoraKami.Windows;
 
@@ -10,6 +11,14 @@ public partial class WidgetWindow : PadWindow
 {
     private nint _game;
     private Action? _next;
+    private int _times;
+
+    // What Windows does with the game, for the tests to do without a real one.
+    internal Func<nint> Front { get; init; } = () => OperatingSystem.IsWindows() ? FrontWindow.Current() : 0;
+    internal Func<nint, bool> IsPutAway { get; init; } = w => OperatingSystem.IsWindows() && FrontWindow.IsPutAway(w);
+    internal Action<nint> GiveBack { get; init; } = w => { if (OperatingSystem.IsWindows()) FrontWindow.GiveBack(w); };
+    /// <summary>What a game in exclusive full screen may take to put itself away.</summary>
+    internal TimeSpan Fold { get; init; } = TimeSpan.FromSeconds(1);
 
     public WidgetWindow()
     {
@@ -56,7 +65,7 @@ public partial class WidgetWindow : PadWindow
 
     private void Come()
     {
-        if (OperatingSystem.IsWindows()) _game = FrontWindow.Current();
+        _game = Front();
         Model?.Appear();
         LastFocus = null;
         // Where the game is, which may be a television.
@@ -66,8 +75,11 @@ public partial class WidgetWindow : PadWindow
             Height = screen.Bounds.Height / screen.Scaling;
             Position = new PixelPoint(screen.Bounds.Right - (int)Math.Ceiling(Width * screen.Scaling), screen.Bounds.Y);
         }
+        bool already = IsPutAway(_game);
         Show();
         TakeControls();
+        int mine = ++_times;
+        if (!already) DispatcherTimer.RunOnce(() => { if (IsVisible && mine == _times && IsPutAway(_game)) Model?.PutAway(); }, Fold);
     }
 
     private void TakeControls()
@@ -76,15 +88,14 @@ public partial class WidgetWindow : PadWindow
         if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } me) FrontWindow.Take(me.Handle);
     }
 
-    /// <summary>Goes away and gives the controls back to the game.</summary>
+    /// <summary>Goes away and gives the controls back to the game, unless there is something else to see: a game in exclusive full screen would come out only to go again.</summary>
     public void Leave()
     {
         if (!IsVisible) return;
         Hide();
         Model?.Disappear();
-        if (OperatingSystem.IsWindows()) FrontWindow.GiveBack(_game);
         (_next, var next) = (null, _next);
-        next?.Invoke();
+        if (next is null) GiveBack(_game); else next();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)

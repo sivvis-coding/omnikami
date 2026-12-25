@@ -42,7 +42,7 @@ public sealed class App : Application
             var model = new MainModel(hub, voice, onScreen) { Shown = !Background };
             var window = new MainWindow { DataContext = model };
             var widget = new WidgetWindow();
-            widget.DataContext = new WidgetModel(hub, voice, onScreen, widget.Leave, Open);
+            widget.DataContext = new WidgetModel(hub, voice, onScreen, widget.Leave, () => widget.Afterwards(Open));
             var stop = new CancellationTokenSource();
             var summon = new Summon(() => hub.Calls);
             summon.Called += what => onScreen(() => widget.Call(what, window, playing: hub.Active is not null, Open));

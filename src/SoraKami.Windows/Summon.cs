@@ -146,7 +146,19 @@ public static unsafe partial class FrontWindow
     /// <summary>The program that the player has just opened may come to the front; this lets another one do it instead.</summary>
     public static void LetOthers() { const uint Any = uint.MaxValue; AllowSetForegroundWindow(Any); }
 
-    public static void GiveBack(nint window) { if (window != 0) SetForegroundWindow(window); }
+    /// <summary>In exclusive full screen, a game puts itself away as soon as something else comes to the front.</summary>
+    public static bool IsPutAway(nint window) => window != 0 && IsIconic(window);
+
+    /// <summary>Coming to the front does not bring back a window that has been put away. One that has not is left as it is.</summary>
+    public static void GiveBack(nint window)
+    {
+        if (window == 0) return;
+        Unfold(window);
+        SetForegroundWindow(window);
+    }
+
+    /// <summary>Without waiting for it: a game that is busy would hold us too.</summary>
+    internal static void Unfold(nint window) { const int Restore = 9; if (IsPutAway(window)) ShowWindowAsync(window, Restore); }
 
     /// <summary>Gives the title bar the colour of what is under it, and that of the text to its letters.</summary>
     /// <param name="ground">0xRRGGBB, as the other.</param>
@@ -164,6 +176,8 @@ public static unsafe partial class FrontWindow
     private struct Rect { public int Left, Top, Right, Bottom; }
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetWindowRect(nint window, out Rect at);
     [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
+    [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsIconic(nint window);
+    [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool ShowWindowAsync(nint window, int how);
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint window);
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool AllowSetForegroundWindow(uint process);
     [LibraryImport("user32.dll")] private static partial uint SendInput(uint count, byte* inputs, int size);
