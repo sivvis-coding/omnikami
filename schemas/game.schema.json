@@ -80,7 +80,7 @@
             },
             "displayMode": {
               "$ref": "#/$defs/option",
-              "description": "Windowed, borderless or exclusive full screen."
+              "description": "Windowed, borderless or exclusive full screen. 'on' is borderless and 'off' is exclusive full screen, where the panel cannot be over the game. With both, SoraKami proposes the change."
             },
             "vsync": {
               "$ref": "#/$defs/option",

@@ -10,6 +10,15 @@
     "path": "%LOCALAPPDATA%/SB/Saved/Config/WindowsNoEditor/GameUserSettings.ini",
     "format": "ini",
     "options": {
+      "displayMode": {
+        "key": "/Script/SB.SBGameUserSettings/FullscreenMode",
+        "values": [
+          "0",
+          "1"
+        ],
+        "on": "1",
+        "off": "0"
+      },
       "frameCap": {
         "key": "/Script/SB.SBGameUserSettings/FrameLimit",
         "values": [

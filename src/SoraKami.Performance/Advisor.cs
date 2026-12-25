@@ -55,8 +55,14 @@ public static class Advisor
             if (what == Symptom.Blurry) all.AddRange(Sharpen(s));
         }
         all.AddRange(MoreFps(s));
+        if (IsExclusive(s)) all.Add(new("Pon el juego sin bordes", "Ahora está en pantalla completa exclusiva, y ahí no puedo salir encima: al llamarme, el juego se minimiza.",
+            Set: new Dictionary<Option, string> { [Option.DisplayMode] = s.Game.Settings!.Options[Option.DisplayMode].On! }));
         return all;
     }
+
+    /// <summary>In exclusive full screen nothing can be over the game. False if nobody knows, or if there is no way out of it that we know.</summary>
+    internal static bool IsExclusive(Situation s) =>
+        s.Game.Settings?.Options.GetValueOrDefault(Option.DisplayMode) is { On: not null, Off: { } exclusive } && s.Is(Option.DisplayMode, exclusive);
 
     /// <summary>The same rules, for any change. What was already wrong is no reason against it, unless it is what changes.</summary>
     /// <returns>Why it should not be made, or null.</returns>
@@ -191,7 +197,7 @@ public static class Advisor
         if (Slowest(s) == Performance.Limit.Gpu && !s.Stats.Reaches(s.Target) && !ownUpscaler)
         {
             if (s.Driver.Rsr is { On: false } rsr)
-                yield return new("Prueba RSR con menos resolución", "Actívalo y pon el juego a 900p o 720p en pantalla completa: la consola lo amplía a 1080p. Si el juego tiene FSR, úsalo en su lugar, que se ve mejor.",
+                yield return new("Prueba RSR con menos resolución", "Actívalo y pon el juego a 900p o 720p, en pantalla completa sin bordes si la tiene: la consola lo amplía a 1080p. Si el juego tiene FSR, úsalo en su lugar, que se ve mejor.",
                     Driver: new(Rsr: rsr with { On = true }));
             else if (s.Driver.Rsr is null && !lossless)
                 yield return new("Prueba Lossless Scaling", "Pon el juego en ventana sin bordes a 900p y deja que lo amplíe con FSR. Es de pago, en Steam.");
