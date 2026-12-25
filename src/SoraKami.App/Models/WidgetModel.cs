@@ -33,6 +33,7 @@ public sealed partial class WidgetModel : ObservableObject
         (_hub, Voice, _hide, _openApp) = (hub, voice, hide, openApp);
         Assistant = new(hub, Hear, () => Game, Say, onScreen);
         hub.Live += s => onScreen(() => Game?.Performance.Show(s));
+        hub.PlanChanged += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Performance.CatchUp(); });
         hub.Marked += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Trophies.CatchUp(); });
         hub.ActiveChanged += () => onScreen(() => { if (Shown) Refresh(); });
     }

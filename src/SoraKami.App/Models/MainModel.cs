@@ -250,6 +250,7 @@ public sealed partial class MainModel : ObservableObject
         hub.ActiveChanged += () => onScreen(ActiveChanged);
         hub.GamesChanged += () => onScreen(() => { if (Shown) Library.Refresh(); });
         hub.Live += s => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == _hub.Active?.Profile.Id) g.Performance.Show(s); });
+        hub.PlanChanged += id => onScreen(() => { if (Shown && Screen is GameModel g && g.Game.Profile.Id == id) g.Performance.CatchUp(); });
         hub.Marked += id => onScreen(() => { if (Screen is GameModel g && g.Game.Profile.Id == id) g.Trophies.CatchUp(); });
         hub.Message += m => onScreen(() => Say(m));
         hub.Noted += () => onScreen(() =>

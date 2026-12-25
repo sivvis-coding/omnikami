@@ -54,6 +54,8 @@ public sealed class GameHub : IDisposable
     public event Action? GamesChanged;
     /// <summary>New measurements, or something to tell the player. Raised from any thread.</summary>
     public event Action<LiveState>? Live;
+    /// <summary>What is agreed on for the game with this id is another thing now, whoever has changed it. The app and the widget may both be showing it. Raised from any thread.</summary>
+    public event Action<string>? PlanChanged;
     public event Action<string>? Message;
     public void Tell(string message) => Message?.Invoke(message);
     private int _changing;
@@ -202,6 +204,7 @@ public sealed class GameHub : IDisposable
             });
             SessionOf(game)?.SetPlan(plan, limit);
         }
+        PlanChanged?.Invoke(game.Profile.Id);
     }
 
     // --- changes that are agreed on ---
@@ -235,6 +238,7 @@ public sealed class GameHub : IDisposable
     /// <returns>How it was, for <see cref="Return"/>.</returns>
     public SavedGame Carry(KnownGame game, Proposal proposal, Situation now)
     {
+        SavedGame was;
         lock (_lock)
         {
             var (saved, session, theirs) = (Saved(game.Profile.Id), SessionOf(game), Theirs(game));
@@ -252,8 +256,10 @@ public sealed class GameHub : IDisposable
             });
             Put(session, proposal.Plan, saved.Plan);
             _waiting = true;
-            return saved;
+            was = saved;
         }
+        PlanChanged?.Invoke(game.Profile.Id);
+        return was;
     }
 
     /// <summary>
@@ -269,6 +275,7 @@ public sealed class GameHub : IDisposable
             Save(game.Profile.Id, before with { Plan = plan, ExePath = saved.ExePath });
             Put(session, plan, saved.Plan, back: true);
         }
+        PlanChanged?.Invoke(game.Profile.Id);
     }
 
     // The same plan too, if the driver did not obey the last time.
@@ -306,6 +313,7 @@ public sealed class GameHub : IDisposable
     /// <returns>What to tell the player.</returns>
     public string Undo(KnownGame game)
     {
+        string told;
         lock (_lock)
         {
             var (saved, settings) = (Saved(game.Profile.Id), SettingsOf(game));
@@ -322,8 +330,10 @@ public sealed class GameHub : IDisposable
             }
             // While another game is open, what the driver has is for that one.
             else if (Active is null && Handheld.Driver?.Restore() == false) failed = "El driver no me deja leer uno de sus ajustes. Lo intentaré otra vez al cerrar el próximo juego.";
-            return failed ?? (later ? "Hecho. Los gráficos del propio juego vuelven a estar como antes en cuanto lo cierres." : "Todo vuelve a estar como antes.");
+            told = failed ?? (later ? "Hecho. Los gráficos del propio juego vuelven a estar como antes en cuanto lo cierres." : "Todo vuelve a estar como antes.");
         }
+        PlanChanged?.Invoke(game.Profile.Id);
+        return told;
     }
 
     // What had to wait until its game was closed. If something goes wrong, it waits for the next one that is, or for the app to start again.
@@ -443,6 +453,7 @@ public sealed class GameHub : IDisposable
                 else
                 {
                     changed = false;
+                    Session?.Look();
                     if (away) Session?.Away();
                     else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
                     // Nobody looks at a launcher for a minute, so this is the program that mods go beside.

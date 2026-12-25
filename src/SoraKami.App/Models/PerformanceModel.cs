@@ -40,7 +40,7 @@ public sealed partial class PerformanceModel : ObservableObject
     private readonly Action<string> _say;
     private readonly Action _showMods;
     private FrameStats _stats = FrameStats.Empty;
-    private bool _ours = true; // the last time that everything was looked at
+    private (SavedGame Saved, bool Ours) _seen; // the last time that everything was looked at
 
     [ObservableProperty] public partial string Headline { get; private set; } = "";
     [ObservableProperty] public partial string Detail { get; private set; } = "";
@@ -68,7 +68,6 @@ public sealed partial class PerformanceModel : ObservableObject
     public PerformanceModel(GameHub hub, KnownGame game, Action<string> say, Action showMods)
     {
         (_hub, _game, _say, _showMods) = (hub, game, say, showMods);
-        if (Plan.Target is { } t && !Presets.Contains(t)) Custom = t;
         Refresh();
     }
 
@@ -160,15 +159,21 @@ public sealed partial class PerformanceModel : ObservableObject
     /// <summary>New measurements while playing. Only the text changes, so that the cards do not move under the player's thumb.</summary>
     public void Show(LiveState live)
     {
-        bool first = _stats.Frames == 0 || live.Ours != _ours;
+        bool first = _stats.Frames == 0 && live.Stats.Frames > 0;
         _stats = live.Stats;
         Describe(live);
-        if (first && (live.Stats.Frames > 0 || live.Ours != _ours)) Refresh();
+        if (first) Refresh(); else CatchUp();
     }
+
+    private (SavedGame, bool) Now => (_hub.Saved(_game.Profile.Id) with { ExePath = null }, Session?.State.Ours != false);
+
+    /// <summary>What has been chosen may have been changed from another window, or from another part of this one.</summary>
+    public void CatchUp() { if (Now != _seen) Refresh(); }
 
     public void Refresh()
     {
-        _ours = Session?.State.Ours != false;
+        _seen = Now;
+        if (Plan.Target is { } t && !Presets.Contains(t)) Custom = t;
         if (Session is { } s)
         {
             _stats = s.Overall;
@@ -226,6 +231,14 @@ public sealed partial class PerformanceModel : ObservableObject
         // What they chose and what there is are two things, and only the first one is a goal.
         var lost = live is { Ours: false, Plan.Target: { } chosen } ? $"Tu límite de {chosen} no está puesto" : null;
         Mood = lost is not null || live is { Stats.Frames: > 0, Cap: { } most } && !live.Stats.Reaches(most) ? Mood.Startled : Mood.Calm;
+        if (live.Paused)
+        {
+            (HasNumbers, Average, Mood) = (false, null, lost is null ? Mood.Asleep : Mood);
+            Headline = lost ?? "En pausa";
+            Detail = live.Message.Length > 0 ? live.Message
+                : $"El juego está parado o minimizado.{(Session?.Recent(1) is [var before] ? $" Antes iba a {before:0} FPS." : "")} Vuelve a él y sigo midiendo.";
+            return;
+        }
         if (live.Stats.Frames == 0)
         {
             var why = NotAllowed(_hub.Handheld.Permission());
