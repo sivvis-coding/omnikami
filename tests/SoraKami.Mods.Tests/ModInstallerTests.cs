@@ -693,6 +693,10 @@ public class ModInstallerTests : InFolder
         Assert.DoesNotContain("código", Assert.Single(_mods.Ask(game, Clean, Archive("a.pak"), null)));
         // The one of a recommended one is known. Whatever else came in the download is not, and the game would load it too.
         Assert.Contains("también código que no esperaba (winmm.dll)", Assert.Single(_mods.Ask(game, Clean, Archive("dinput8.dll", "smooth.ini", "winmm.dll", "helper.dll"), Smooth)));
+
+        // Anybody can put on Nexus one with the name of a recommended one.
+        Assert.Empty(_mods.Ask(game, Clean, Archive("a.pak"), null, ofThisGame: true));
+        Assert.Contains("código, no solo datos (dinput8.dll, helper.dll y x.addon64)", Assert.Single(_mods.Ask(game, Clean, Archive("dinput8.dll", "smooth.ini", "helper.dll", "x.addon64"), Smooth, ofThisGame: true)));
     }
 
     [Fact]

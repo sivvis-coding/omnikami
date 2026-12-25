@@ -331,6 +331,11 @@ public sealed partial class ModsModel : ObservableObject
                 archive = await Here();
             }
         }
+        while (Busy) // or the one that is going in now would leave this one out
+        {
+            await Task.Delay(100);
+            if (mine != _waiting) return;
+        }
         if (mine != _waiting) return;
         _fetched.Add(archive);
         Nexus.Close();
@@ -345,10 +350,11 @@ public sealed partial class ModsModel : ObservableObject
         var cards = Cards();
         if (cards.Length > 0) Chosen?.Invoke(cards[0]);
         _say(cards.Length == 0 ? $"Ya ha llegado {file.Name}, pero dentro no veo nada que sepa instalar."
+            : cards is [{ Installed: not null } there] ? $"{there.Name} ya está en el juego. Para cambiarlo por este, quítalo primero."
             : cards.Length > 1 ? $"Ya ha llegado {file.Name}. Trae {cards.Length} versiones: elige una en «Mods»." : $"Ya ha llegado {file.Name}. Pulsa «Instalar» en «Mods» para ponerlo.");
         if (_hub.Active is not null) return;
         Landed?.Invoke();
-        if (cards is [{ CanInstall: true } one]) await Install(one);
+        if (cards is [{ CanInstall: true, Found: null } one]) await Install(one);
     }
 
     /// <summary>The player has left the game: whatever arrives now will be found when they look.</summary>
@@ -378,7 +384,7 @@ public sealed partial class ModsModel : ObservableObject
         }
         var archive = card.Archive ?? card.Brought!.Archive;
         var ask = string.Join(" ", new[] { card.NotFor, card.Brought is { } b ? $"He descargado {card.Name} {b.From}." : null }.OfType<string>()
-            .Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, archive, card.Info, card.Choice, card.Fetched))));
+            .Concat(await Task.Run(() => mods.Ask(_game.Profile, _antiCheat, archive, card.Info, card.Choice, _fetched.Contains(archive)))));
         if (spoken && ask.Length == 0) ask = $"¿Instalo {card.Name}?";
         if (ask.Length > 0 && (spoken || ask != card.Asked))
         {

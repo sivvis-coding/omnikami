@@ -180,6 +180,7 @@ public sealed partial class MainModel : ObservableObject
             model.Mods.Landed += () => { if (Screen == model) Wanted?.Invoke(); };
             model.Mods.Echo += m => (Toast, _toast) = (m, default);
         }
+        else model.Mods.Nexus.ComeBack();
         _opening = model;
         Screen = model;
         _opening = null;

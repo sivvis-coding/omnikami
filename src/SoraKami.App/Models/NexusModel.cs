@@ -93,6 +93,9 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
         Went?.Invoke(null);
     }
 
+    /// <summary>The player comes back to what was on the screen, and may have changed their mind about what they want to see.</summary>
+    internal void ComeBack() { if (_asked.Adults != adults()) Close(); }
+
     internal void Close()
     {
         _reading?.Cancel();
@@ -160,13 +163,13 @@ public sealed partial class NexusModel(NexusSearch nexus, string? game, Action<s
     }
     [RelayCommand(AllowConcurrentExecutions = true)] private Task Liked() => Ask("", false, 0);
     [RelayCommand(AllowConcurrentExecutions = true)] private Task Newest() => Ask("", true, 0);
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task More() => _next is { } next ? Ask(_asked.Text, _asked.Newest, next) : Task.CompletedTask;
+    [RelayCommand(AllowConcurrentExecutions = true)] private Task More() => _next is { } next ? Ask(_asked.Text, _asked.Newest, _asked.Adults == adults() ? next : 0) : Task.CompletedTask;
 
     private async Task Ask(string text, bool newest, int skip)
     {
         _asking?.Cancel();
         var asking = _asking = new();
-        bool all = skip == 0 ? adults() : _asked.Adults; // what goes on is of the same list
+        bool all = adults();
         if (skip == 0) Status = "Buscando en Nexus…"; else MoreStatus = "Buscando más…";
         try
         {

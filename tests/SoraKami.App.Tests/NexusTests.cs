@@ -132,6 +132,12 @@ public class NexusTests
         nexus.OpenCommand.Execute(null);
         s.Until(() => nexus.Found is [{ Name: "Uno de esos" }]);
         Assert.Equal("14.380 apoyos · Para adultos", nexus.Found[0].Likes);
+        s.Hub.AdultMods = false;
+        nexus.ComeBack();
+        Assert.False(nexus.IsOpen); // nobody finds them there when they come back
+        s.Hub.AdultMods = true;
+        nexus.OpenCommand.Execute(null);
+        s.Until(() => nexus.Found is [{ Name: "Uno de esos" }]);
         int before = asked.Count;
         settings.ToggleAdultCommand.Execute(null);
         Assert.False(s.Hub.AdultMods);
@@ -229,6 +235,44 @@ public class NexusTests
         await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
         Assert.StartsWith("Trae código", s.Main.Toast);
         Assert.DoesNotContain(s.Game.Mods.Others, c => c.Installed is not null);
+    }
+
+    [AvaloniaFact]
+    public async Task One_that_passes_for_a_recommended_one_does_not_go_in_by_itself()
+    {
+        var game = new GameFolder("full", file => file switch
+        {
+            "game.json" => """{"id":"full","name":"Full","steamAppId":1,"nexusDomain":"full","exe":"Full.exe","antiCheat":"none"}""",
+            "mods.json" => """{"mods":[{"id":"better","name":"Better","what":"Se ve mejor.","url":"https://example.com/better","files":["better.dll"],"into":"","source":"https://example.com"}]}""",
+            _ => null,
+        });
+        var (s, nexus) = Open(game, WithAccount(Zip("better.dll")));
+        using var _ = s;
+        Assert.Single(s.Game.Mods.Recommended);
+        await nexus.OpenCommand.ExecuteAsync(null);
+        s.Handheld.NexusKey.Keep(Key);
+        await (await Read(nexus)).FetchCommand.ExecuteAsync(null);
+        Assert.StartsWith("Trae código, no solo datos (better.dll)", s.Main.Toast);
+        Assert.Null(s.Game.Mods.Recommended.Single().Installed);
+    }
+
+    [AvaloniaFact]
+    public async Task It_waits_for_the_one_that_is_going_in()
+    {
+        var (s, nexus) = Inside(WithAccount(Zip("Hair_P.pak")));
+        using var _ = s;
+        ModsTests.Unreal(s);
+        s.Handheld.NexusKey.Keep(Key);
+        s.Download("Suit.zip", "Suit_P.pak");
+        await s.Game.Mods.MoreCommand.ExecuteAsync(null);
+        var file = await Read(nexus);
+        var suit = s.Game.Mods.Others.Single(c => c.Name == "Suit").InstallCommand;
+        await suit.ExecuteAsync(null);
+        var first = suit.ExecuteAsync(null);
+        Assert.True(s.Game.Mods.Busy);
+        await Task.WhenAll(first, file.FetchCommand.ExecuteAsync(null));
+        Assert.Equal("Free camera instalado.", s.Main.Toast);
+        Assert.Equal(["Free camera", "Suit"], s.Game.Mods.Others.Where(c => c.Installed is not null).Select(c => c.Name).Order());
     }
 
     [AvaloniaFact]

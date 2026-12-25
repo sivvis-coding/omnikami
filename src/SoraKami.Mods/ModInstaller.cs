@@ -205,7 +205,8 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
     /// <summary>What the player should agree to before installing it. Empty when there is nothing to ask.</summary>
     /// <param name="mod">Null for a mod the player brought.</param>
     /// <param name="choice">Which of the versions that it has, as <see cref="OtherDownload.Choice"/> says. Of a recommended one, always the one that is in no folder of its own.</param>
-    /// <param name="ofThisGame">It comes from the page of this game on Nexus: there is no need to ask whether it is for another.</param>
+    /// <param name="ofThisGame">It comes from the page of this game on Nexus: there is no need to ask whether it is for another. But anybody can put there what they
+    /// want, with the name of a recommended one too: all the code that it brings is told.</param>
     /// <exception cref="ModException">It cannot be installed, and what to do about it.</exception>
     public IReadOnlyList<string> Ask(GameProfile game, AntiCheatVerdict antiCheat, string archive, ModInfo? mod, string? choice = null, bool ofThisGame = false)
     {
@@ -226,10 +227,12 @@ public sealed class ModInstaller(string gameDir, string store, Func<bool>? gameI
             throw new ModException($"Ocuparía el sitio de «{theirs.Name}», que ha puesto Vortex. Para quitarlo, {WithVortex}");
 
         // Libraries and scripts are code. Those of a recommended one are known, and what else came with it matters if the game loads it by itself.
-        string[] code = [.. plan.Files.Select(f => Path.GetFileName(f.Target)).Where(f => Path.GetExtension(f).ToLowerInvariant() is var e && (e == ".asi" || e is ".dll" or ".lua" && (mod is null || IsDoor(f))))
-            .Except(mod?.Files.Select(f => Path.GetFileName(f)) ?? [], StringComparer.OrdinalIgnoreCase)];
+        bool known = mod is not null && !ofThisGame;
+        bool IsCode(string target) => Path.GetExtension(target).ToLowerInvariant() is var e && (e is ".asi" or ".addon" or ".addon32" or ".addon64" || e is ".dll" or ".lua" && (!known || IsDoor(Path.GetFileName(target)))
+            || ofThisGame && e == ".pak" && Slashed(target).Contains("/LogicMods/", StringComparison.OrdinalIgnoreCase)); // those are programs too, that UE4SS runs
+        string[] code = [.. plan.Files.Where(f => IsCode(f.Target)).Select(f => Path.GetFileName(f.Target)).Except(known ? mod!.Files.Select(f => Path.GetFileName(f)) : [], StringComparer.OrdinalIgnoreCase)];
         var ask = new List<string>();
-        var brings = code.Length > 0 ? $"Trae {(mod is null ? "código, no solo datos" : "también código que no esperaba")} ({Some(code)}): instálalo solo si te fías de quien lo hizo." : "";
+        var brings = code.Length > 0 ? $"Trae {(known ? "también código que no esperaba" : "código, no solo datos")} ({Some(code)}): instálalo solo si te fías de quien lo hizo." : "";
         bool GoesIn(string folder) => plan.Files.Any(f => Slashed(f.Target).Contains($"/{folder}/", StringComparison.OrdinalIgnoreCase));
         if (mod is null && !ofThisGame) ask.Add($"No conozco este mod. ¿Seguro que es para {game.Name}?{(GoesIn("~mods") ? " Lo pondré en su carpeta «~mods»." : "")} {brings}".TrimEnd());
         else if (brings.Length > 0) ask.Add(brings);
