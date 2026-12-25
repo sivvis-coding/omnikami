@@ -143,6 +143,50 @@ public sealed class GameHub : IDisposable
     }
     private (string Id, long Since)? _opening;
 
+    /// <summary>Closes the open game, changes what was waiting for that, and opens it again. What the player has not saved is lost, so they have to be asked first.</summary>
+    /// <returns>What to tell the player.</returns>
+    public string Restart(KnownGame game)
+    {
+        lock (_lock)
+        {
+            if (_running is not { } running || running.Game.Profile.Id != game.Profile.Id) return "El juego ya está cerrado.";
+            _again = new(game, Environment.TickCount64) { Told = !Handheld.Close(running.ProcessId) };
+            return _again.Told ? CloseIt : "Cerrando el juego. Lo abro otra vez en cuanto esté.";
+        }
+    }
+    private const string CloseIt = "El juego no se deja cerrar desde aquí. Ciérralo tú desde su menú, y yo lo abro otra vez con los cambios.";
+    /// <summary>It is being closed to open it again.</summary>
+    public bool Restarting => _again is not null;
+    private Again? _again;
+    private sealed class Again(KnownGame game, long since)
+    {
+        public KnownGame Game { get; } = game;
+        public long Since { get; } = since;
+        public bool Told { get; set; }
+        /// <summary>Times that it has been looked at and was closed.</summary>
+        public int Closed { get; set; }
+    }
+    /// <summary>Steam takes a moment to see that a game has been closed, and until then it does not open it.</summary>
+    private const int Rest = 3;
+
+    // It may ask whether to save, or take its time. After some minutes the player is on to something else.
+    private void OpenAgain(bool open)
+    {
+        if (_again is not { } again) return;
+        var waited = Environment.TickCount64 - again.Since;
+        if (waited > 180_000) _again = null;
+        else if (open)
+        {
+            if (waited > 20_000 && !again.Told) { again.Told = true; Tell(CloseIt); }
+        }
+        else if (!_waiting && ++again.Closed >= Rest)
+        {
+            _again = null;
+            try { Play(again.Game); }
+            catch (Exception e) when (Trouble.Expected(e)) { Tell(Trouble.Text(e)); }
+        }
+    }
+
     /// <summary>Adds a program that is running as a game.</summary>
     public KnownGame Add(Program program)
     {
@@ -454,6 +498,7 @@ public sealed class GameHub : IDisposable
                 {
                     changed = false;
                     if (_waiting) Finish();
+                    OpenAgain(open: false);
                 }
             }
             else
@@ -467,6 +512,7 @@ public sealed class GameHub : IDisposable
                 {
                     changed = false;
                     Session?.Look();
+                    OpenAgain(open: true);
                     if (away) Session?.Away();
                     else if (_measuring is null && _measureFailures is > 0 and < 3) StartMeasuring();
                     // Nobody looks at a launcher for a minute, so this is the program that mods go beside.
@@ -491,7 +537,7 @@ public sealed class GameHub : IDisposable
     private void Begin(RunningGame running)
     {
         var id = running.Game.Profile.Id;
-        _opening = null;
+        (_opening, _again) = (null, null);
         IReadOnlyList<string> mods = [], byHand = [];
         try
         {

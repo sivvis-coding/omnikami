@@ -35,7 +35,12 @@ public sealed partial class WidgetModel : ObservableObject
         hub.Live += s => onScreen(() => Game?.Performance.Show(s));
         hub.PlanChanged += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Performance.CatchUp(); });
         hub.Marked += id => onScreen(() => { if (Game?.Game.Profile.Id == id) Game.Trophies.CatchUp(); });
-        hub.ActiveChanged += () => onScreen(() => { if (Shown) Refresh(); });
+        hub.ActiveChanged += () => onScreen(() =>
+        {
+            if (!Shown) return;
+            if (hub.Restarting) hide(); // the game comes back, and this would be over it
+            else Refresh();
+        });
     }
 
     /// <summary>Out of sight it does nothing: a game that is starting needs the machine for itself.</summary>

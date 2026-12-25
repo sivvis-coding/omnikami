@@ -390,6 +390,59 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public void The_game_is_closed_and_opened_again_if_the_player_says_so()
+    {
+        using var s = new Stage([Pretty]);
+        s.Hub.MoreOptions = false;
+        File.WriteAllText(s.SettingsPath, AsItWas);
+        s.StartGame("Full");
+        s.ShowWidget();
+        while (!s.Widget.OnPerformance) s.Press(Pad.RB);
+        var tab = s.Widget.Game!.Performance;
+        Assert.False(tab.CanRestart); // nothing is waiting for it
+        tab.PlayCommand.Execute("Quality");
+        s.Settle();
+        Button Named(string text) => s.Window!.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Content as string == text);
+        Named("Reiniciar el juego").Focus();
+        s.Press(Pad.A);
+        s.Shot("restart");
+        Assert.Equal((true, Named("Ahora no")), (tab.AsksRestart, s.Focused)); // pressing twice loses nothing
+        s.Press(Pad.A);
+        Assert.Equal((true, false, 1), (tab.OffersRestart, s.Hub.Restarting, s.Handheld.Running.Count));
+
+        tab.AskRestartCommand.Execute(null);
+        s.Settle();
+        Named("Sí, reiniciar").Focus();
+        s.Press(Pad.A);
+        s.Hub.Tick(); // it is seen closed
+        s.Settle();
+        Assert.False(s.Window!.IsVisible);
+        s.Hub.Tick();
+        Assert.Contains("Shadows=Q_HIGH", File.ReadAllText(s.SettingsPath));
+        Assert.Empty(s.Handheld.Opened); // not so soon, or Steam would not do it
+        for (int i = 0; i < 5; i++) s.Hub.Tick();
+        Assert.Equal(["steam 1"], s.Handheld.Opened); // and only once
+        Assert.False(s.Hub.Restarting);
+    }
+
+    [AvaloniaFact]
+    public void A_game_that_does_not_let_itself_be_closed_is_never_forced()
+    {
+        using var s = new Stage([Pretty]);
+        File.WriteAllText(s.SettingsPath, AsItWas);
+        s.Handheld.Closes = _ => false;
+        s.StartGame("Full");
+        var game = s.Hub.Active!;
+        Assert.StartsWith("El juego no se deja cerrar", s.Hub.Restart(game));
+        for (int i = 0; i < 5; i++) s.Hub.Tick();
+        Assert.Equal((game, 0), (s.Hub.Active, s.Handheld.Opened.Count));
+        s.CloseGame(); // the player does it
+        for (int i = 0; i < 5; i++) s.Hub.Tick();
+        Assert.Equal(["steam 1"], s.Handheld.Opened);
+        Assert.Equal("El juego ya está cerrado.", s.Hub.Restart(game));
+    }
+
+    [AvaloniaFact]
     public void Without_knowing_its_graphics_there_is_nothing_to_move()
     {
         using var s = new Stage().Show();
