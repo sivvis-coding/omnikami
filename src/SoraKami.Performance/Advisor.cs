@@ -55,7 +55,7 @@ public static class Advisor
             if (what == Symptom.Blurry) all.AddRange(Sharpen(s));
         }
         all.AddRange(MoreFps(s));
-        if (IsExclusive(s)) all.Add(new("Pon el juego sin bordes", "Ahora está en pantalla completa exclusiva, y ahí no puedo salir encima: al llamarme, el juego se minimiza.",
+        if (IsExclusive(s)) all.Add(new("Pon el juego sin bordes", "Ahora está en pantalla completa exclusiva, y ahí no puedo salir encima: al llamarme, el juego se minimiza. A cambio, sin bordes el límite de FPS de AMD puede no cumplirse: si lo ves, usa el del propio juego.",
             Set: new Dictionary<Option, string> { [Option.DisplayMode] = s.Game.Settings!.Options[Option.DisplayMode].On! }));
         return all;
     }

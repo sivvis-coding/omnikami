@@ -248,6 +248,7 @@ public class AdvisorTests
     {
         var advice = Assert.Single(Advisor.Advise(On("0"), null), a => a.Set?.ContainsKey(Option.DisplayMode) == true);
         Assert.Equal(("Pon el juego sin bordes", "1"), (advice.Title, advice.Set![Option.DisplayMode]));
+        Assert.Contains("usa el del propio juego", advice.Why); // the limit of AMD is only for exclusive full screen
         foreach (var fine in new[] { "1", "2", null }) Assert.DoesNotContain(Advisor.Advise(On(fine), null), a => a.Set is not null);
         // Without knowing which is which there is nothing to propose.
         var unknown = Screened with { Settings = Screened.Settings! with { Options = new Dictionary<Option, OptionMap> { [Option.DisplayMode] = new("V/Mode", ["0", "1"]) } } };
