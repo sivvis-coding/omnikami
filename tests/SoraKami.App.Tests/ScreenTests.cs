@@ -766,4 +766,19 @@ public class ScreenTests
 
         void Play(double seconds) { foreach (var f in s.Handheld.Play(seconds)) s.Hub.Session!.Add(f); s.Settle(); }
     }
+
+    [AvaloniaFact]
+    public void A_game_that_ignores_the_limit_is_not_said_to_run_well()
+    {
+        using var s = new Stage().Show();
+        s.Hub.SetPlan(s.Hub.Games.First(g => g.Profile.Id == "full"), new(40));
+        s.StartGame("Full");
+        s.Handheld.Deaf = true;
+        s.Handheld.Capable = 115;
+        foreach (var f in s.Handheld.Play(12)) s.Hub.Session!.Add(f);
+        s.Settle();
+        Assert.Equal(("Este juego no hace caso al límite", "115"), (s.Game.Performance.Headline, s.Game.Performance.Fps));
+        Assert.Equal("El driver tiene puesto el límite de 40, pero el juego va a 115. Si el juego tiene su propio límite de FPS, ponlo en 40 en sus opciones.", s.Game.Performance.Detail);
+        s.Shot("ignored");
+    }
 }

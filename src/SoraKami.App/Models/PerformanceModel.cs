@@ -230,7 +230,7 @@ public sealed partial class PerformanceModel : ObservableObject
     {
         // What they chose and what there is are two things, and only the first one is a goal.
         var lost = live is { Ours: false, Plan.Target: { } chosen } ? $"Tu límite de {chosen} no está puesto" : null;
-        Mood = lost is not null || live is { Stats.Frames: > 0, Cap: { } most } && !live.Stats.Reaches(most) ? Mood.Startled : Mood.Calm;
+        Mood = lost is not null || live.Ignored || live is { Stats.Frames: > 0, Cap: { } most } && !live.Stats.Reaches(most) ? Mood.Startled : Mood.Calm;
         if (live.Paused)
         {
             (HasNumbers, Average, Mood) = (false, null, lost is null ? Mood.Asleep : Mood);
@@ -251,6 +251,7 @@ public sealed partial class PerformanceModel : ObservableObject
         Headline = lost ?? live switch
         {
             { Cap: null } => "Sin límite",
+            { Ignored: true } => "Este juego no hace caso al límite",
             { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"Ajustado a {now}",
             { Cap: { } now, Ours: true } when !live.Stats.Reaches(now) => $"No llega a {now}",
             { Cap: { } now } when !live.Stats.Reaches(now) => "No llega a su límite", // nobody has chosen it here
@@ -259,8 +260,14 @@ public sealed partial class PerformanceModel : ObservableObject
         Detail = live switch
         {
             { Message.Length: > 0 } => live.Message,
+            { Ignored: true } => $"El driver tiene puesto el límite de {live.Cap}, pero el juego va a {live.Stats.AvgFps:0}. {OwnLimit(live.Cap!.Value)}",
             { Cap: { } now, Plan.Target: { } wanted } when now < wanted => $"No aguanta {wanted} FPS, así que lo mantengo en {now}. {Diagnosis.WhatLimits(live.Stats, wanted)}",
             _ => Diagnosis.WhatLimits(live.Stats, live.Plan.Target),
         };
     }
+
+    /// <summary>What is left when the driver cannot hold the game: the limit of the game itself, if it has one.</summary>
+    private string OwnLimit(int fps) => Advice.Any(a => a.Advice.Set?.ContainsKey(Option.FrameCap) == true)
+        ? "Prueba con el del propio juego: lo tienes aquí abajo, para cuando lo cierres."
+        : $"Si el juego tiene su propio límite de FPS, ponlo en {fps} en sus opciones.";
 }
